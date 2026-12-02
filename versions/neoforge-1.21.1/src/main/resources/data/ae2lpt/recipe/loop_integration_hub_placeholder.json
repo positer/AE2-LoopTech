@@ -1,0 +1,21 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "pattern": [
+    "IFI",
+    "F F",
+    "IFI"
+  ],
+  "key": {
+    "I": {
+      "item": "minecraft:iron_ingot"
+    },
+    "F": {
+      "item": "ae2lpt:loop_crystal_fragment"
+    }
+  },
+  "result": {
+    "id": "ae2lpt:loop_integration_hub_placeholder",
+    "count": 1
+  }
+}

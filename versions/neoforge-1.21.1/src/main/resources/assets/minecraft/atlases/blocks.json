@@ -2,6 +2,9 @@
   "sources": [
     {
       "type": "ae2lpt:omni_white"
+    },
+    {
+      "type": "ae2lpt:hub_native_controller_mesh"
     }
   ]
 }

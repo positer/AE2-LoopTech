@@ -1,0 +1,1 @@
+{"textures":{"body":"ae2lpt:block/integration_hub/stream_4","particle":"ae2lpt:block/integration_hub/stream_4"},"elements":[{"from":[1,1,0],"to":[15,15,0],"faces":{"north":{"uv":[1,1,15,15],"texture":"#body","cullface":"north"}}}],"render_type":"minecraft:translucent"}

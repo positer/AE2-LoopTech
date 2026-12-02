@@ -1,11 +1,11 @@
 ---
 navigation:
-  parent: ae2:items-blocks-machines/items-blocks-machines-index.md
+  parent: ae2lpt:ae2lpt-index.md
   title: 循环物质聚合器
   icon: ae2lpt:loop_condenser
-  position: 936
+  position: 90
 categories:
-- devices
+- ae2lpt-factory-machines
 item_ids:
 - ae2lpt:loop_condenser
 ---

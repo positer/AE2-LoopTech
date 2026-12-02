@@ -1,0 +1,6 @@
+Applied Energistics 2: controller artwork attribution
+The Integration Hub client resolves ae2:textures/block/controller_lights.png from the player's installed AE2 / selected resource pack during texture atlas loading, retaining the upstream geometric alpha mask and frame metadata. LoopTech maps its colors to a subtle neutral-gray breathing trace in client memory. No original or adapted controller image is distributed in this JAR.
+Upstream artwork: (c) 2020 Ridanisaurus Rid; (c) 2013-2020 AlgorithmX2 et al. Upstream textures and models: CC BY-NC-SA 3.0.
+https://github.com/AppliedEnergistics/Applied-Energistics-2#license
+https://creativecommons.org/licenses/by-nc-sa/3.0/
+Baseline checked: appliedenergistics2-19.2.17.jar; embedded upstream PNG SHA-256 2e91d008222e153ff0b4ff5321cd996d27a553e28023a5d7bcb2913b37613d2c.

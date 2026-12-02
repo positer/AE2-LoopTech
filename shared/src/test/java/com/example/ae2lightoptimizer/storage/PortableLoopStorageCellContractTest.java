@@ -53,7 +53,9 @@ class PortableLoopStorageCellContractTest {
         assertTrue(items.contains("registerPortableCell(LoopStorageTier.INFINITE)")
                 || items.contains("portableCell(LoopStorageTier.INFINITE)"));
         assertTrue(entrypoint.contains("PORTABLE_LOOP_STORAGE_CELLS"));
-        assertEquals(2, count(entrypoint, "emptyAndFullStacks()"));
+        assertEquals(1, count(entrypoint, "emptyAndFullStacks()"));
+        assertFalse(entrypoint.contains("FUNCTIONAL_BLOCKS"));
+        assertFalse(entrypoint.contains("BuildCreativeModeTabContentsEvent"));
     }
 
     @Test

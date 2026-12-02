@@ -1,0 +1,1 @@
+{"textures":{"body":"ae2lpt:block/integration_hub/frame_controller_gray","particle":"ae2lpt:block/integration_hub/frame_controller_gray"},"elements":[{"from":[0,1,0],"to":[1,15,0],"faces":{"north":{"uv":[15,1,16,15],"texture":"#body","cullface":"north"}}}]}

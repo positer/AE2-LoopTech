@@ -1,5 +1,6 @@
 package com.example.ae2lightoptimizer.block;
 
+import com.example.ae2lightoptimizer.hub.HubBlockEntity;
 import com.example.ae2lightoptimizer.Ae2LightOptimizer;
 import com.example.ae2lightoptimizer.world.WorldSimulatorBlockEntity;
 import net.minecraft.core.registries.Registries;
@@ -46,6 +47,8 @@ public final class ModBlockEntities {
 
     public static final DeferredHolder<BlockEntityType<?>, BlockEntityType<WorldSimulatorBlockEntity>>
             WORLD_SIMULATOR = BLOCK_ENTITIES.register("loop_world_simulator", () -> new BlockEntityType<>(WorldSimulatorBlockEntity::new, ModBlocks.WORLD_SIMULATOR.get()));
+
+    public static final DeferredHolder<BlockEntityType<?>, BlockEntityType<HubBlockEntity>> INTEGRATION_HUB = BLOCK_ENTITIES.register("loop_integration_hub", () -> new BlockEntityType<>(HubBlockEntity::new,ModBlocks.HUB_FRAME.get(), ModBlocks.HUB_GLASS.get(), ModBlocks.HUB_PLACEHOLDER.get()));
 
     private ModBlockEntities() {
     }

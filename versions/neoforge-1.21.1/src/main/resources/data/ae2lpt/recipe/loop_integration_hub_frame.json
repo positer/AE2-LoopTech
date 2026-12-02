@@ -1,0 +1,21 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "pattern": [
+    " I ",
+    "ICI",
+    " I "
+  ],
+  "key": {
+    "I": {
+      "item": "minecraft:iron_ingot"
+    },
+    "C": {
+      "item": "ae2lpt:loop_crystal"
+    }
+  },
+  "result": {
+    "id": "ae2lpt:loop_integration_hub_frame",
+    "count": 4
+  }
+}

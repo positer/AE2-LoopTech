@@ -1,0 +1,7 @@
+{
+  "variants": {
+    "": {
+      "model": "ae2lpt:block/loop_wireless_bridge_core"
+    }
+  }
+}

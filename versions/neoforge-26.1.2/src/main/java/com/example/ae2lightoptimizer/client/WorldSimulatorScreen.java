@@ -192,7 +192,6 @@ final class WorldSimulatorScreen extends AEBaseScreen<WorldSimulatorMenu> {
     private void drawTank(GuiGraphicsExtractor graphics, int x, int y, GenericStack stack) {
         drawRecess(graphics, x, y, TANK_WIDTH, TANK_HEIGHT, FLUID_WELL);
         if (stack == null || stack.amount() <= 0 || menu.tankCapacity <= 0) {
-            appeng.client.gui.style.Blitter.icon(Icon.TYPE_FILTER_FLUIDS).dest(x + 1, y + 19).blit(graphics);
             return;
         }
         int inner = TANK_HEIGHT - 2;

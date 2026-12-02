@@ -1,0 +1,106 @@
+{
+  "includes": [
+    "common/common.json"
+  ],
+  "generatedBackground": {
+    "width": 196,
+    "height": 218
+  },
+  "text": {
+    "dialog_title": {
+      "text": {
+        "translate": "gui.ae2lpt.hub.members"
+      },
+      "position": {
+        "left": 8,
+        "top": 6
+      }
+    },
+    "summary": {
+      "position": {
+        "left": 8,
+        "top": 19
+      }
+    },
+    "hint": {
+      "position": {
+        "left": 33,
+        "top": 203
+      }
+    },
+    "page": {
+      "position": {
+        "left": 84,
+        "top": 203
+      }
+    }
+  },
+  "widgets": {
+    "previous": {
+      "left": 53,
+      "top": 198,
+      "width": 16,
+      "height": 16
+    },
+    "next": {
+      "left": 127,
+      "top": 198,
+      "width": 16,
+      "height": 16
+    },
+    "member0": {
+      "left": 8,
+      "top": 32,
+      "width": 180,
+      "height": 18
+    },
+    "member1": {
+      "left": 8,
+      "top": 50,
+      "width": 180,
+      "height": 18
+    },
+    "member2": {
+      "left": 8,
+      "top": 68,
+      "width": 180,
+      "height": 18
+    },
+    "member3": {
+      "left": 8,
+      "top": 86,
+      "width": 180,
+      "height": 18
+    },
+    "member4": {
+      "left": 8,
+      "top": 104,
+      "width": 180,
+      "height": 18
+    },
+    "member5": {
+      "left": 8,
+      "top": 122,
+      "width": 180,
+      "height": 18
+    },
+    "member6": {
+      "left": 8,
+      "top": 140,
+      "width": 180,
+      "height": 18
+    },
+    "member7": {
+      "left": 8,
+      "top": 158,
+      "width": 180,
+      "height": 18
+    },
+    "member8": {
+      "left": 8,
+      "top": 176,
+      "width": 180,
+      "height": 18
+    }
+  }
+}

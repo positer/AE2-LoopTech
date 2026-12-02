@@ -1,5 +1,29 @@
 # Changelog
 
+## 0.1.5
+
+### English
+
+- Added the Loop Integration Hub for Minecraft 1.21.1 and 26.1.2. Build a 3×3×3 to 13×13×13 cube with Hub Frames on the edges, Hub Structural Glass on the faces, and ME members or Hub Placeholders filling the interior.
+- A formed hub uses one ME channel. Built-in controllers share one channel pool across the shell; a standard ME Controller contributes 192 channels before network modifiers. Cable and receiver limits still apply.
+- Compatible ME members keep their own inventories, upgrades and native menus. The member list shows 10 entries per page and skips straight to the native menu when only one member can be opened. Breaking the shell takes the hub offline without emptying its members.
+- The hub combines standard AE2 crafting CPU parts and shares crafting patterns from compatible providers with internal assemblers. Processing patterns and dedicated add-on pattern slots are not pooled. Fixed cases where unformed add-on CPU or matrix parts could block an otherwise valid machine.
+- Added the Loop Wireless Bridge Core. It shares named groups with Omnidirectional Connectors, transmits ME channels to matching endpoints, and keeps the member list in sync as endpoints join or leave.
+- The formed hub uses a synchronized RGB outer border, data flow on the side glass and native interior lighting. The controller circuit pattern pulses only when the hub is the active network controller. Updated the bilingual in-game guide.
+- Fixed the empty fluid-tank overlay in the Loop World Crafting Simulator and updated support for Lightning Tech transformation recipes. LoopTech items now appear in their own creative tab rather than the vanilla Functional Blocks tab.
+- Add-on compatibility varies by version. On 1.21.1, enable AELIS automatic planning before using OmniSequence's crafting planner. On 26.1.2, the tested Neo ECO and Lightning Tech versions cannot load together; ExtendedAE Plus 1.6.3 has an upstream compatibility issue with the tested ExtendedAE versions.
+
+### 简体中文
+
+- Minecraft 1.21.1 与 26.1.2 新增循环集成中枢。用框架搭棱和顶角、结构玻璃填面，内部用 ME 成员或占位符填实，支持边长 3–13 格的立方体。
+- 成型中枢占用 1 个 ME 频道。内置控制器汇总为壳面共享的频道池；每个普通 ME 控制器在网络修正前贡献 192 个频道。线缆和接收端仍有各自的限制。
+- 兼容成员保留独立库存、升级和原生界面。成员列表每页 10 条；仅有一个可打开成员时直接进入其原生界面。拆壳只让中枢下线，不清空成员库存。
+- 中枢整合原生 AE2 合成 CPU 部件，并把兼容供应器的合成样板分派给内部装配室。加工样板和附属机器的专属样板槽不参与聚合。修复了未成型的附属 CPU 或矩阵部件可能阻塞其他有效机器的问题。
+- 新增循环无线桥接核心，与全向连接器共享命名组，向匹配端点传输 ME 频道，端点加入或移除时同步成员列表。
+- 成型后外圈同步渐变、侧面玻璃显示数据流，内部使用原生方块光照。只有中枢实际担任在线主控时，控制器网纹才会脉动。同步更新中英文游戏内指南。
+- 修复循环世界合成模拟器空流体槽的错误覆盖层，更新闪电科技转化配方适配。循环科技物品不再混入原版「功能方块」创造标签页。
+- 附属兼容性因版本而异。1.21.1 使用万象构序的合成规划器前需启用 AELIS 自动规划。26.1.2 下，已测试的 Neo ECO 与闪电科技版本不能同时加载；ExtendedAE Plus 1.6.3 与已测试的 ExtendedAE 版本存在上游兼容问题。
+
 ## 0.1.4
 
 ### English

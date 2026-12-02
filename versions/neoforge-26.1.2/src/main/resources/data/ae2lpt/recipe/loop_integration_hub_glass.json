@@ -1,0 +1,18 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "pattern": [
+    "IGI",
+    "GCG",
+    "IGI"
+  ],
+  "key": {
+    "I": "minecraft:iron_ingot",
+    "G": "minecraft:glass",
+    "C": "ae2lpt:loop_crystal"
+  },
+  "result": {
+    "id": "ae2lpt:loop_integration_hub_glass",
+    "count": 6
+  }
+}

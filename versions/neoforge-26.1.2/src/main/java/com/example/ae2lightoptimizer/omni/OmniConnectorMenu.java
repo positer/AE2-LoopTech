@@ -17,7 +17,7 @@ public final class OmniConnectorMenu extends AEBaseMenu {
             () -> MenuTypeBuilder.create(OmniConnectorMenu::new, OmniConnectorBlockEntity.class)
                     .buildUnregistered(Identifier.fromNamespaceAndPath("ae2lpt", "omnidirectional_connector")));
     public static final int PAGE_SIZE = 6;
-    public record Entry(String id, String name, int endpoints, boolean privateLink) {}
+    public record Entry(String id, String name, int endpoints, boolean privateLink, int usedChannels, int maxChannels) {}
     private static final com.google.gson.Gson JSON = new com.google.gson.Gson();
     private static final appeng.menu.guisync.ClientActionKey<String> CREATE = new appeng.menu.guisync.ClientActionKey<>("omniCreate");
     private static final appeng.menu.guisync.ClientActionKey<String> SELECT = new appeng.menu.guisync.ClientActionKey<>("omniSelect");
@@ -32,6 +32,8 @@ public final class OmniConnectorMenu extends AEBaseMenu {
     @GuiSync(5) public boolean invalidName;
     @GuiSync(6) public boolean createPrivate;
     @GuiSync(7) public boolean selectedPrivate;
+    @GuiSync(8) public int nodeUsedChannels;
+    @GuiSync(9) public int nodeMaxChannels = 32;
     public OmniConnectorMenu(MenuType<?> type, int id, Inventory inventory, OmniConnectorBlockEntity endpoint) {
         super(type, id, inventory, endpoint); this.endpoint = endpoint;
         registerClientAction(CREATE, net.minecraft.network.codec.ByteBufCodecs.stringUtf8(192), this::create);
@@ -70,10 +72,49 @@ public final class OmniConnectorMenu extends AEBaseMenu {
         if (isClientSide()) { sendClientAction(PAGE, value); return; }
         if (canConfigure()) page = Math.max(0, Math.min(value, pages - 1));
     }
+    private static int nodeMaxChannels(appeng.api.networking.IGridNode node) {
+        if (!(node instanceof appeng.me.GridNode gn) || gn.getGrid() == null) return 32;
+        var grid = gn.getGrid();
+        var path = grid.getPathingService();
+        var mode = path.getChannelMode();
+        if (mode == appeng.api.networking.pathing.ChannelMode.INFINITE) return -1;
+        if (path.getControllerState() == appeng.api.networking.pathing.ControllerState.NO_CONTROLLER) {
+            return com.example.ae2lightoptimizer.network.ChannelCapacityPolicy.effective(
+                    mode.getAdHocNetworkChannels(),
+                    com.example.ae2lightoptimizer.integration.OptimizerChannelCapacity.enabled(grid));
+        }
+        int max = gn.getMaxChannels();
+        return max == Integer.MAX_VALUE ? -1 : max;
+    }
+    private static int hubUsedChannels(appeng.api.networking.IGridNode hub) {
+        if (hub == null || hub.getGrid() == null) return 0;
+        var grid = hub.getGrid();
+        if (!grid.getEnergyService().isNetworkPowered()
+                || grid.getPathingService().getControllerState() == appeng.api.networking.pathing.ControllerState.CONTROLLER_CONFLICT) {
+            return 0;
+        }
+        int maxUsed = 0;
+        for (var c : hub.getConnections()) maxUsed = Math.max(maxUsed, c.getUsedChannels());
+        return maxUsed;
+    }
+    private static int endpointLinkUsedChannels(OmniConnectorBlockEntity ep, appeng.api.networking.IGridNode hub) {
+        var self = ep.getMainNode().getNode();
+        if (self == null || hub == null || self.getGrid() == null) return 0;
+        var grid = self.getGrid();
+        if (!grid.getEnergyService().isNetworkPowered()
+                || grid.getPathingService().getControllerState() == appeng.api.networking.pathing.ControllerState.CONTROLLER_CONFLICT) {
+            return 0;
+        }
+        for (var c : self.getConnections()) {
+            if ((c.a() == self && c.b() == hub) || (c.a() == hub && c.b() == self)) return c.getUsedChannels();
+        }
+        return 0;
+    }
     public List<Entry> entries() { return java.util.Arrays.asList(JSON.fromJson(rows, Entry[].class)); }
     @Override public void broadcastChanges() {
         if (isServerSide()) {
             var server = endpoint.getLevel().getServer();
+            var networks = OmniNetworks.get(server);
             var links = OmniLinkSavedData.get(server).directory().sortedVisible(playerId());
             pages = Math.max(1, (links.size() + PAGE_SIZE - 1) / PAGE_SIZE); page = Math.max(0, Math.min(page, pages - 1));
             selectedId = endpoint.linkId();
@@ -81,9 +122,17 @@ public final class OmniConnectorMenu extends AEBaseMenu {
             boolean visible = selected != null && selected.visibleTo(playerId());
             selectedName = visible ? selected.name() : "";
             selectedPrivate = visible && selected.visibility() == OmniLinkDirectory.Visibility.PRIVATE;
+            nodeMaxChannels = nodeMaxChannels(endpoint.getMainNode().getNode());
+            nodeUsedChannels = selectedId.isEmpty() ? 0 : endpointLinkUsedChannels(endpoint, networks.hubNode(selectedId));
+            int fallbackMax = nodeMaxChannels;
             rows = JSON.toJson(links.stream().skip((long) page * PAGE_SIZE).limit(PAGE_SIZE)
-                    .map(link -> new Entry(link.id(), link.name(), OmniNetworks.get(server).count(link.id()),
-                            link.visibility() == OmniLinkDirectory.Visibility.PRIVATE)).toList());
+                    .map(link -> {
+                        var hubNode = networks.hubNode(link.id());
+                        int used = hubUsedChannels(hubNode);
+                        int max = hubNode != null ? nodeMaxChannels(hubNode) : fallbackMax;
+                        return new Entry(link.id(), link.name(), networks.count(link.id()),
+                                link.visibility() == OmniLinkDirectory.Visibility.PRIVATE, used, max);
+                    }).toList());
         }
         super.broadcastChanges();
     }

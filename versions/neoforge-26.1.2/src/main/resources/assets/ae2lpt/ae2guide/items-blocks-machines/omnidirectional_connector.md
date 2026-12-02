@@ -1,11 +1,11 @@
 ---
 navigation:
-  parent: ae2:items-blocks-machines/items-blocks-machines-index.md
+  parent: ae2lpt:ae2lpt-index.md
   title: Omnidirectional Connector
   icon: ae2lpt:omnidirectional_connector
-  position: 920
+  position: 20
 categories:
-- devices
+- ae2lpt-hub
 item_ids:
 - ae2lpt:omnidirectional_connector
 ---

@@ -1,11 +1,11 @@
 ---
 navigation:
-  parent: ae2:items-blocks-machines/items-blocks-machines-index.md
+  parent: ae2lpt:ae2lpt-index.md
   title: Loop Tick Accelerator
   icon: ae2lpt:loop_ticker
-  position: 935
+  position: 80
 categories:
-- devices
+- ae2lpt-factory-machines
 item_ids:
 - ae2lpt:loop_ticker
 - ae2lpt:loop_ticker_part

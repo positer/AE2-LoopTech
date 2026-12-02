@@ -1,0 +1,13 @@
+{
+  "gui.ae2lpt.hub.members": "Integration Hub",
+  "gui.ae2lpt.hub.summary": "Members: %s",
+  "gui.ae2lpt.hub.summary_channels": "Members: %s · Ch: %s/%s",
+  "gui.ae2lpt.hub.summary_channels_conflict": "Members: %s · Controller Conflict (0/%s)",
+  "gui.ae2lpt.hub.summary_channels_offline": "Members: %s · Unpowered (0/%s)",
+  "gui.ae2lpt.hub.page": "%s / %s",
+  "gui.ae2lpt.hub.unavailable": "No accessible native menu",
+  "gui.ae2lpt.hub.previous": "Previous page",
+  "gui.ae2lpt.hub.next": "Next page",
+  "gui.ae2lpt.hub.hint": "Select a member to open its interface",
+  "gui.ae2lpt.hub.empty": "No members. Replace a filler."
+}

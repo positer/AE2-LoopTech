@@ -97,7 +97,13 @@ class RecipeRingSolverTerminalContractTest {
         String cpuMixin = Files.readString(Path.of(
                 "src/main/java/com/example/ae2lightoptimizer/mixin/CraftingCpuLogicMixin.java"));
         assertTrue(cpuMixin.contains("ae2lightoptimizer$currentPattern"));
-        assertTrue(cpuMixin.contains("singleRemovableEntry"));
+        assertTrue(cpuMixin.contains("ScheduledTaskEntries.only(tasks, current)"));
+        var liveLedger = new java.util.LinkedHashMap<>(java.util.Map.of("current", 4, "later", 2));
+        var selected = com.example.ae2lightoptimizer.integration.ScheduledTaskEntries.only(liveLedger, "current").iterator();
+        assertEquals(java.util.Map.entry("current", 4), selected.next());
+        assertFalse(selected.hasNext());
+        selected.remove();
+        assertEquals(java.util.Map.of("later", 2), liveLedger);
         assertTrue(cpuMixin.contains("ae2lightoptimizer$lockRingFinalOutput"));
         assertTrue(cpuMixin.contains("inventory.insert(what, accepted, Actionable.MODULATE)"));
         assertTrue(cpuMixin.contains("RingOutputLock.releasable"));

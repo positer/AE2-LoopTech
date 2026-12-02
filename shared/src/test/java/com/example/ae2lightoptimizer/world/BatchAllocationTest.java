@@ -35,4 +35,38 @@ final class BatchAllocationTest {
         assertEquals(2, result.batches());
         assertArrayEquals(new int[]{2}, result.consumed());
     }
+
+    @Test
+    void consumesRecipeLightningRodWhileKeepingExtraCatalystRod() {
+        var demands = List.of(
+                new BatchAllocation.Demand(0b01, 1, 1),
+                new BatchAllocation.Demand(0b10, 4, 0));
+        assertNull(BatchAllocation.maximum(new int[]{1, 8}, demands, 10));
+
+        var singleBatch = BatchAllocation.maximum(new int[]{2, 8}, demands, 10);
+        assertEquals(1, singleBatch.batches());
+        assertArrayEquals(new int[]{1, 4}, singleBatch.consumed());
+
+        var multiBatch = BatchAllocation.maximum(new int[]{5, 20}, demands, 10);
+        assertEquals(4, multiBatch.batches());
+        assertArrayEquals(new int[]{4, 16}, multiBatch.consumed());
+    }
+
+    @Test
+    void handlesHighCountMultiIngredientLightningTransformWithCatalyst() {
+        var demands = List.of(
+                new BatchAllocation.Demand(0b0001, 64, 0),
+                new BatchAllocation.Demand(0b0010, 64, 0),
+                new BatchAllocation.Demand(0b0100, 64, 0),
+                new BatchAllocation.Demand(0b1000, 0, 1));
+        assertNull(BatchAllocation.maximum(new int[]{64, 64, 64, 0}, demands, 10));
+
+        var oneBatch = BatchAllocation.maximum(new int[]{64, 64, 64, 1}, demands, 10);
+        assertEquals(1, oneBatch.batches());
+        assertArrayEquals(new int[]{64, 64, 64, 0}, oneBatch.consumed());
+
+        var twoBatches = BatchAllocation.maximum(new int[]{128, 128, 128, 1}, demands, 10);
+        assertEquals(2, twoBatches.batches());
+        assertArrayEquals(new int[]{128, 128, 128, 0}, twoBatches.consumed());
+    }
 }

@@ -1,11 +1,11 @@
 ---
 navigation:
-  parent: ae2:items-blocks-machines/items-blocks-machines-index.md
+  parent: ae2lpt:ae2lpt-index.md
   title: Crafting Ripper
   icon: ae2lpt:crafting_ripper
-  position: 904
+  position: 60
 categories:
-- devices
+- ae2lpt-crafting
 item_ids:
 - ae2lpt:crafting_ripper
 ---

@@ -1,11 +1,11 @@
 ---
 navigation:
-  parent: ae2:items-blocks-machines/items-blocks-machines-index.md
+  parent: ae2lpt:ae2lpt-index.md
   title: Purified Loop Crystals
   icon: ae2lpt:purified_loop_crystal
-  position: 938
+  position: 140
 categories:
-- devices
+- ae2lpt-storage-materials
 item_ids:
 - ae2lpt:loop_crystal_seed
 - ae2lpt:purified_loop_crystal

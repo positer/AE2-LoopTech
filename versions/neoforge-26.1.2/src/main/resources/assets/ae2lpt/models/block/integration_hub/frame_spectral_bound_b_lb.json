@@ -1,0 +1,1 @@
+{"textures":{"body":"ae2lpt:block/integration_hub/frame_spectral_b","particle":"ae2lpt:block/integration_hub/frame_spectral_b"},"elements":[{"from":[15,0,0],"to":[16,1,0],"faces":{"north":{"uv":[0,15,1,16],"texture":"#body","cullface":"north"}}}]}

@@ -29,6 +29,10 @@ public final class ModItems {
     public static final DeferredItem<BlockItem> LOOP_CONDENSER = ITEMS.register(
             "loop_condenser", () -> new BlockItem(ModBlocks.LOOP_CONDENSER.get(), new Item.Properties()));
 
+    public static final DeferredItem<BlockItem> HUB_FRAME = ITEMS.registerSimpleBlockItem("loop_integration_hub_frame", ModBlocks.HUB_FRAME);
+    public static final DeferredItem<BlockItem> HUB_GLASS = ITEMS.registerSimpleBlockItem("loop_integration_hub_glass", ModBlocks.HUB_GLASS);
+    public static final DeferredItem<BlockItem> HUB_PLACEHOLDER = ITEMS.registerSimpleBlockItem("loop_integration_hub_placeholder", ModBlocks.HUB_PLACEHOLDER);
+
     public static final DeferredItem<BlockItem> WORLD_SIMULATOR =
             ITEMS.registerSimpleBlockItem("loop_world_simulator", ModBlocks.WORLD_SIMULATOR);
 

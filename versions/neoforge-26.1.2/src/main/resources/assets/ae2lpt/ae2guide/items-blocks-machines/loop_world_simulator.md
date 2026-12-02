@@ -1,4 +1,19 @@
+---
+navigation:
+  parent: ae2lpt:ae2lpt-index.md
+  title: Loop World Crafting Simulator
+  icon: ae2lpt:loop_world_simulator
+  position: 100
+categories:
+- ae2lpt-factory-machines
+item_ids:
+- ae2lpt:loop_world_simulator
+---
+
 # Loop World Simulator
+
+<BlockImage id="ae2lpt:loop_world_simulator" scale="5" />
+<RecipeFor id="ae2lpt:loop_world_simulator" />
 
 Put ingredients in the grid and fluid in the left tank. Products appear at the right.
 

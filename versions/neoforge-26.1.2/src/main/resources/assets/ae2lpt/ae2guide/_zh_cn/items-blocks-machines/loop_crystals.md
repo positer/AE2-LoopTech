@@ -1,11 +1,11 @@
 ---
 navigation:
-  parent: ae2:items-blocks-machines/items-blocks-machines-index.md
+  parent: ae2lpt:ae2lpt-index.md
   title: 循环水晶
   icon: ae2lpt:loop_crystal
-  position: 937
+  position: 130
 categories:
-- devices
+- ae2lpt-storage-materials
 item_ids:
 - ae2lpt:loop_crystal
 - ae2lpt:loop_crystal_fragment

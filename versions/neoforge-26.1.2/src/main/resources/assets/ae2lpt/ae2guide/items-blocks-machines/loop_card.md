@@ -1,11 +1,11 @@
 ---
 navigation:
-  parent: ae2:items-blocks-machines/items-blocks-machines-index.md
+  parent: ae2lpt:ae2lpt-index.md
   title: Loop Card
   icon: ae2lpt:loop_card
-  position: 905
+  position: 120
 categories:
-- devices
+- ae2lpt-storage-materials
 item_ids:
 - ae2lpt:loop_card
 ---

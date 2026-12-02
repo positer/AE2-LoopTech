@@ -1,6 +1,12 @@
 package com.example.ae2lightoptimizer;
 
 import appeng.api.AECapabilities;
+import com.example.ae2lightoptimizer.compat.CrystalScienceCompat;
+import com.example.ae2lightoptimizer.factory.FactoryContent;
+import com.example.ae2lightoptimizer.omni.OmniContent;
+import net.minecraft.network.chat.Component;
+import net.neoforged.fml.ModList;
+import net.neoforged.neoforge.registries.DeferredHolder;
 import com.example.ae2lightoptimizer.world.WorldSimulatorContent;
 import net.neoforged.fml.ModContainer;
 import appeng.api.storage.StorageCells;
@@ -13,7 +19,6 @@ import com.example.ae2lightoptimizer.block.RecipeRingSolverTerminalBlockEntity;
 import com.example.ae2lightoptimizer.block.SupercomputingCraftingOptimizerInterfaceBlockEntity;
 import com.example.ae2lightoptimizer.item.ModItems;
 import com.example.ae2lightoptimizer.storage.LoopStorageCellHandler;
-import net.minecraft.world.item.CreativeModeTabs;
 import net.minecraft.world.item.CreativeModeTab;
 import net.minecraft.core.registries.Registries;
 import net.neoforged.fml.event.lifecycle.FMLCommonSetupEvent;
@@ -21,17 +26,66 @@ import net.neoforged.neoforge.registries.DeferredRegister;
 import net.neoforged.bus.api.IEventBus;
 import net.neoforged.fml.common.Mod;
 import net.neoforged.neoforge.capabilities.RegisterCapabilitiesEvent;
-import net.neoforged.neoforge.event.BuildCreativeModeTabContentsEvent;
 
 @Mod(Ae2LightOptimizer.MOD_ID)
 public final class Ae2LightOptimizer {
     public static final String MOD_ID = "ae2lpt";
     public static final String NAMESPACE = MOD_ID;
     public static final DeferredRegister<CreativeModeTab> CREATIVE_TABS = DeferredRegister.create(Registries.CREATIVE_MODE_TAB, NAMESPACE);
-    public static final net.neoforged.neoforge.registries.DeferredHolder<CreativeModeTab, CreativeModeTab> AE2_LIGHTOPTIMIZER_TAB = CREATIVE_TABS.register("ae2_lightoptimizer", () -> CreativeModeTab.builder().title(net.minecraft.network.chat.Component.translatable("itemGroup.ae2lpt")).icon(() -> ModItems.LOOP_CRYSTAL.get().getDefaultInstance()).displayItems((p, o) -> { o.accept(com.example.ae2lightoptimizer.omni.OmniContent.ITEM.get()); o.accept(ModItems.CRAFTING_RIPPER.get()); o.accept(ModItems.WORLD_SIMULATOR.get()); o.accept(ModItems.LOOP_CONDENSER.get()); o.accept(ModItems.LOOP_TICKER.get()); o.accept(ModItems.LOOP_TICKER_PART.get()); o.accept(ModItems.LOOP_CARD.get()); o.accept(ModItems.LOOP_FACTORY_PATTERN.get()); com.example.ae2lightoptimizer.factory.FactoryContent.ITEMS.getEntries().forEach(item -> o.accept(item.get())); o.accept(ModItems.RECIPE_RING_SOLVER_TERMINAL.get()); o.accept(ModItems.SUPERCOMPUTING_CRAFTING_OPTIMIZER_INTERFACE.get()); o.accept(ModItems.LOOP_CRYSTAL.get()); if (net.neoforged.fml.ModList.get().isLoaded("ae2cs")) com.example.ae2lightoptimizer.compat.CrystalScienceCompat.display(o); o.accept(ModItems.LOOP_CRYSTAL_FRAGMENT.get()); o.accept(ModItems.LOOP_CRYSTAL_BLOCK.get()); o.accept(ModItems.LOOP_CRYSTAL_POWDER.get()); ModItems.LOOP_STORAGE_CONTENT.forEach(item -> o.accept(item.get())); ModItems.PORTABLE_LOOP_STORAGE_CELLS.forEach(item -> item.get().emptyAndFullStacks().forEach(o::accept)); }).build());
+    public static final DeferredHolder<CreativeModeTab, CreativeModeTab> AE2_LIGHTOPTIMIZER_TAB =
+            CREATIVE_TABS.register("ae2_lightoptimizer", () -> CreativeModeTab.builder()
+                    .title(Component.translatable("itemGroup.ae2lpt"))
+                    .icon(() -> ModItems.LOOP_CRYSTAL.get().getDefaultInstance())
+                    .displayItems((parameters, output) -> displayLoopTechItems(output))
+                    .build());
+
+    private static void displayLoopTechItems(CreativeModeTab.Output output) {
+        // ME networking and the integration hub.
+        output.accept(OmniContent.ITEM.get());
+        output.accept(ModItems.HUB_FRAME.get());
+        output.accept(ModItems.HUB_GLASS.get());
+        output.accept(ModItems.HUB_PLACEHOLDER.get());
+        output.accept(OmniContent.BRIDGE_CORE_ITEM.get());
+
+        // Crafting CPUs, planning terminals and automatic patterns.
+        output.accept(ModItems.LOOP_INTEGRATED_CPU.get());
+        output.accept(ModItems.SUPERCOMPUTING_CRAFTING_OPTIMIZER_INTERFACE.get());
+        output.accept(ModItems.RECIPE_RING_SOLVER_TERMINAL.get());
+        output.accept(ModItems.CRAFTING_RIPPER.get());
+
+        // Factory networking, execution and pattern authoring.
+        output.accept(FactoryContent.CABLE_ITEM.get());
+        output.accept(FactoryContent.TERMINAL_ITEM.get());
+        output.accept(FactoryContent.PROVIDER_ITEM.get());
+        output.accept(FactoryContent.PANEL.get());
+        output.accept(FactoryContent.ENCODER.get());
+        output.accept(ModItems.LOOP_FACTORY_PATTERN.get());
+
+        // Machine acceleration, material processing and upgrades.
+        output.accept(ModItems.LOOP_TICKER.get());
+        output.accept(ModItems.LOOP_TICKER_PART.get());
+        output.accept(ModItems.LOOP_CONDENSER.get());
+        output.accept(ModItems.WORLD_SIMULATOR.get());
+        output.accept(ModItems.LOOP_CARD.get());
+
+        // Storage components, installed cells and portable cells by tier.
+        ModItems.LOOP_STORAGE_CONTENT.forEach(item -> output.accept(item.get()));
+        ModItems.PORTABLE_LOOP_STORAGE_CELLS.forEach(
+                cell -> cell.get().emptyAndFullStacks().forEach(output::accept));
+
+        // Crystal materials and optional crop-growth variants.
+        output.accept(ModItems.LOOP_CRYSTAL_FRAGMENT.get());
+        output.accept(ModItems.LOOP_CRYSTAL.get());
+        output.accept(ModItems.LOOP_CRYSTAL_BLOCK.get());
+        output.accept(ModItems.LOOP_CRYSTAL_POWDER.get());
+        if (ModList.get().isLoaded("ae2cs")) {
+            CrystalScienceCompat.display(output);
+        }
+    }
 
     public Ae2LightOptimizer(IEventBus modEventBus, ModContainer container) {
         WorldSimulatorContent.register(modEventBus, container);
+        com.example.ae2lightoptimizer.hub.HubContent.register(modEventBus);
         verifyTakeoverTargetLoads();
         com.example.ae2lightoptimizer.omni.OmniContent.register(modEventBus);
         modEventBus.addListener(com.example.ae2lightoptimizer.menu.RipperPatternAccessPacket::register);
@@ -51,7 +105,6 @@ public final class Ae2LightOptimizer {
         com.example.ae2lightoptimizer.LegacyNamespace.bind(ModBlockEntities.BLOCK_ENTITIES, modEventBus);
         LegacyNamespace.bind(com.example.ae2lightoptimizer.menu.LoopIntegratedCpuMenu.MENUS, modEventBus);
         modEventBus.addListener(Ae2LightOptimizer::registerCapabilities);
-        modEventBus.addListener(Ae2LightOptimizer::addCreativeTabContents);
         modEventBus.addListener(Ae2LightOptimizer::commonSetup);
     }
 
@@ -73,6 +126,7 @@ public final class Ae2LightOptimizer {
 
     private static void registerCapabilities(RegisterCapabilitiesEvent event) {
         event.registerBlockEntity(AECapabilities.IN_WORLD_GRID_NODE_HOST, com.example.ae2lightoptimizer.omni.OmniContent.ENTITY.get(), (host, context) -> host);
+        event.registerBlockEntity(AECapabilities.IN_WORLD_GRID_NODE_HOST, com.example.ae2lightoptimizer.omni.OmniContent.BRIDGE_CORE_ENTITY.get(), (host, context) -> host);
         event.registerBlockEntity(AECapabilities.IN_WORLD_GRID_NODE_HOST,
                 ModBlockEntities.LOOP_INTEGRATED_CPU.get(), (cpu, context) -> cpu);
         com.example.ae2lightoptimizer.storage.PortableLoopEnergy.registerCapabilities(event);
@@ -97,27 +151,6 @@ public final class Ae2LightOptimizer {
                 (condenser, ignoredContext) -> condenser);
         event.registerBlockEntity(AECapabilities.IN_WORLD_GRID_NODE_HOST,
                 ModBlockEntities.LOOP_TICKER.get(), (ticker, ignoredContext) -> ticker);
-    }
-
-    private static void addCreativeTabContents(BuildCreativeModeTabContentsEvent event) {
-        if (event.getTabKey() == CreativeModeTabs.FUNCTIONAL_BLOCKS) {
-            event.accept(com.example.ae2lightoptimizer.omni.OmniContent.ITEM.get());
-            event.accept(ModItems.CRAFTING_RIPPER.get());
-            event.accept(ModItems.WORLD_SIMULATOR.get());
-            event.accept(ModItems.LOOP_INTEGRATED_CPU.get());
-            event.accept(ModItems.LOOP_CARD.get());
-            event.accept(ModItems.LOOP_FACTORY_PATTERN.get());
-            event.accept(ModItems.RECIPE_RING_SOLVER_TERMINAL.get());
-            event.accept(ModItems.SUPERCOMPUTING_CRAFTING_OPTIMIZER_INTERFACE.get());
-            event.accept(ModItems.LOOP_CRYSTAL.get());
-            if (net.neoforged.fml.ModList.get().isLoaded("ae2cs")) com.example.ae2lightoptimizer.compat.CrystalScienceCompat.display(event);
-            event.accept(ModItems.LOOP_CRYSTAL_FRAGMENT.get());
-            event.accept(ModItems.LOOP_CRYSTAL_BLOCK.get());
-            event.accept(ModItems.LOOP_CRYSTAL_POWDER.get());
-            ModItems.LOOP_STORAGE_CONTENT.forEach(item -> event.accept(item.get()));
-            ModItems.PORTABLE_LOOP_STORAGE_CELLS.forEach(
-                    item -> item.get().emptyAndFullStacks().forEach(event::accept));
-        }
     }
 
     private static void commonSetup(FMLCommonSetupEvent event) {

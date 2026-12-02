@@ -1,11 +1,11 @@
 ---
 navigation:
-  parent: ae2:items-blocks-machines/items-blocks-machines-index.md
+  parent: ae2lpt:ae2lpt-index.md
   title: Loop Integrated CPU
   icon: ae2lpt:loop_integrated_cpu
-  position: 934
+  position: 30
 categories:
-- devices
+- ae2lpt-crafting
 item_ids:
 - ae2lpt:loop_integrated_cpu
 ---

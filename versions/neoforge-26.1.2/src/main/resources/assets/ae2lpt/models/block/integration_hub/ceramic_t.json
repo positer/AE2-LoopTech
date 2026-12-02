@@ -1,0 +1,1 @@
+{"textures":{"body":"ae2lpt:block/integration_hub/ceramic","particle":"ae2lpt:block/integration_hub/ceramic"},"elements":[{"from":[1,15,0],"to":[15,16,0],"faces":{"north":{"uv":[1,0,15,1],"texture":"#body","cullface":"north"}}}]}

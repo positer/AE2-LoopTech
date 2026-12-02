@@ -1,0 +1,13 @@
+{
+  "gui.ae2lpt.hub.members": "循环集成中枢",
+  "gui.ae2lpt.hub.summary": "%s 个成员",
+  "gui.ae2lpt.hub.summary_channels": "%s 个成员 · 频道 %s/%s",
+  "gui.ae2lpt.hub.summary_channels_conflict": "%s 个成员 · 控制器冲突 (0/%s)",
+  "gui.ae2lpt.hub.summary_channels_offline": "%s 个成员 · 未供电 (0/%s)",
+  "gui.ae2lpt.hub.page": "%s / %s",
+  "gui.ae2lpt.hub.unavailable": "无可访问的原生菜单",
+  "gui.ae2lpt.hub.previous": "上一页",
+  "gui.ae2lpt.hub.next": "下一页",
+  "gui.ae2lpt.hub.hint": "点击成员打开原生界面",
+  "gui.ae2lpt.hub.empty": "尚无成员，可替换占位符。"
+}

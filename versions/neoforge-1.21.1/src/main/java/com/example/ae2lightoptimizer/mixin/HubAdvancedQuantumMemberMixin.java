@@ -1,0 +1,42 @@
+package com.example.ae2lightoptimizer.mixin;
+
+import com.example.ae2lightoptimizer.hub.addon.HubQuantum;
+import net.minecraft.core.BlockPos;
+import net.minecraft.nbt.CompoundTag;
+import net.minecraft.world.level.block.entity.BlockEntity;
+import net.minecraft.core.HolderLookup;
+import org.spongepowered.asm.mixin.Mixin;
+import org.spongepowered.asm.mixin.Pseudo;
+import org.spongepowered.asm.mixin.injection.At;
+import org.spongepowered.asm.mixin.injection.Inject;
+import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
+
+@Pseudo
+@Mixin(targets="net.pedroksl.advanced_ae.common.entities.AdvCraftingBlockEntity",remap=false)
+public abstract class HubAdvancedQuantumMemberMixin {
+    @Inject(method="updateMultiBlock",at=@At("HEAD"),cancellable=true)
+    private void ae2lpt$preserveHubGeometry(BlockPos changed,CallbackInfo ci){
+        if(HubQuantum.skipGeometry((BlockEntity)(Object)this))ci.cancel();
+    }
+    @Inject(method="breakCluster",at=@At("HEAD"),cancellable=true)
+    private void ae2lpt$detachWithoutNativeDrops(CallbackInfo ci){
+        if(HubQuantum.detaching((BlockEntity)(Object)this))ci.cancel();
+    }
+    @Inject(method="disconnect",at=@At("HEAD"))
+    private void ae2lpt$checkpointOnNativeUnload(boolean changed,CallbackInfo ci){
+        HubQuantum.disconnect((BlockEntity)(Object)this);
+    }
+    @Inject(method="saveAdditional",at=@At("TAIL"))
+    private void ae2lpt$storeNativeActiveJobs(CompoundTag out,HolderLookup.Provider registries,CallbackInfo ci){
+        var cp=HubQuantum.activeCheckpoint((BlockEntity)(Object)this);
+        if(cp==null)return;
+        out.putBoolean("core",false);
+        out.remove("cpuList");
+        out.put(HubQuantum.CHECKPOINT,cp);
+    }
+    @Inject(method="loadTag",at=@At("TAIL"))
+    private void ae2lpt$loadParkedNativeJobs(CompoundTag in,HolderLookup.Provider registries,CallbackInfo ci){
+        if(in.get(HubQuantum.CHECKPOINT) instanceof CompoundTag cp)
+            ((BlockEntity)(Object)this).getPersistentData().put(HubQuantum.CHECKPOINT,cp.copy());
+    }
+}

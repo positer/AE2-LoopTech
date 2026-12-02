@@ -24,9 +24,14 @@ public final class OmniConnectorBlockEntity extends AENetworkedBlockEntity imple
     private appeng.api.networking.IGridNode factoryNode;
     private appeng.api.networking.IGridConnection factoryLink;
     public OmniConnectorBlockEntity(BlockPos pos, BlockState state) {
-        super(OmniContent.ENTITY.get(), pos, state);
+        this(OmniContent.ENTITY.get(), pos, state);
+    }
+    public OmniConnectorBlockEntity(net.minecraft.world.level.block.entity.BlockEntityType<?> type,
+            BlockPos pos, BlockState state) {
+        super(type, pos, state);
         getMainNode().setFlags(GridFlags.DENSE_CAPACITY).setIdlePowerUsage(0);
     }
+    public boolean isBridgeCore() { return getType() == OmniContent.BRIDGE_CORE_ENTITY.get(); }
     public String linkId() { return linkId; }
     public void selectLink(String id) {
         if (id.equals(linkId)) return;
@@ -53,7 +58,7 @@ public final class OmniConnectorBlockEntity extends AENetworkedBlockEntity imple
     private Direction base() { return getOrientation().getSide(RelativeSide.BACK); }
     public void refreshFactoryLink() {
         var level = getLevel();
-        if (level == null || level.isClientSide()) return;
+        if (level == null || level.isClientSide() || isBridgeCore()) return;
         // The factory network joins on the structure alone; the channel only carries the AE network.
         var target = OmniFactoryWireless.target(level, getBlockPos(), base());
         var self = getMainNode().getNode();
@@ -99,6 +104,7 @@ public final class OmniConnectorBlockEntity extends AENetworkedBlockEntity imple
     @Override public void setRemoved() { dropFactoryLink(); OmniNetworks.remove(this); super.setRemoved(); }
     @Override public void onChunkUnloaded() { dropFactoryLink(); OmniNetworks.remove(this); super.onChunkUnloaded(); }
     @Override public Set<Direction> getGridConnectableSides(BlockOrientation orientation) {
+        if (isBridgeCore()) return java.util.EnumSet.allOf(Direction.class);
         // The bottom face is the factory-mounting slot: cabling downward would physically short the
         // machine (and, for a provider, its subnet) before the wireless bridge can be the carrier.
         var back = orientation.getSide(RelativeSide.BACK);

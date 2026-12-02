@@ -4,6 +4,8 @@
 
 AE2 LoopTech adds programmable factories, cross-dimensional ME connections, shared storage cells and cyclic crafting to Applied Energistics 2. Start with a powered ME network and attach a terminal to request crafting or inspect storage. A small network can run on an Energy Acceptor and cables. Machines that need a channel still follow AE2’s allocation rules.
 
+On 1.21.1 with OmniSequence and Applied Enhancements installed, enable `crafting.aelis.enable_automatic_planner` and restart before using OmniSequence's crafting planner.
+
 ### Loop Crystals and materials
 
 - Combine four Loop Crystal Fragments in any arrangement to make one Loop Crystal. Break down one crystal to recover four fragments. A second recipe alternates four Certus Quartz Crystals in the corners and four Loop Crystal Fragments on the edges of a crafting grid, with the center empty, to make four Loop Crystals.
@@ -26,6 +28,8 @@ The housing uses glass in the four corners, iron ingots at middle left and right
 For portable access, combine an ME Chest and an Energy Cell with the matching Loop Storage Cell. Finite tiers also accept the matching core and housing in place of the assembled cell. The portable cell opens its own ME storage screen and uses a rechargeable AE battery. Energy Cards expand the battery. Sneak-use an empty portable cell to disassemble it and recover the parts and remaining charge. Where FE storage is available, install a Loop Card to use stored FE to recharge the portable cell. A Loop Card is a shapeless combination of an Advanced Card and a Loop Crystal.
 
 ### Loop Integrated CPU
+
+The AE2 LoopTech creative tab groups ME and hub equipment, crafting, factory tools, machines and upgrades, storage, and materials in that order. The Loop Integrated CPU is in the crafting group. Portable cell tiers show their empty and fully charged variants together.
 
 Use the 20 storage-cell slots to configure a native AE2 crafting CPU. Item cells add the same number of bytes as the matching AE2 crafting storage block. For example, a 1k item cell adds 1,024 bytes, equal to one 1k Crafting Storage. Fluid cells add one co-processor per 256 rated bytes. A 256k fluid cell adds 1,024 co-processors. Loop cells and Quantum Omni cells contribute to both totals using their rated tier. An Infinite Loop Storage Cell gives the CPU unlimited crafting storage and co-processor capacity. A disk's contents and partition do not change its contribution. Right-click to manage the cells. On an active CPU, use the top-right tab or sneak-right-click to open the native crafting status.
 
@@ -110,6 +114,10 @@ END
 
 **应用能源：循环科技（AE2LpT）** 为应用能源 2 加入可编程工厂、跨维度 ME 连接、共享存储磁盘和循环合成。先给 ME 网络供电，再接入终端查看库存或提交合成。小型网络可以用能源接收器和线缆直接组网，需要频道的设备遵循 AE2 的频道分配。
 
+循环集成中枢可以把 ME 机器和支持的附属功能部件接入同一个网络。外壳内的空格用循环集成中枢占位符补齐。万象构序的构序阵列、物质构筑井、万物演算核心、星体计算引擎和静态视界奇点的搭建条件见 游戏内 AE2 指南的「循环科技 → 循环集成中枢」。
+
+1.21.1 同装万象构序与 Applied Enhancements 时，使用万象构序规划器前需启用 `crafting.aelis.enable_automatic_planner` 并重启游戏。
+
 ### 循环水晶与材料
 
 - 四个循环水晶碎片无序合成一个循环水晶，一个水晶可拆回四个碎片。另一种工作台配方在四角放赛特斯石英水晶，四边中点放循环水晶碎片，中央留空，一次合成四个循环水晶。
@@ -132,6 +140,8 @@ END
 便携版用 ME 箱子、能源元件和对应的循环存储磁盘合成。有限档也可以用同档核心和外壳代替成品磁盘。便携磁盘有独立的 ME 界面和可充电的 AE 电池，能量卡可以扩容。潜行使用空盘可拆回部件并回收剩余电量。具有 FE 存储支持时，可以插入循环卡，让盘内 FE 为便携磁盘充电。循环卡由高级卡和循环水晶无序合成。
 
 ### 循环集成 CPU
+
+「应用能源：循环科技」创造模式标签页依次排列 ME 与中枢、合成与规划、工厂与样板、机器与升级、存储、材料。循环集成 CPU 位于合成与规划组。每档便携盘的空电与满电条目相邻。
 
 右键打开两组共 20 个磁盘槽。物品磁盘按同档原版合成存储单元的字节数计入，例如 1k 物品盘与 1k 合成存储单元都提供 1,024 字节。流体磁盘每 256 字节提供一个协处理器，所以 256k 流体盘提供 1,024 个。循环磁盘和 Quantum Omni 量子盘按标称档位同时贡献两项数值。无限循环存储磁盘为 CPU 提供无限合成存储和协处理能力。磁盘内的资源和分区不影响贡献。在线时可点击右上角标签或潜行右键打开 AE2 原生合成状态。
 

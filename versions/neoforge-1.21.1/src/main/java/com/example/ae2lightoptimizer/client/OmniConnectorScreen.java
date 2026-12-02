@@ -47,6 +47,7 @@ public final class OmniConnectorScreen extends AEBaseScreen<OmniConnectorMenu> {
         name.setHint(Component.translatable("gui.ae2lpt.omni.name"));
         name.setValue(value); addRenderableWidget(name);
     }
+    private static String formatCap(int v) { return v < 0 ? "\u221e" : Integer.toString(v); }
     @Override protected void updateBeforeRender() {
         super.updateBeforeRender();
         visibility.setState(menu.createPrivate);
@@ -56,15 +57,20 @@ public final class OmniConnectorScreen extends AEBaseScreen<OmniConnectorMenu> {
             if (!button.visible) continue;
             var entry = entries.get(i);
             button.active = !entry.id().equals(menu.selectedId);
-            String label = entry.name() + " (" + entry.endpoints() + ")" + marker(entry.privateLink());
+            String ratio = entry.usedChannels() + "/" + formatCap(entry.maxChannels());
+            String label = entry.name() + " (" + ratio + ")" + marker(entry.privateLink());
             String shortened = font.plainSubstrByWidth(label, 210);
             if (!shortened.equals(label)) shortened = font.plainSubstrByWidth(label, 202) + "...";
-            button.setMessage(Component.literal(shortened)); button.setTooltip(Tooltip.create(Component.literal(label)));
+            button.setMessage(Component.literal(shortened));
+            var tip = Component.translatable("gui.ae2lpt.omni.entry_tooltip", entry.name(), ratio, entry.endpoints());
+            button.setTooltip(Tooltip.create(entry.privateLink() ? tip.copy().append(marker(true)) : tip));
         }
         previous.active = menu.page > 0; next.active = menu.page + 1 < menu.pages; unlink.active = !menu.selectedId.isEmpty();
         var current = menu.selectedName.isEmpty() ? Component.translatable("gui.ae2lpt.omni.none")
                 : Component.literal(menu.selectedName);
-        setTextContent("selected", Component.literal(font.plainSubstrByWidth(Component.translatable("gui.ae2lpt.omni.selected", current).getString(), 230)));
+        String nodeRatio = menu.nodeUsedChannels + "/" + formatCap(menu.nodeMaxChannels);
+        setTextContent("selected", Component.literal(font.plainSubstrByWidth(
+                Component.translatable("gui.ae2lpt.omni.selected_channels", current, nodeRatio).getString(), 230)));
         setTextContent("page", Component.translatable(menu.invalidName ? "gui.ae2lpt.omni.invalid" : "gui.ae2lpt.omni.page", menu.page + 1, menu.pages));
     }
     @Override public boolean keyPressed(int key, int scan, int modifiers) {

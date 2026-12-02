@@ -1,10 +1,14 @@
 {
   "replace": false,
   "values": [
+    "ae2lpt:loop_integration_hub_frame",
+    "ae2lpt:loop_integration_hub_glass",
+    "ae2lpt:loop_integration_hub_placeholder",
     "ae2lpt:recipe_ring_solver_terminal",
     "ae2lpt:supercomputing_crafting_optimizer_interface",
     "ae2lpt:loop_crystal_block",
     "ae2lpt:crafting_ripper",
-    "ae2lpt:omnidirectional_connector"
+    "ae2lpt:omnidirectional_connector",
+    "ae2lpt:loop_wireless_bridge_core"
   ]
 }

@@ -1,5 +1,6 @@
 package com.example.ae2lightoptimizer.block;
 
+import com.example.ae2lightoptimizer.hub.HubBlock;
 import com.example.ae2lightoptimizer.Ae2LightOptimizer;
 import com.example.ae2lightoptimizer.world.WorldSimulatorBlock;
 import net.minecraft.world.level.block.Block;
@@ -43,6 +44,10 @@ public final class ModBlocks {
     public static final DeferredBlock<WorldSimulatorBlock> WORLD_SIMULATOR = BLOCKS.register(
             "loop_world_simulator", () -> new WorldSimulatorBlock(
                     BlockBehaviour.Properties.of().strength(3.5F).sound(SoundType.METAL).noOcclusion()));
+
+    public static final DeferredBlock<HubBlock> HUB_FRAME = BLOCKS.register("loop_integration_hub_frame", () -> new HubBlock(BlockBehaviour.Properties.of().strength(3.5F).sound(SoundType.METAL), HubBlock.Kind.FRAME));
+    public static final DeferredBlock<HubBlock> HUB_GLASS = BLOCKS.register("loop_integration_hub_glass", () -> new HubBlock(BlockBehaviour.Properties.of().strength(3.5F).sound(SoundType.GLASS).noOcclusion(), HubBlock.Kind.GLASS));
+    public static final DeferredBlock<HubBlock> HUB_PLACEHOLDER = BLOCKS.register("loop_integration_hub_placeholder", () -> new HubBlock(BlockBehaviour.Properties.of().strength(3.5F).sound(SoundType.METAL), HubBlock.Kind.PLACEHOLDER));
 
     private ModBlocks() {
     }

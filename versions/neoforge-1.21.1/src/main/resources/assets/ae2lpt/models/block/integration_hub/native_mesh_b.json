@@ -1,0 +1,1 @@
+{"textures":{"wire":"ae2lpt:block/integration_hub/native_controller_mesh","particle":"ae2lpt:block/integration_hub/frame_controller_gray"},"elements":[{"from":[1,0,-0.015625],"to":[15,1,-0.015625],"faces":{"north":{"uv":[1,15,15,16],"texture":"#wire","cullface":"north"}}}],"render_type":"minecraft:cutout"}

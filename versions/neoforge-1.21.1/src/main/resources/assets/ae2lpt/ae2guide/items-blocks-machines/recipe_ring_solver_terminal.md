@@ -1,11 +1,11 @@
 ---
 navigation:
-  parent: ae2:items-blocks-machines/items-blocks-machines-index.md
+  parent: ae2lpt:ae2lpt-index.md
   title: Recipe Ring Solver Terminal
   icon: ae2lpt:recipe_ring_solver_terminal
-  position: 900
+  position: 50
 categories:
-- devices
+- ae2lpt-crafting
 item_ids:
 - ae2lpt:recipe_ring_solver_terminal
 ---

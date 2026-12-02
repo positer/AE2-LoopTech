@@ -1,0 +1,24 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "pattern": [
+    "IFI",
+    "FOF",
+    "IFI"
+  ],
+  "key": {
+    "I": {
+      "item": "minecraft:iron_ingot"
+    },
+    "F": {
+      "item": "ae2lpt:loop_crystal_fragment"
+    },
+    "O": {
+      "item": "ae2lpt:omnidirectional_connector"
+    }
+  },
+  "result": {
+    "id": "ae2lpt:loop_wireless_bridge_core",
+    "count": 1
+  }
+}

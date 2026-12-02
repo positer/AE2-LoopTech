@@ -1,0 +1,1 @@
+{"textures":{"wire":"ae2lpt:block/integration_hub/native_controller_mesh","particle":"ae2lpt:block/integration_hub/frame_controller_gray"},"elements":[{"from":[0,15,-0.015625],"to":[1,16,-0.015625],"faces":{"north":{"uv":[15,0,16,1],"texture":"#wire","cullface":"north"}}}]}

@@ -20,14 +20,11 @@ import com.example.ae2lightoptimizer.integration.CraftingExecutionScheduleCodec;
 import com.example.ae2lightoptimizer.integration.CraftingRipperExecutor;
 import com.example.ae2lightoptimizer.integration.ScheduledCraftingJob;
 import com.example.ae2lightoptimizer.integration.ScheduledCraftingPlan;
+import com.example.ae2lightoptimizer.integration.ScheduledTaskEntries;
 import com.example.ae2lightoptimizer.crafting.RingCompletionGate;
 import com.example.ae2lightoptimizer.crafting.RingOutputLock;
-import java.util.AbstractMap;
-import java.util.AbstractSet;
 import java.util.Collections;
-import java.util.Iterator;
 import java.util.Map;
-import java.util.NoSuchElementException;
 import java.util.Set;
 import net.minecraft.core.HolderLookup;
 import net.minecraft.nbt.CompoundTag;
@@ -185,7 +182,7 @@ abstract class CraftingCpuLogicMixin {
             return tasks.entrySet();
         }
         IPatternDetails current = scheduledJob.ae2lightoptimizer$currentPattern();
-        return current == null ? Collections.emptySet() : singleRemovableEntry(tasks, current);
+        return current == null ? Collections.emptySet() : ScheduledTaskEntries.only(tasks, current);
     }
 
     @Inject(method = "executeCrafting", at = @At("RETURN"), require = 1, expect = 1)
@@ -271,49 +268,4 @@ abstract class CraftingCpuLogicMixin {
         }
     }
 
-    @SuppressWarnings({"rawtypes", "unchecked"})
-    private static Set<?> singleRemovableEntry(Map<?, ?> source, Object key) {
-        if (!source.containsKey(key)) {
-            return Collections.emptySet();
-        }
-        Map rawSource = source;
-        return new AbstractSet<Map.Entry<?, ?>>() {
-            @Override
-            public Iterator<Map.Entry<?, ?>> iterator() {
-                return new Iterator<>() {
-                    private boolean available = true;
-                    private boolean removable;
-
-                    @Override
-                    public boolean hasNext() {
-                        return available;
-                    }
-
-                    @Override
-                    public Map.Entry<?, ?> next() {
-                        if (!available) {
-                            throw new NoSuchElementException();
-                        }
-                        available = false;
-                        removable = true;
-                        return new AbstractMap.SimpleImmutableEntry<>(key, rawSource.get(key));
-                    }
-
-                    @Override
-                    public void remove() {
-                        if (!removable) {
-                            throw new IllegalStateException();
-                        }
-                        rawSource.remove(key);
-                        removable = false;
-                    }
-                };
-            }
-
-            @Override
-            public int size() {
-                return 1;
-            }
-        };
-    }
 }

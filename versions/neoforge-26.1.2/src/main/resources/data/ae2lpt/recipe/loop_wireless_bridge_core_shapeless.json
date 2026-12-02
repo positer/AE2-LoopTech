@@ -1,0 +1,12 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "category": "misc",
+  "ingredients": [
+    "ae2lpt:loop_integration_hub_placeholder",
+    "ae2lpt:omnidirectional_connector"
+  ],
+  "result": {
+    "id": "ae2lpt:loop_wireless_bridge_core",
+    "count": 1
+  }
+}

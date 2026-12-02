@@ -1,11 +1,11 @@
 ---
 navigation:
-  parent: ae2:items-blocks-machines/items-blocks-machines-index.md
+  parent: ae2lpt:ae2lpt-index.md
   title: 超算合成优化接口
   icon: ae2lpt:supercomputing_crafting_optimizer_interface
-  position: 910
+  position: 40
 categories:
-- devices
+- ae2lpt-crafting
 item_ids:
 - ae2lpt:supercomputing_crafting_optimizer_interface
 ---
@@ -42,3 +42,7 @@ item_ids:
 - 待机功耗 8 AE/t
 - 任意面均可连接
 - 无界面、无菜单、无本地设置
+
+## 在循环集成中枢内使用
+
+内部的超算同样会启用网络优化：默认频道模式下，单个原版 ME 控制器的中枢共享总额会从 192 变为 384。中枢自身占 1 个频道，所以最多可带 383 个外部普通设备；接入同一电网的外置超算也能翻倍，但外置超算本身另占 1 个频道。每根普通线、致密线的各自上限分别是 16、64，不能用单根线带满整个中枢。多个超算不叠加，拆掉最后一台后恢复原容量。

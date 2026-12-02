@@ -10,6 +10,9 @@ config="ae2lightoptimizer.mixins.json"
 [[mixins]]
 config="ae2lightoptimizer.compat.mixins.json"
 
+[[mixins]]
+config="ae2lightoptimizer.hub-tianshu.mixins.json"
+
 [[mods]]
 modId="${mod_id}"
 version="${mod_version}"

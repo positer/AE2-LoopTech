@@ -1,11 +1,11 @@
 ---
 navigation:
-  parent: ae2:items-blocks-machines/items-blocks-machines-index.md
+  parent: ae2lpt:ae2lpt-index.md
   title: Supercomputing Crafting Optimizer Interface
   icon: ae2lpt:supercomputing_crafting_optimizer_interface
-  position: 910
+  position: 40
 categories:
-- devices
+- ae2lpt-crafting
 item_ids:
 - ae2lpt:supercomputing_crafting_optimizer_interface
 ---
@@ -42,3 +42,7 @@ Configured finite channel modes are doubled relative to their native values; inf
 - 8 AE/t idle power
 - Connection from any face
 - No screen, menu, or local configuration
+
+## Inside an Integration Hub
+
+The optimizer works inside a formed hub as well. In default channel mode, one standard ME Controller then supplies a shared budget of 384 rather than 192. The hub reserves one channel, allowing 383 ordinary external channel users. An optimizer outside the hub on the same grid also doubles the budget but consumes a separate channel of its own. Regular and dense cables still carry at most 16 and 64 each. Extra optimizers do not stack; removing the last one restores normal capacity.

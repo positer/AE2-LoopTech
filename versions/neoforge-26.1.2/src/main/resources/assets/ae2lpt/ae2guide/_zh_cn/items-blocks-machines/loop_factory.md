@@ -1,11 +1,11 @@
 ---
 navigation:
-  parent: ae2:items-blocks-machines/items-blocks-machines-index.md
+  parent: ae2lpt:ae2lpt-index.md
   title: 循环工厂
   icon: ae2lpt:loop_factory_pattern_provider
-  position: 905
+  position: 70
 categories:
-- devices
+- ae2lpt-factory-machines
 item_ids:
 - ae2lpt:loop_factory_pattern
 - ae2lpt:loop_factory_pattern_provider

@@ -1,11 +1,11 @@
 ---
 navigation:
-  parent: ae2:items-blocks-machines/items-blocks-machines-index.md
+  parent: ae2lpt:ae2lpt-index.md
   title: Loop Storage Cells
   icon: ae2lpt:1k_loop_storage_cell
-  position: 920
+  position: 110
 categories:
-- tools
+- ae2lpt-storage-materials
 item_ids:
 - ae2lpt:loop_storage_cell_housing
 - ae2lpt:1k_loop_storage_core

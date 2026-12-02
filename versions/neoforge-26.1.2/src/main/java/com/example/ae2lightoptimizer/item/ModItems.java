@@ -28,6 +28,10 @@ public final class ModItems {
                     "supercomputing_crafting_optimizer_interface",
                     ModBlocks.SUPERCOMPUTING_CRAFTING_OPTIMIZER_INTERFACE);
 
+    public static final DeferredItem<BlockItem> HUB_FRAME = ITEMS.registerSimpleBlockItem("loop_integration_hub_frame", ModBlocks.HUB_FRAME);
+    public static final DeferredItem<BlockItem> HUB_GLASS = ITEMS.registerSimpleBlockItem("loop_integration_hub_glass", ModBlocks.HUB_GLASS);
+    public static final DeferredItem<BlockItem> HUB_PLACEHOLDER = ITEMS.registerSimpleBlockItem("loop_integration_hub_placeholder", ModBlocks.HUB_PLACEHOLDER);
+
     public static final DeferredItem<BlockItem> WORLD_SIMULATOR =
             ITEMS.registerSimpleBlockItem("loop_world_simulator", ModBlocks.WORLD_SIMULATOR);
 

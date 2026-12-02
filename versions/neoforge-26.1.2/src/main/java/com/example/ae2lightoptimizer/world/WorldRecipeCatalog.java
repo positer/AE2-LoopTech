@@ -45,12 +45,24 @@ public final class WorldRecipeCatalog {
             TagKey.create(Registries.ITEM, Identifier.parse("ae2lpt:world_simulator_explosives"));
     private static final int MAX_INPUT_ITEMS = 9 * 99 * 16;
 
-    record Requirement(Predicate<ItemStack> matches, boolean consumed) {}
+    record Requirement(Predicate<ItemStack> matches, boolean consumed, int count) {
+        Requirement(Predicate<ItemStack> matches, boolean consumed) {
+            this(matches, consumed, 1);
+        }
+    }
     record Plan(Entry recipe, BatchAllocation.Result items, FluidStack fluid) {}
 
-    record Entry(Identifier id, List<Requirement> requirements,
+    record Entry(Identifier id, int priority, List<Requirement> requirements,
                  Predicate<Fluid> fluidInput, Fluid fluidOutput, boolean returnFluid,
                  ItemStack result, Consumer<ItemStack> prepareResult) {
+        int totalRequired() {
+            int total = 0;
+            for (var requirement : requirements) {
+                total = Math.min(MAX_INPUT_ITEMS + 1, total + requirement.count);
+            }
+            return total;
+        }
+
         Plan plan(ItemStack[] inputs, ItemStack output, FluidStack incoming, FluidStack outgoing, int multiplier) {
             int limit = MAX_INPUT_ITEMS;
             if (!result.isEmpty()) {
@@ -74,7 +86,8 @@ public final class WorldRecipeCatalog {
                 limit = Math.min(limit, Math.min(incoming.getAmount(),
                         WorldSimulatorBlockEntity.TANK_CAPACITY * multiplier - outgoing.getAmount()) / 1000);
             }
-            if (limit <= 0 || requirements.size() > MAX_INPUT_ITEMS) {
+            int totalRequired = totalRequired();
+            if (limit <= 0 || totalRequired > MAX_INPUT_ITEMS) {
                 return null;
             }
             int[] stock = new int[inputs.length];
@@ -95,13 +108,13 @@ public final class WorldRecipeCatalog {
                 if (mask == 0) {
                     return null;
                 }
-                bySlots.computeIfAbsent(mask, ignored -> new int[2])[requirement.consumed ? 0 : 1]++;
+                bySlots.computeIfAbsent(mask, ignored -> new int[2])[requirement.consumed ? 0 : 1] += requirement.count;
                 if (requirement.consumed) {
-                    consumed++;
+                    consumed += requirement.count;
                 }
             }
             if (consumed > 0) {
-                limit = Math.min(limit, (available - requirements.size() + consumed) / consumed);
+                limit = Math.min(limit, (available - totalRequired + consumed) / consumed);
             }
             var demands = bySlots.entrySet().stream().map(e ->
                     new BatchAllocation.Demand(e.getKey(), e.getValue()[0], e.getValue()[1])).toList();
@@ -132,7 +145,8 @@ public final class WorldRecipeCatalog {
 
     public static List<RecipeType<?>> supportedTypes() {
         var types = new ArrayList<RecipeType<?>>();
-        for (String id : List.of("ae2:transform", "justdirethings:fluiddroprecipe", "ae2lt:lightning_strike")) {
+        for (String id : List.of("ae2:transform", "justdirethings:fluiddroprecipe",
+                "ae2lt:lightning_strike", "ae2lt:lightning_transform")) {
             BuiltInRegistries.RECIPE_TYPE.getOptional(Identifier.parse(id)).ifPresent(types::add);
         }
         return List.copyOf(types);
@@ -157,7 +171,7 @@ public final class WorldRecipeCatalog {
                 var alternatives = items.entrySet().stream()
                         .filter(item -> requirement.matches.test(item.getValue())).map(Map.Entry::getKey).toList();
                 if (!alternatives.isEmpty()) {
-                    requirements.merge(new InputKey(alternatives, !requirement.consumed), 1, Integer::sum);
+                    requirements.merge(new InputKey(alternatives, !requirement.consumed), requirement.count, Integer::sum);
                 }
             }
             var displayInputs = requirements.entrySet().stream().map(e ->
@@ -194,6 +208,7 @@ public final class WorldRecipeCatalog {
                     case "ae2:transform" -> transform(id, (TransformRecipe) recipe);
                     case "justdirethings:fluiddroprecipe" -> fluidDrop(id, encode(recipe, registries), registries);
                     case "ae2lt:lightning_strike" -> lightning(id, encode(recipe, registries));
+                    case "ae2lt:lightning_transform" -> lightningTransform(id, encode(recipe, registries), registries);
                     default -> null;
                 };
                 if (entry != null) {
@@ -214,7 +229,10 @@ public final class WorldRecipeCatalog {
                 LOG.warn("Cannot import Lightning Tech overload TNT recipe", ex);
             }
         }
-        entries.sort(Comparator.comparing(entry -> entry.id.toString()));
+        entries.sort(Comparator.comparingInt(Entry::priority).reversed()
+                .thenComparing(Comparator.comparingInt(Entry::totalRequired).reversed())
+                .thenComparing(Comparator.comparingInt((Entry e) -> e.requirements().size()).reversed())
+                .thenComparing(entry -> entry.id().toString()));
         return List.copyOf(entries);
     }
 
@@ -231,11 +249,11 @@ public final class WorldRecipeCatalog {
         }
         if (circumstance.isExplosion()) {
             requirements.add(new Requirement(stack -> stack.is(EXPLOSIVES), true));
-            return new Entry(id, requirements, null, null, false, output,
+            return new Entry(id, 0, requirements, null, null, false, output,
                     AEItems.QUANTUM_ENTANGLED_SINGULARITY.is(output) && output.getCount() > 1
                             ? QuantumBridgeBlockEntity::assignFrequency : null);
         }
-        return circumstance.isFluid() ? new Entry(id, requirements,
+        return circumstance.isFluid() ? new Entry(id, 0, requirements,
                 fluid -> circumstance.isFluid(fluid.defaultFluidState()), null, true, output, null) : null;
     }
 
@@ -253,7 +271,7 @@ public final class WorldRecipeCatalog {
         if (!input.isSource() || !output.isSource()) {
             return null;
         }
-        return new Entry(id, List.of(item(item(json.get("catalyst").getAsString()), true)),
+        return new Entry(id, 0, List.of(item(item(json.get("catalyst").getAsString()), true)),
                 fluid -> fluid == input.getType(), output.getType(), false, ItemStack.EMPTY, null);
     }
 
@@ -280,7 +298,34 @@ public final class WorldRecipeCatalog {
         }
         requirements.add(item(Items.LIGHTNING_ROD, false));
         var result = blockItem(json.get("center_output")).getDefaultInstance();
-        return new Entry(id, requirements, null, null, false, result, null);
+        return new Entry(id, 0, requirements, null, null, false, result, null);
+    }
+
+    private static Entry lightningTransform(Identifier id, JsonObject json, RegistryAccess registries) {
+        var inputs = json.getAsJsonArray("inputs");
+        if (inputs == null || inputs.isEmpty()) {
+            return null;
+        }
+        var ops = registries.createSerializationContext(JsonOps.INSTANCE);
+        int priority = json.has("priority") ? json.get("priority").getAsInt() : 0;
+        var requirements = new ArrayList<Requirement>();
+        int total = 1; // Reserve 1 retained Lightning Rod to simulate the lightning strike.
+        for (var element : inputs) {
+            var input = element.getAsJsonObject();
+            var ingredient = Ingredient.CODEC.parse(ops, input.get("ingredient")).getOrThrow();
+            int count = input.get("count").getAsInt();
+            if (count <= 0 || count > MAX_INPUT_ITEMS - total) {
+                return null;
+            }
+            total += count;
+            requirements.add(new Requirement(ingredient::test, true, count));
+        }
+        requirements.add(item(Items.LIGHTNING_ROD, false));
+        var result = net.minecraft.world.item.ItemStackTemplate.CODEC.parse(ops, json.get("result")).getOrThrow().create();
+        if (result.isEmpty()) {
+            return null;
+        }
+        return new Entry(id, priority, requirements, null, null, false, result, null);
     }
 
     private static Item blockItem(JsonElement id) {
@@ -304,7 +349,7 @@ public final class WorldRecipeCatalog {
         // The 26.1.2 upstream explosion uses the fixed collapse matrix.
         var result = item("ae2lt:mysterious_cell").getDefaultInstance();
         var initialize = result.getItem().getClass().getMethod("initializeOuterCell", ItemStack.class);
-        return new Entry(id, List.of(item(item(trigger), true), item(item("ae2lt:overload_tnt"), true)),
+        return new Entry(id, 0, List.of(item(item(trigger), true), item(item("ae2lt:overload_tnt"), true)),
                 null, null, false, result, stack -> {
                     try {
                         initialize.invoke(null, stack);

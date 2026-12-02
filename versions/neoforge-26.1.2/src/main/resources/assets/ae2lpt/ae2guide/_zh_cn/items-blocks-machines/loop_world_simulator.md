@@ -1,4 +1,19 @@
+---
+navigation:
+  parent: ae2lpt:ae2lpt-index.md
+  title: 循环世界合成模拟器
+  icon: ae2lpt:loop_world_simulator
+  position: 100
+categories:
+- ae2lpt-factory-machines
+item_ids:
+- ae2lpt:loop_world_simulator
+---
+
 # 循环世界合成模拟器
+
+<BlockImage id="ae2lpt:loop_world_simulator" scale="5" />
+<RecipeFor id="ae2lpt:loop_world_simulator" />
 
 将原料放入九宫格，流体放入左侧储罐。产物出现在右侧。
 
