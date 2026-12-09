@@ -7,6 +7,8 @@ public interface LoopTickerHost {
     int MAX_CARDS = 4;
     int INDUCTION_SLOT = MAX_CARDS;
 
+    boolean payForAdvance();
+
     int rate();
 
     int maxRate();

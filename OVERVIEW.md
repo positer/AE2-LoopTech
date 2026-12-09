@@ -10,9 +10,16 @@ AE2 LoopTech（应用能源：循环科技，AE2LT）的双语项目主页位于
 
 两代 `integration/LoopTickerTarget.java` 执行朝向目标的追加 tick。部件通过 AE2 网格调度，方块通过现有服务器 tick 服务调用。六向方块模型、物品模型和工作台贴图由 `tools/verify_loop_machine_assets.py` 对照同代 AE2 校验。
 
+## 0.1.7 回归熵
+
+- 两代 `entropy/EntropyContent.java` 和 `EntropyFluid.java` 注册回归熵、流动状态、桶装物及实体交互。`mixin/EntropyFlowMixin.java` 将流动方向反转，26.1.2 的 `EntropySpreadContextMixin.java` 同步修正坡度搜索的方向。客户端分别注册 NeoForge 流体材质。
+- 两代 `entropy/EntropyGeneratorBlock.java`、`EntropyGeneratorEntity.java`、`EntropyGenerators.java` 和 `EntropyGeneratorMenu.java` 分别定义灌装入口、发电与储能、五档注册、菜单同步。`client/EntropyGeneratorScreen.java` 复用模拟器的流体罐和六面面板。配方、掉落、朝向、动画及中英文显示名位于各代资源目录。
+- `integration/LoopTickerTarget.java` 在追加 tick 入口向网格提交回归熵。 `integration/CraftingRipperExecutor.java` 将实际合成次数传至 `block/CraftingRipperLogic.java`，由后者保存待入库余量。
+- `world/WorldRecipeCatalog.java` 对回归熵奇点配方消耗输入源对应的流体量。引力科技爆炸和天体转化使用服务端已加载的配方编码。水晶簇生长保持世界生长逻辑。
+
 ## 2026-11-27 循环世界合成模拟器 0.1.4
 
-- 两代 `world/WorldSimulatorBlock.java`、`WorldSimulatorBlockEntity.java`、`WorldSimulatorMenu.java` 与 `client/WorldSimulatorScreen.java` 分别管理方块朝向、库存与结算、菜单同步及界面。两代使用各自的 NeoForge 传输 API。该机器不注册 ME 网格节点、不需供电，保留独立服务器结算与六面管道被动端口；主动搬运仅按全局开关和输出面向邻接设备推送两类产物。界面继承 AE2 分子装配室样式并接入实际流体材质、左侧输出设置和右侧四升级槽。
+- 两代 `world/WorldSimulatorBlock.java`、`WorldSimulatorBlockEntity.java`、`WorldSimulatorMenu.java` 与 `client/WorldSimulatorScreen.java` 分别管理方块朝向、库存与结算、菜单同步及界面。两代使用各自的 NeoForge 传输 API。0.1.7 采用 AE2 零频道网格节点并保留离线运行。自动物流先向配置的相邻面推送，再向 ME 送出余量。输入物品与流体可以保存独立补货目标和 AE2 合成请求。界面继承 AE2 分子装配室样式并接入实际流体材质、左侧输出设置和右侧四升级槽。
 - `WorldRecipeCatalog.java` 从服务端已加载配方适配 AE2 转化、JDT 流体转换及闪电科技雷劈。它也负责过载 TNT 的专用结果初始化。`WorldSimulatorContent.java` 注册服务端黑白名单、自动导入和两种端口能力。
 - `client/WorldSimulatorRecipeViews.java`、`WorldSimulatorJeiPlugin.java`、`WorldSimulatorEmiPlugin.java` 共用服务端配方适配器，通过 JEI 与 EMI 展示导入配方。
 - `shared/…/world/BatchAllocation.java` 计算可结算份数和各输入格的实际扣量，支持交叉匹配的原料以及保留的避雷针。资源入口是 `loop_world_simulator`，玩法与配置见 `docs/world-simulator.md`。

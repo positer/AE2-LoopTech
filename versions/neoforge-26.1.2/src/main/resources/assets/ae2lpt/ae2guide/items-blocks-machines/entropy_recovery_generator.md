@@ -1,0 +1,26 @@
+---
+navigation:
+  parent: ae2lpt:ae2lpt-index.md
+  title: Entropy Recovery Generator
+  icon: ae2lpt:1k_entropy_recovery_generator
+  position: 101
+categories:
+- ae2lpt-factory-machines
+item_ids:
+- ae2lpt:1k_entropy_recovery_generator
+- ae2lpt:4k_entropy_recovery_generator
+- ae2lpt:16k_entropy_recovery_generator
+- ae2lpt:64k_entropy_recovery_generator
+- ae2lpt:256k_entropy_recovery_generator
+---
+
+# Entropy Recovery Generator
+
+<BlockImage id="ae2lpt:1k_entropy_recovery_generator" scale="5" />
+<RecipeFor id="ae2lpt:1k_entropy_recovery_generator" />
+
+Right-click with a container of Poincaré Recurrence Entropy to fill the 8,000 mB tank. Every face also accepts fluid and supports passive FE extraction.
+
+Use the matching Loop Storage Core at the center of the crafting grid. Each tick consumes 2 mB and generates four times the core's capacity. Up to four Acceleration Cards each double production. Put a chargeable tool in the charging slot. The screen shows current FE/t. The leftmost vertical gauge shows the FE buffer fill. Hover over it for the exact reserve and capacity, which holds 8,000 ticks of rated production.
+
+Use the left toolbar to configure redstone, active output and faces. Enable Direct ME Network Access to draw fuel from ME and offer power to adjacent outputs first. Remaining power is stored as Applied Flux FE when available, then supplied as AE power. The machine keeps anything the network cannot receive.

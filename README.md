@@ -57,11 +57,17 @@ If Applied Flux is installed, each accelerator accepts one Induction Card in its
 
 ### Loop World Crafting Simulator
 
-Its white frame matches the Supercomputing Crafting Optimizer Interface. Put world-interaction materials in the 3×3 input grid. Each tank starts at 8,000 mB. Every 20 ticks the simulator processes as many copies of the matching recipe as its input and output slots can handle. The simulator runs without power and does not join an ME network. All six sides allow passive ingredient insertion and product extraction. Turn on Active Output and choose the faces that push both items and fluids to adjacent storage; the machine does not pull ingredients. The four slots on the right accept Acceleration and Capacity Cards. Acceleration Cards reduce the cycle to 10, 5, 3 and 1 ticks. Each Capacity Card doubles the capacity of every item slot and fluid tank. Browse the imported recipes in JEI or EMI.
+Its white frame matches the Supercomputing Crafting Optimizer Interface. Put world-interaction materials in the 3×3 input grid. Each tank starts at 8,000 mB. Every 20 ticks the simulator processes as many copies of the matching recipe as its input and output slots can handle. The simulator runs without its own power supply and joins ME without using a channel. All six sides allow passive ingredient insertion and product extraction. Active Output uses the selected faces first. Enable Direct ME Network Access to send the remainder to ME. Shift-right-click a filled input slot or tank to remember its resource and amount. Shift-right-click that input while empty to clear the target. Connected machines pull missing stock and request crafting when a pattern is available. The four slots on the right accept Acceleration and Capacity Cards. Acceleration Cards reduce the cycle to 10, 5, 3 and 1 ticks. Each Capacity Card doubles the capacity of every item slot and fluid tank. Browse the imported recipes in JEI or EMI.
 
 Use TNT or Tiny TNT for ordinary explosions. Fluix Crystal recipes move 1,000 mB of water per operation into the output tank along with their item result. With Just Dire Things installed, fluid-drop recipes convert each 1,000 mB of source fluid into the recipe's target fluid. With AE2 Lightning Tech installed, a Lightning Rod enables strike recipes. Overload TNT uses its own Mysterious Cell recipe.
 
 In a crafting table, put iron ingots in the corners, a Loop Crystal at top center, a Formation Plane and Annihilation Plane on the middle sides, a 4k Loop Storage Core in the center, and a Cell Workbench at bottom center. Server owners can select imported recipes in the [simulator configuration](docs/world-simulator.md).
+
+### Poincaré Recurrence Entropy
+
+A Loop Tick Accelerator deposits 1 mB per extra tick. A Crafting Ripper deposits 1 mB per recipe operation. Give the ME network fluid storage to keep both running. A source block flows upward and imbues immersed mobs with five seconds of Levitation. Immerse one Singularity in a source to make 64 Singularities. The World Crafting Simulator also supports this recipe.
+
+Entropy Recovery Generators come in five tiers from 1k to 256k. They consume 2 mB per tick and generate four times the matching Loop Storage Core's rated size in FE. Each of four Acceleration Cards doubles output. The 8,000 mB tank accepts fluid containers held in hand or passive input on all six faces. Those faces also allow passive extraction from the FE buffer. The leftmost vertical gauge shows the energy reserve. Hover over it for the exact reserve and capacity, which is 8,000 times the configured FE/t. Turn on Direct ME Network Access to draw fuel from ME and send remaining power to ME after face output. The generator offers that power as Applied Flux FE first, converts the remainder to AE power, and holds any unaccepted balance in its FE buffer.
 
 ### Programmable Loop Factory
 
@@ -171,11 +177,17 @@ END
 
 ### 循环世界合成模拟器
 
-机身白框与超算合成优化接口采用同一套配色。把世界交互配方的原料放入九宫格。输入和输出流体槽初始各容纳 8,000 mB。机器默认每 20 tick 结算一次，按原料和输出剩余空间做尽可能多份。模拟器不加入 ME 网络，也不需要 AE 或 FE 供电。六个面都只允许被动插入原料和抽取产物，不会主动拉取原料。左侧主动输出只有开和关；开启后，每轮都会从已启用的面尝试推送物品和流体，未被相邻设备接收的产物留在输出槽。右侧四个升级槽接受加速卡和容量卡。加速卡依次把周期缩短到 10、5、3、1 tick。每张容量卡让每个物品槽和流体槽的容量翻倍。JEI 和 EMI 可查看导入的配方。
+机身白框与超算合成优化接口采用同一套配色。把世界交互配方的原料放入九宫格。输入和输出流体槽初始各容纳 8,000 mB。机器默认每 20 tick 结算一次，按原料和输出剩余空间做尽可能多份。模拟器无需独立供电，接入 ME 时不占频道。六面均可被动插入物品和流体原料、抽取两类产物。主动输出优先向已启用的相邻面推送。开启「直接与 ME 网络交互」后，剩余产物送往网络。Shift + 右键输入物品槽或流体槽以记录当前资源和数量，空槽时执行同一操作可清除预设。机器从网络补齐库存，缺料时使用可用样板请求合成。右侧四个升级槽接受加速卡和容量卡。加速卡依次把周期缩短到 10、5、3、1 tick。每张容量卡让每个物品槽和流体槽的容量翻倍。JEI 和 EMI 可查看导入的配方。
 
 普通爆炸使用 TNT 或迷你 TNT。每份福鲁伊克斯水晶浸入配方将 1,000 mB 水等量转移至输出槽。安装 Just Dire Things 后，可以按其丢入流体配方将每份 1,000 mB 源流体转换为目标流体。安装应用能源闪电科技后，放入避雷针即可运行雷劈配方，过载 TNT 则有专属的神秘元件配方。
 
 工作台四角放铁锭，上中放循环水晶，中排从左到右放放置面板、4k 循环存储核心、破坏面板，下中放元件工作台。服务端可用[模拟器配置](docs/world-simulator.md)筛选导入的配方。
+
+### 庞加莱回归熵
+
+进刻器每追加 1 tick 向 ME 存储写入 1 mB 回归熵。合成撕裂者每执行 1 次配方产出 1 mB，网络容量不足时保留本次产出的余量，等待入库。回归熵向上流动，浸入其中的生物获得 5 秒漂浮效果。将一个奇点浸入一格回归熵源可获得 64 个奇点，模拟器同样支持该配方。
+
+回归熵能回收发电机有 1k、4k、16k、64k、256k 五档，每 tick 消耗 2 mB，用对应档循环存储核心合成，产出为该核心容量的四倍。最多装四张加速卡，每张使产出翻倍。可手持装有回归熵的容器直接右键灌入 8,000 mB 燃料罐。六面均可被动插入流体和抽取 FE。面板显示实时 FE/t。最左侧的竖条与流体槽等高，悬停可查看储量和上限，上限为额定每 tick 发电量的 8,000 倍。开启直接入网后可自动抽取燃料，并在相邻面主动输出后优先将余电作为 Applied Flux 的 FE 资源送入 ME。余量转为 AE 供网，网络仍无法接收的电力留在本机缓存。
 
 ### 可编程循环工厂
 
@@ -232,3 +244,5 @@ END
 ### 美术来源 / Art attribution
 
 循环集成 CPU 重着色贴图与移位槽框底图改编自 Applied Energistics 2（© Ridanisaurus Rid、AlgorithmX2 等），适用 CC BY-NC-SA 3.0。 [AE2 美术许可](https://github.com/AppliedEnergistics/Applied-Energistics-2#license) · [CC BY-NC-SA 3.0](https://creativecommons.org/licenses/by-nc-sa/3.0/)
+
+回归熵能回收发电机的灰白机壳、档位指示和呼吸核心由 Applied Generators 的奇点发电机贴图改绘，原作由 sapporo1101 以 MIT 许可发布。 [Applied Generators 源码与许可](https://github.com/sapporo1101/AppliedGenerators/blob/96781e06fdd242d390f89de916bc29cb1d596f5f/LICENSE)

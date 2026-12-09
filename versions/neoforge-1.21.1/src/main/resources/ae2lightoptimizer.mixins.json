@@ -5,6 +5,7 @@
   "plugin": "com.example.ae2lightoptimizer.compat.OptionalCompatMixinPlugin",
   "compatibilityLevel": "JAVA_21",
   "mixins": [
+    "EntropyFlowMixin",
     "HubLightReaderAccess",
     "HubNativeLightEmissionMixin",
     "HubCpuClusterGateMixin",
@@ -100,6 +101,7 @@
     "defaultRequire": 1
   },
   "client": [
+    "EntropyFluidTooltipMixin",
     "WidgetContainerAccessor",
     "MultiLineEditBoxAccess",
     "AbstractScrollWidgetAccess",

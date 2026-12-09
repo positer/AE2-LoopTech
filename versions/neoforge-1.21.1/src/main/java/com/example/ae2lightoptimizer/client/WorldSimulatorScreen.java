@@ -74,9 +74,13 @@ final class WorldSimulatorScreen extends AEBaseScreen<WorldSimulatorMenu> {
             case 1 -> Icon.REDSTONE_HIGH; case 2 -> Icon.REDSTONE_LOW; default -> Icon.REDSTONE_IGNORE;
         }, () -> List.of(tr("redstone"), tr("redstone." + menu.redstoneMode)), () -> send(WorldSimulatorMenu.CYCLE_REDSTONE)));
 
+        addToLeftToolbar(new NetworkButton(() -> menu.networkInteraction,
+                () -> send(WorldSimulatorMenu.TOGGLE_NETWORK)));
+
         widgets.add("simulatorFluidIn", new FluidButton(() -> menu.fluidInput, "fill", WorldSimulatorMenu.FILL_INPUT));
         widgets.add("simulatorFluidOut", new FluidButton(() -> menu.fluidOutput, "drain", WorldSimulatorMenu.DRAIN_OUTPUT));
-        sides = new WorldSimulatorSidesScreen(this);
+        sides = new WorldSimulatorSidesScreen(this::backToSimulator, this::send,
+                () -> com.example.ae2lightoptimizer.block.ModBlocks.WORLD_SIMULATOR.get().asItem().getDefaultInstance());
         sides.widgets.forEach((name, widget) -> widgets.add(name, widget));
     }
 
@@ -101,12 +105,12 @@ final class WorldSimulatorScreen extends AEBaseScreen<WorldSimulatorMenu> {
     @Override
     protected void updateBeforeRender() {
         super.updateBeforeRender();
-        sides.update(menu);
+        sides.update(menu.exportFaces, menu::worldSide);
     }
 
     static Component tr(String suffix) { return Component.translatable(LABEL + suffix); }
 
-    private static class ModeButton extends IconButton {
+    static class ModeButton extends IconButton {
         private final Supplier<Icon> icon;
         private final Supplier<List<Component>> tooltip;
         ModeButton(Supplier<Icon> icon, Supplier<List<Component>> tooltip, Runnable click) {
@@ -118,6 +122,38 @@ final class WorldSimulatorScreen extends AEBaseScreen<WorldSimulatorMenu> {
         @Override public List<Component> getTooltipMessage() { return tooltip.get(); }
     }
 
+    static final class NetworkButton extends ModeButton {
+        private final java.util.function.BooleanSupplier enabled;
+
+        NetworkButton(java.util.function.BooleanSupplier enabled, Runnable click) {
+            super(() -> Icon.POWER_UNIT_AE,
+                    () -> List.of(tr("network"), tr(enabled.getAsBoolean() ? "active_output.on" : "active_output.off")),
+                    click);
+            this.enabled = enabled;
+        }
+
+        @Override public void renderWidget(GuiGraphics graphics, int mouseX, int mouseY, float partialTick) {
+            super.renderWidget(graphics, mouseX, mouseY, partialTick);
+            int x = getX() + getWidth() - 6;
+            int y = getY() + getHeight() - 6;
+            graphics.fill(x, y, x + 3, y + 3, enabled.getAsBoolean() ? 0xff51a374 : 0xff646879);
+        }
+    }
+
+    private boolean handleStockTarget(double mouseX, double mouseY, int button) {
+        if (button != 1 || !hasShiftDown() || isSideConfigurationOpen()) return false;
+        var inputSlots = menu.getSlots(SlotSemantics.MACHINE_CRAFTING_GRID);
+        for (int i = 0; i < inputSlots.size(); i++) {
+            var slot = inputSlots.get(i);
+            if (mouseX >= leftPos + slot.x && mouseX < leftPos + slot.x + 16
+                    && mouseY >= topPos + slot.y && mouseY < topPos + slot.y + 16) {
+                send(WorldSimulatorMenu.SET_ITEM_TARGET + i);
+                return true;
+            }
+        }
+        return false;
+    }
+
     private boolean handleTankClearClick(double mouseX, double mouseY, int button) {
         int x = leftPos, y = topPos;
         int target = -1;
@@ -126,6 +162,11 @@ final class WorldSimulatorScreen extends AEBaseScreen<WorldSimulatorMenu> {
                 target = WorldSimulatorMenu.CLEAR_INPUT;
             else if (mouseX >= x + OUTPUT_X && mouseX < x + OUTPUT_X + TANK_WIDTH)
                 target = WorldSimulatorMenu.CLEAR_OUTPUT;
+        }
+        if (target == WorldSimulatorMenu.CLEAR_INPUT && hasShiftDown()) {
+            pendingClear = -1;
+            send(WorldSimulatorMenu.SET_TANK_TARGET);
+            return true;
         }
         long now = System.nanoTime();
         if (pendingClear != -1 && (target != pendingClear || now - pendingClearTime > 250_000_000L)) {
@@ -141,7 +182,7 @@ final class WorldSimulatorScreen extends AEBaseScreen<WorldSimulatorMenu> {
 
     @Override
     public boolean mouseClicked(double x, double y, int button) {
-        return handleTankClearClick(x, y, button) || super.mouseClicked(x, y, button);
+        return handleStockTarget(x, y, button) || handleTankClearClick(x, y, button) || super.mouseClicked(x, y, button);
     }
 
     void send(int id) {
@@ -175,27 +216,41 @@ final class WorldSimulatorScreen extends AEBaseScreen<WorldSimulatorMenu> {
             }
         }
         drawTank(graphics, x + INPUT_X, y + TANK_Y, menu.fluidInput);
+        for (int i = 0; i < inputSlots.size(); i++) {
+            if ((menu.targetMask & (1 << i)) != 0) {
+                var slot = inputSlots.get(i);
+                graphics.fill(x + slot.x, y + slot.y, x + slot.x + 3, y + slot.y + 3, 0xff568889);
+            }
+        }
+        if ((menu.targetMask & (1 << 9)) != 0) {
+            graphics.fill(x + INPUT_X + 1, y + TANK_Y + 1, x + INPUT_X + 4, y + TANK_Y + 4, 0xff568889);
+        }
         drawTank(graphics, x + OUTPUT_X, y + TANK_Y, menu.fluidOutput);
         sides.draw(graphics, font, x, y);
     }
 
-    private static void drawRecess(GuiGraphics graphics, int x, int y, int width, int height, int inside) {
+    static void drawRecess(GuiGraphics graphics, int x, int y, int width, int height, int inside) {
         graphics.fill(x, y, x + width, y + height, RECESS_LIGHT);
         graphics.fill(x, y, x + width - 1, y + height - 1, RECESS_SHADOW);
         graphics.fill(x + 1, y + 1, x + width - 1, y + height - 1, inside);
     }
 
-    private static void drawItemWell(GuiGraphics graphics, int x, int y) {
+    static void drawItemWell(GuiGraphics graphics, int x, int y) {
         drawRecess(graphics, x, y, 18, 18, ITEM_WELL);
     }
 
     private void drawTank(GuiGraphics graphics, int x, int y, GenericStack stack) {
+        drawTank(minecraft, graphics, x, y, stack, menu.tankCapacity);
+    }
+
+    static void drawTank(net.minecraft.client.Minecraft minecraft, GuiGraphics graphics,
+            int x, int y, GenericStack stack, int capacity) {
         drawRecess(graphics, x, y, TANK_WIDTH, TANK_HEIGHT, FLUID_WELL);
-        if (stack == null || stack.amount() <= 0 || menu.tankCapacity <= 0) {
+        if (stack == null || stack.amount() <= 0 || capacity <= 0) {
             return;
         }
         int inner = TANK_HEIGHT - 2;
-        int height = (int) Math.min(inner, (inner * stack.amount() + menu.tankCapacity - 1) / menu.tankCapacity);
+        int height = (int) Math.min(inner, (inner * stack.amount() + capacity - 1) / capacity);
         int bottom = y + TANK_HEIGHT - 1;
         graphics.enableScissor(x + 1, bottom - height, x + TANK_WIDTH - 1, bottom);
         try {
@@ -229,8 +284,15 @@ final class WorldSimulatorScreen extends AEBaseScreen<WorldSimulatorMenu> {
         public List<Component> getTooltipMessage() {
             var contents = stack.get();
             var fluid = contents == null ? Component.translatable(LABEL + "empty") : contents.what().getDisplayName();
-            return List.of(Component.translatable(LABEL + action, fluid,
-                    contents == null ? 0 : contents.amount(), menu.tankCapacity), tr("clear_tank_hint"));
+            var lines = new java.util.ArrayList<Component>();
+            lines.add(Component.translatable(LABEL + action, fluid,
+                    contents == null ? 0 : contents.amount(), menu.tankCapacity));
+            if (contents != null && com.example.ae2lightoptimizer.entropy.EntropyContent.key().matches(contents)) {
+                lines.add(com.example.ae2lightoptimizer.entropy.EntropyContent.lore());
+            }
+            if (action.equals("fill")) lines.add(tr("stock_target"));
+            lines.add(tr("clear_tank_hint"));
+            return List.copyOf(lines);
         }
     }
 }

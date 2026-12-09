@@ -265,5 +265,20 @@
   "gui.ae2lpt.world_simulator.direction.right": "Right",
   "gui.ae2lpt.world_simulator.short.right": "R",
   "gui.ae2lpt.world_simulator.item_count": "Stored: %s",
-  "tag.item.ae2lpt.world_simulator_explosives": "Simulator explosives"
+  "tag.item.ae2lpt.world_simulator_explosives": "Simulator explosives",
+  "fluid_type.ae2lpt.poincare_recurrence_entropy": "Poincaré Recurrence Entropy",
+  "block.ae2lpt.poincare_recurrence_entropy": "Poincaré Recurrence Entropy",
+  "item.ae2lpt.poincare_recurrence_entropy_bucket": "Poincaré Recurrence Entropy Bucket",
+  "tooltip.ae2lpt.poincare_recurrence_entropy": "What the recurrence left behind…",
+  "gui.ae2lpt.world_simulator.network": "Direct ME Network Access",
+  "gui.ae2lpt.world_simulator.stock_target": "Shift + right click to set stock. Use an empty slot to clear.",
+  "gui.ae2lpt.entropy_generator.title": "Entropy Recovery Generator",
+  "gui.ae2lpt.entropy_generator.rate": "%s FE/t",
+  "gui.ae2lpt.entropy_generator.buffer": "FE Buffer",
+  "block.ae2lpt.1k_entropy_recovery_generator": "1k Entropy Recovery Generator",
+  "block.ae2lpt.4k_entropy_recovery_generator": "4k Entropy Recovery Generator",
+  "block.ae2lpt.16k_entropy_recovery_generator": "16k Entropy Recovery Generator",
+  "block.ae2lpt.64k_entropy_recovery_generator": "64k Entropy Recovery Generator",
+  "block.ae2lpt.256k_entropy_recovery_generator": "256k Entropy Recovery Generator",
+  "gui.ae2lpt.entropy_generator.buffer_value": "%s / %s FE"
 }

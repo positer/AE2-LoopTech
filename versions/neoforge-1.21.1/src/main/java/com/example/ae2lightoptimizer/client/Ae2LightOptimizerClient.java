@@ -25,6 +25,8 @@ public final class Ae2LightOptimizerClient {
     private static final Map<String, ResourceLocation> LOOP_STORAGE_DRIVE_MODELS = createDriveModels();
 
     private static void registerScreens(net.neoforged.neoforge.client.event.RegisterMenuScreensEvent event) {
+        appeng.init.client.InitScreens.register(event, com.example.ae2lightoptimizer.entropy.EntropyGeneratorMenu.TYPE.get(),
+                EntropyGeneratorScreen::new, "/screens/ae2lpt_entropy_generator.json");
         appeng.init.client.InitScreens.register(event, com.example.ae2lightoptimizer.world.WorldSimulatorMenu.TYPE.get(),
                 WorldSimulatorScreen::new, "/screens/ae2lpt_loop_world_simulator.json");
         appeng.init.client.InitScreens.register(event,
@@ -54,6 +56,7 @@ public final class Ae2LightOptimizerClient {
 
     public Ae2LightOptimizerClient(IEventBus modEventBus) {
         registerPartModelsEarly();
+        modEventBus.addListener(EntropyFluidClient::register);
         modEventBus.addListener(OmniWhiteSprite::register);
         modEventBus.addListener(HubControllerMeshSprite::register);
         modEventBus.addListener(OmniPulseParticle::register);

@@ -10,7 +10,7 @@ import net.minecraft.world.item.ItemStack;
 abstract class HubRipperLogicMixin {
  @Shadow @Final private CraftingRipperBlockEntity host;
  @Inject(method="onRipperCrafted",at=@At("TAIL"))
- private void ae2lpt$notifyBorrowedProvider(appeng.api.crafting.IPatternDetails pattern,CallbackInfo ci){
+ private void ae2lpt$notifyBorrowedProvider(appeng.api.crafting.IPatternDetails pattern,long operations,CallbackInfo ci){
     HubCrafting.borrowedRipperCommit(host,pattern);
  }
  @Inject(method="acceptsPattern",at=@At("HEAD"),cancellable=true)

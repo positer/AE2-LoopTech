@@ -34,6 +34,8 @@ public final class WorldSimulatorContent {
     public static void register(IEventBus bus, ModContainer container) {
         WorldSimulatorMenu.MENUS.register(bus);
         bus.addListener((net.neoforged.neoforge.capabilities.RegisterCapabilitiesEvent event) -> {
+            event.registerBlockEntity(appeng.api.AECapabilities.IN_WORLD_GRID_NODE_HOST,
+                    ModBlockEntities.WORLD_SIMULATOR.get(), (machine, side) -> machine);
             event.registerBlockEntity(Capabilities.ItemHandler.BLOCK, ModBlockEntities.WORLD_SIMULATOR.get(),
                     WorldSimulatorBlockEntity::getExposedItemHandler);
             event.registerBlockEntity(Capabilities.FluidHandler.BLOCK, ModBlockEntities.WORLD_SIMULATOR.get(),

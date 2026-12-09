@@ -1,0 +1,269 @@
+package com.example.ae2lightoptimizer.entropy;
+
+import appeng.api.config.Actionable;
+import appeng.api.config.PowerUnit;
+import appeng.api.implementations.items.IAEItemPowerStorage;
+import appeng.api.inventories.InternalInventory;
+import appeng.api.networking.security.IActionSource;
+import appeng.api.orientation.RelativeSide;
+import appeng.api.stacks.GenericStack;
+import appeng.api.upgrades.IUpgradeInventory;
+import appeng.api.upgrades.UpgradeInventories;
+import appeng.blockentity.grid.AENetworkedInvBlockEntity;
+import appeng.core.definitions.AEItems;
+import appeng.util.inv.AppEngInternalInventory;
+import java.util.List;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.level.Level;
+import net.minecraft.world.level.block.state.BlockState;
+import net.neoforged.neoforge.capabilities.Capabilities;
+import net.neoforged.neoforge.fluids.FluidStack;
+import net.minecraft.core.HolderLookup;
+import net.minecraft.nbt.CompoundTag;
+import net.neoforged.neoforge.energy.IEnergyStorage;
+import net.neoforged.neoforge.fluids.capability.IFluidHandler;
+import net.neoforged.neoforge.fluids.capability.templates.FluidTank;
+
+public final class EntropyGeneratorEntity extends AENetworkedInvBlockEntity {
+    public static final int TANK_CAPACITY = 8000;
+    public static final int UPGRADE_SLOTS = 4;
+    private static final int FLUID_PER_TICK = 2;
+    private final AppEngInternalInventory tool = new AppEngInternalInventory(this, 1);
+    private final IUpgradeInventory upgrades;
+    private final int coreSize;
+    private long storedFe;
+    private double spentFraction;
+    private int currentRate;
+    private int redstoneMode;
+    private int exportFaces = 63;
+    private boolean activeOutput;
+    private boolean networkInteraction;
+    private boolean sending;
+
+    public EntropyGeneratorEntity(BlockPos pos, BlockState state) {
+        super(EntropyGenerators.ENTITY.get(), pos, state);
+        var block = (EntropyGeneratorBlock) state.getBlock();
+        coreSize = block.coreSize();
+        upgrades = UpgradeInventories.forMachine(block, UPGRADE_SLOTS, this::setChanged);
+        getMainNode().setIdlePowerUsage(0);
+    }
+
+    @Override public InternalInventory getInternalInventory() { return tool; }
+    public IUpgradeInventory upgrades() { return upgrades; }
+    public boolean activeOutput() { return activeOutput; }
+    public boolean networkInteraction() { return networkInteraction; }
+    public int redstoneMode() { return redstoneMode; }
+    public int exportFaces() { return exportFaces; }
+    public int currentRate() { return currentRate; }
+    public long storedFe() { return storedFe; }
+
+    private int ratedOutput() {
+        return (coreSize * 4) << upgrades.getInstalledUpgrades(AEItems.SPEED_CARD);
+    }
+
+    public long capacityFe() { return 8000L * ratedOutput(); }
+
+    public GenericStack tankContents() {
+        int amount = fuelAmount();
+        return amount == 0 ? null : new GenericStack(EntropyContent.key(), amount);
+    }
+
+    public void toggleActiveOutput() { activeOutput = !activeOutput; setChanged(); }
+    public void toggleNetwork() { networkInteraction = !networkInteraction; setChanged(); }
+    public void cycleRedstone() { redstoneMode = (redstoneMode + 1) % 3; setChanged(); }
+    public void toggleFace(int face) { exportFaces ^= 1 << face; setChanged(); }
+
+    @Override
+    public void addAdditionalDrops(Level level, BlockPos pos, List<ItemStack> drops) {
+        super.addAdditionalDrops(level, pos, drops);
+        upgrades.forEach(drops::add);
+        if (fuelAmount() > 0) EntropyContent.key().addDrops(fuelAmount(), drops, level, pos);
+    }
+
+    @Override public void clearContent() {
+        super.clearContent();
+        upgrades.clear();
+        setFuel(0);
+        storedFe = 0;
+        spentFraction = 0;
+    }
+
+    public static void tick(Level level, BlockPos pos, BlockState state, EntropyGeneratorEntity machine) {
+        if (level instanceof ServerLevel server) machine.tick(server);
+    }
+
+    private void tick(ServerLevel level) {
+        boolean enabled = redstoneMode == 0 || (redstoneMode == 1) == level.hasNeighborSignal(worldPosition);
+        int rate = ratedOutput();
+        currentRate = 0;
+        if (enabled) {
+            var grid = networkInteraction ? getMainNode().getGrid() : null;
+            if (grid != null && getMainNode().isActive() && fuelAmount() < TANK_CAPACITY
+                    && (fuelAmount() < FLUID_PER_TICK || level.getGameTime() % 5 == 0)) {
+                int pulled = (int) grid.getStorageService().getInventory().extract(EntropyContent.key(),
+                        TANK_CAPACITY - fuelAmount(), Actionable.MODULATE, IActionSource.ofMachine(this));
+                if (pulled > 0) setFuel(fuelAmount() + pulled);
+            }
+            if (fuelAmount() >= FLUID_PER_TICK && storedFe <= capacityFe() - rate) {
+                setFuel(fuelAmount() - FLUID_PER_TICK);
+                storedFe += rate;
+                currentRate = rate;
+            }
+            if (storedFe > 0) distribute(level, grid, rate);
+        }
+        boolean active = currentRate > 0;
+        if (getBlockState().getValue(EntropyGeneratorBlock.ACTIVE) != active) {
+            level.setBlock(worldPosition, getBlockState().setValue(EntropyGeneratorBlock.ACTIVE, active), 3);
+        }
+    }
+
+    private void distribute(ServerLevel level, appeng.api.networking.IGrid grid, int rate) {
+        sending = true;
+        try {
+            int budget = Math.min(rate, (int) Math.min(storedFe, Integer.MAX_VALUE));
+            int toolCharge = chargeNativeTool(budget);
+            spend(toolCharge);
+            if (toolCharge == 0) {
+                toolCharge = Math.min(budget, chargeItem(budget));
+                spend(toolCharge);
+            }
+            budget -= toolCharge;
+            if (activeOutput) {
+                var faces = RelativeSide.values();
+                int start = Math.floorMod(level.getGameTime(), faces.length);
+                for (int i = 0; i < faces.length && budget > 0; i++) {
+                    var face = faces[(start + i) % faces.length];
+                    if ((exportFaces & (1 << face.getUnrotatedSide().ordinal())) == 0) continue;
+                    var direction = getOrientation().getSide(face);
+                    var target = worldPosition.relative(direction);
+                    if (!level.hasChunkAt(target)) continue;
+                    var neighbor = level.getCapability(Capabilities.EnergyStorage.BLOCK, target, direction.getOpposite());
+                    int moved = sendEnergy(neighbor, budget);
+                    spend(moved);
+                    budget -= moved;
+                }
+            }
+            if (grid != null && budget > 0) sendToGrid(grid, budget);
+        } finally {
+            sending = false;
+        }
+    }
+
+    private void sendToGrid(appeng.api.networking.IGrid grid, int budget) {
+        var fe = EntropyContent.forgeEnergyKey();
+        if (fe != null && getMainNode().isActive()) {
+            int stored = (int) grid.getStorageService().getInventory().insert(fe, budget,
+                    Actionable.MODULATE, IActionSource.ofMachine(this));
+            spend(stored);
+            budget -= stored;
+        }
+        if (budget <= 0) return;
+        double offered = PowerUnit.FE.convertTo(PowerUnit.AE, budget);
+        double unused = grid.getEnergyService().injectPower(offered, Actionable.MODULATE);
+        spendFractional(PowerUnit.AE.convertTo(PowerUnit.FE, Math.max(0, offered - unused)));
+    }
+
+    public boolean canCharge(ItemStack stack) {
+        if (stack.getItem() instanceof IAEItemPowerStorage powered) return powered.getPowerFlow(stack).isAllowInsertion();
+        return !stack.isEmpty() && stack.getCapability(Capabilities.EnergyStorage.ITEM) != null;
+    }
+
+    private int chargeNativeTool(int budget) {
+        var stack = tool.getStackInSlot(0);
+        if (!(stack.getItem() instanceof IAEItemPowerStorage powered) || !powered.getPowerFlow(stack).isAllowInsertion()) {
+            return 0;
+        }
+        double offered = Math.min(powered.getChargeRate(stack), PowerUnit.FE.convertTo(PowerUnit.AE, budget));
+        double accepted = offered - powered.injectAEPower(stack, offered, Actionable.MODULATE);
+        if (accepted > 0) setChanged();
+        return (int) Math.min(budget, Math.ceil(PowerUnit.AE.convertTo(PowerUnit.FE, Math.max(0, accepted))));
+    }
+
+    private int transferableEnergy() {
+        return sending ? 0 : (int) Math.min(storedFe, Integer.MAX_VALUE);
+    }
+
+    private void spend(int amount) {
+        if (amount <= 0) return;
+        storedFe -= amount;
+        if (storedFe == 0) spentFraction = 0;
+        setChanged();
+    }
+
+    private void spendFractional(double amount) {
+        if (!(amount > 0)) return;
+        // Round up, reserving the fractional credit for later ME transfers.
+        double due = amount - spentFraction;
+        long charge = Math.max(0, (long) Math.ceil(due));
+        storedFe = Math.max(0, storedFe - charge);
+        spentFraction = charge - due;
+        setChanged();
+    }
+
+    private final FluidTank fuel = new FluidTank(TANK_CAPACITY,
+            stack -> EntropyContent.SOURCE.get().isSame(stack.getFluid())) {
+        @Override protected void onContentsChanged() { setChanged(); }
+        @Override public FluidStack drain(int amount, FluidAction action) { return FluidStack.EMPTY; }
+        @Override public FluidStack drain(FluidStack stack, FluidAction action) { return FluidStack.EMPTY; }
+    };
+
+    public IFluidHandler fuelPort() { return fuel; }
+
+    private int fuelAmount() { return fuel.getFluidAmount(); }
+
+    private void setFuel(int amount) {
+        fuel.setFluid(EntropyContent.key().toStack(amount));
+        setChanged();
+    }
+
+    private int sendEnergy(IEnergyStorage receiver, int offered) {
+        return receiver == null ? 0 : receiver.receiveEnergy(offered, false);
+    }
+
+    private int chargeItem(int offered) {
+        var stack = tool.getStackInSlot(0);
+        return sendEnergy(stack.getCapability(Capabilities.EnergyStorage.ITEM), offered);
+    }
+
+    private final IEnergyStorage output = new IEnergyStorage() {
+        @Override public int receiveEnergy(int amount, boolean simulate) { return 0; }
+        @Override public int extractEnergy(int amount, boolean simulate) {
+            int extracted = Math.max(0, Math.min(amount, transferableEnergy()));
+            if (!simulate) spend(extracted);
+            return extracted;
+        }
+        @Override public int getEnergyStored() { return (int) Math.min(Integer.MAX_VALUE, storedFe); }
+        @Override public int getMaxEnergyStored() { return (int) Math.min(Integer.MAX_VALUE, capacityFe()); }
+        @Override public boolean canExtract() { return true; }
+        @Override public boolean canReceive() { return false; }
+    };
+
+    public IEnergyStorage energyPort() { return output; }
+
+    @Override public void loadTag(CompoundTag data, HolderLookup.Provider registries) {
+        super.loadTag(data, registries);
+        setFuel(Math.clamp(data.getInt("fuel"), 0, TANK_CAPACITY));
+        storedFe = Math.max(0, data.getLong("storedFe"));
+        spentFraction = data.getDouble("spentFraction");
+        redstoneMode = Math.clamp(data.getInt("redstoneMode"), 0, 2);
+        exportFaces = data.contains("exportFaces") ? data.getInt("exportFaces") & 63 : 63;
+        activeOutput = data.getBoolean("activeOutput");
+        networkInteraction = data.getBoolean("networkInteraction");
+        upgrades.readFromNBT(data, "upgrades", registries);
+    }
+
+    @Override public void saveAdditional(CompoundTag data, HolderLookup.Provider registries) {
+        super.saveAdditional(data, registries);
+        upgrades.writeToNBT(data, "upgrades", registries);
+        data.putInt("fuel", fuelAmount());
+        data.putLong("storedFe", storedFe);
+        data.putDouble("spentFraction", spentFraction);
+        data.putInt("redstoneMode", redstoneMode);
+        data.putInt("exportFaces", exportFaces);
+        data.putBoolean("activeOutput", activeOutput);
+        data.putBoolean("networkInteraction", networkInteraction);
+    }
+}

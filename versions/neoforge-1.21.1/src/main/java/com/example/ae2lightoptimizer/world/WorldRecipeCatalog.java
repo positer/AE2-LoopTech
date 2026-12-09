@@ -79,12 +79,16 @@ public final class WorldRecipeCatalog {
                 if (incoming.isEmpty() || !fluidInput.test(incoming.getFluid())) {
                     return null;
                 }
-                fluid = returnFluid ? incoming.copyWithAmount(1000) : new FluidStack(fluidOutput, 1000);
-                if (!outgoing.isEmpty() && !FluidStack.isSameFluidSameComponents(fluid, outgoing)) {
+                fluid = returnFluid ? incoming.copyWithAmount(1000)
+                        : fluidOutput == null ? FluidStack.EMPTY : new FluidStack(fluidOutput, 1000);
+                if (!fluid.isEmpty() && !outgoing.isEmpty() && !FluidStack.isSameFluidSameComponents(fluid, outgoing)) {
                     return null;
                 }
-                limit = Math.min(limit, Math.min(incoming.getAmount(),
-                        WorldSimulatorBlockEntity.TANK_CAPACITY * multiplier - outgoing.getAmount()) / 1000);
+                limit = Math.min(limit, incoming.getAmount() / 1000);
+                if (!fluid.isEmpty()) {
+                    limit = Math.min(limit,
+                            (WorldSimulatorBlockEntity.TANK_CAPACITY * multiplier - outgoing.getAmount()) / 1000);
+                }
             }
             int totalRequired = totalRequired();
             if (limit <= 0 || totalRequired > MAX_INPUT_ITEMS) {
@@ -146,7 +150,7 @@ public final class WorldRecipeCatalog {
     public static List<RecipeType<?>> supportedTypes() {
         var types = new ArrayList<RecipeType<?>>();
         for (String id : List.of("ae2:transform", "justdirethings:fluiddroprecipe",
-                "ae2lt:lightning_strike", "ae2lt:lightning_transform")) {
+                "ae2lt:lightning_strike", "ae2lt:lightning_transform", "ae2_gvt:explosion", "ae2_gvt:hole_conversion")) {
             BuiltInRegistries.RECIPE_TYPE.getOptional(ResourceLocation.parse(id)).ifPresent(types::add);
         }
         return List.copyOf(types);
@@ -196,6 +200,13 @@ public final class WorldRecipeCatalog {
 
     private static List<Entry> discover(Iterable<RecipeHolder<?>> recipes, RegistryAccess registries) {
         var entries = new ArrayList<Entry>();
+        var recurrence = ResourceLocation.parse("ae2lpt:singularity_recurrence");
+        if (WorldSimulatorContent.permits(recurrence.toString(), "ae2lpt:fluid_immersion")) {
+            var singularity = appeng.core.definitions.AEItems.SINGULARITY;
+            entries.add(new Entry(recurrence, 0, List.of(item(singularity.asItem(), true)),
+                    fluid -> com.example.ae2lightoptimizer.entropy.EntropyContent.SOURCE.get().isSame(fluid),
+                    null, false, singularity.stack(64), null));
+        }
         for (var holder : recipes) {
             var id = holder.id();
             var recipe = holder.value();
@@ -209,6 +220,8 @@ public final class WorldRecipeCatalog {
                     case "justdirethings:fluiddroprecipe" -> fluidDrop(id, encode(recipe, registries), registries);
                     case "ae2lt:lightning_strike" -> lightning(id, encode(recipe, registries));
                     case "ae2lt:lightning_transform" -> lightningTransform(id, encode(recipe, registries), registries);
+                    case "ae2_gvt:explosion" -> gravityExplosion(id, encode(recipe, registries), registries);
+                    case "ae2_gvt:hole_conversion" -> gravityHole(id, encode(recipe, registries), registries);
                     default -> null;
                 };
                 if (entry != null) {
@@ -326,6 +339,45 @@ public final class WorldRecipeCatalog {
             return null;
         }
         return new Entry(id, priority, requirements, null, null, false, result, null);
+    }
+
+    private static Entry gravityExplosion(ResourceLocation id, JsonObject json, RegistryAccess registries) {
+        var ops = registries.createSerializationContext(JsonOps.INSTANCE);
+        var requirements = new ArrayList<Requirement>();
+        var center = Ingredient.CODEC_NONEMPTY.parse(ops, json.get("center")).getOrThrow();
+        requirements.add(new Requirement(center::test, true));
+        requirements.add(new Requirement(stack -> stack.is(EXPLOSIVES), true));
+        if (json.has("ingredients")) {
+            for (var element : json.getAsJsonArray("ingredients")) {
+                var entry = element.getAsJsonObject().deepCopy();
+                int count = entry.has("count") ? entry.remove("count").getAsInt() : 1;
+                if (count <= 0 || count > MAX_INPUT_ITEMS) return null;
+                var ingredient = Ingredient.CODEC_NONEMPTY.parse(ops,
+                        entry.has("ingredient") ? entry.get("ingredient") : entry).getOrThrow();
+                requirements.add(new Requirement(ingredient::test, true, count));
+            }
+        }
+        ItemStack result;
+        if (json.has("block")) {
+            result = blockItem(json.get("block")).getDefaultInstance();
+        } else {
+            var results = json.getAsJsonArray("results");
+            if (results == null || results.size() != 1) return null;
+            result = ItemStack.STRICT_CODEC.parse(ops, results.get(0)).getOrThrow();
+        }
+        int priority = json.has("priority") ? json.get("priority").getAsInt() : 0;
+        return new Entry(id, priority, requirements, null, null, false, result, null);
+    }
+
+    private static Entry gravityHole(ResourceLocation id, JsonObject json, RegistryAccess registries) {
+        var ops = registries.createSerializationContext(JsonOps.INSTANCE);
+        var ingredient = Ingredient.CODEC_NONEMPTY.parse(ops, json.get("ingredient")).getOrThrow();
+        String hole = json.get("hole").getAsString();
+        if (!hole.equals("black") && !hole.equals("white")) return null;
+        var catalyst = item("ae2_gvt:" + hole + "_hole");
+        var result = ItemStack.STRICT_CODEC.parse(ops, json.get("result")).getOrThrow();
+        return new Entry(id, 0, List.of(new Requirement(ingredient::test, true), item(catalyst, false)),
+                null, null, false, result, null);
     }
 
     private static Item blockItem(JsonElement id) {

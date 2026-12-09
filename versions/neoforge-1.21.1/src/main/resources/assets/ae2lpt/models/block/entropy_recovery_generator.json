@@ -1,0 +1,10 @@
+{
+  "parent": "minecraft:block/cube",
+  "textures": {
+    "particle": "#north",
+    "south": "ae2:block/generics/back",
+    "east": "ae2:block/generics/side",
+    "west": "ae2:block/generics/side",
+    "down": "ae2:block/generics/bottom"
+  }
+}

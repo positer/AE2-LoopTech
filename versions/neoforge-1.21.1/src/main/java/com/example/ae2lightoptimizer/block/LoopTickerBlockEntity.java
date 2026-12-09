@@ -80,6 +80,12 @@ public final class LoopTickerBlockEntity extends AENetworkedBlockEntity
 
     public int maxRate() { return BASE_CAP * cardMultiplier(); }
 
+    public boolean payForAdvance() {
+        return com.example.ae2lightoptimizer.entropy.EntropyContent.insert(
+                getMainNode(), 1, appeng.api.config.Actionable.MODULATE) == 1;
+    }
+
+    @Override
     public int rate() {
         return selectedBaseRate <= 0 ? maxRate()
                 : Math.max(1, Math.min(maxRate(), (int) Math.round(selectedBaseRate * cardMultiplier())));

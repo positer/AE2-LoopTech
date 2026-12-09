@@ -84,6 +84,12 @@ public final class LoopTickerPart extends AEBasePart
         return BASE_CAP << Math.min(installed, MAX_CARDS);
     }
 
+    public boolean payForAdvance() {
+        return com.example.ae2lightoptimizer.entropy.EntropyContent.insert(
+                getMainNode(), 1, appeng.api.config.Actionable.MODULATE) == 1;
+    }
+
+    @Override
     public int rate() {
         return rate <= 0 ? maxRate() : Math.min(rate, maxRate());
     }

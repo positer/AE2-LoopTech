@@ -1,0 +1,7 @@
+{
+  "parent": "ae2lpt:block/entropy_recovery_generator",
+  "textures": {
+    "north": "ae2lpt:block/entropy_generator_4k_front_idle",
+    "up": "ae2lpt:block/entropy_generator_top_idle"
+  }
+}

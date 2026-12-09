@@ -105,7 +105,7 @@ public final class CraftingRipperExecutor {
             long before = state.committedOperations();
             var result = RipperNativeCrafting.execute(state, inventory, job, level);
             if (state.committedOperations() > before && selected != null && state.lastPattern() != null) {
-                selected.provider().onRipperCrafted(state.lastPattern());
+                selected.provider().onRipperCrafted(state.lastPattern(), state.committedOperations() - before);
             }
             return switch (result) {
                 case COMPLETED -> Result.COMPLETED;
@@ -144,11 +144,17 @@ public final class CraftingRipperExecutor {
         if (result == null) {
             return Result.INVALID;
         }
+        long operations = 0;
+        try {
+            for (long count : tasks.values()) operations = Math.addExact(operations, count);
+        } catch (ArithmeticException ex) {
+            return Result.INVALID;
+        }
         // Server-thread execution owns this CPU stock. No external storage is mutated during preflight.
         inventory.clear();
         result.forEach((key, amount) -> inventory.insert(key, amount, Actionable.MODULATE));
         job.ae2lightoptimizer$markRipped();
-        selected.provider().onRipperCrafted(selected.pattern());
+        selected.provider().onRipperCrafted(selected.pattern(), operations);
         return deliver(inventory, job);
     }
 

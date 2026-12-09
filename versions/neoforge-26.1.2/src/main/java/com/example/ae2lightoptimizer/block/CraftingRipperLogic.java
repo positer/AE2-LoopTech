@@ -26,6 +26,8 @@ public final class CraftingRipperLogic extends PatternProviderLogic {
 
     public static void onServerTick(net.neoforged.neoforge.event.tick.ServerTickEvent.Post event) {
         for (var logic : List.copyOf(LOADED)) {
+            if (logic.pendingEntropy > 0 && !logic.host.isRemoved() && logic.host.getLevel() != null
+                    && logic.host.getLevel().getServer() == event.getServer()) logic.flushEntropy();
             if (!logic.host.isRemoved() && logic.host.getLevel() != null
                     && logic.host.getLevel().getServer() == event.getServer()
                     && logic.catalogDirty && logic.host.isLoopCardInstalled()
@@ -40,6 +42,7 @@ public final class CraftingRipperLogic extends PatternProviderLogic {
     private List<IPatternDetails> available = List.of();
     private final java.util.Map<appeng.api.stacks.AEItemKey, ItemStack> observedInputs = new java.util.LinkedHashMap<>();
     private appeng.api.networking.IGrid observedGrid;
+    private long pendingEntropy;
     private boolean catalogDirty = true;
     private long nextCatalogRefresh;
 
@@ -119,11 +122,22 @@ public final class CraftingRipperLogic extends PatternProviderLogic {
         return false;
     }
     @Override public boolean isBusy() {
-        return super.isBusy() || getCraftingLockedReason() != appeng.api.config.LockCraftingMode.NONE;
+        return pendingEntropy > 0 || super.isBusy() || getCraftingLockedReason() != appeng.api.config.LockCraftingMode.NONE;
+    }
+
+    private void flushEntropy() {
+        long inserted = com.example.ae2lightoptimizer.entropy.EntropyContent.insert(
+                host.getMainNode(), pendingEntropy, appeng.api.config.Actionable.MODULATE);
+        if (inserted > 0) {
+            pendingEntropy -= inserted;
+            saveChanges();
+        }
     }
 
     /** Called once after the CPU atomically commits this ripper's complete crafting chain. */
-    public void onRipperCrafted(IPatternDetails pattern) {
+    public void onRipperCrafted(IPatternDetails pattern, long operations) {
+        pendingEntropy = operations;
+        flushEntropy();
         var nativeLogic = (com.example.ae2lightoptimizer.mixin.PatternProviderLogicInvoker) (Object) this;
         nativeLogic.ae2lightoptimizer$onPushPatternSuccess(pattern);
         // The result exists synchronously: native result locks clear, while pulse locks remain pending.
@@ -143,17 +157,24 @@ public final class CraftingRipperLogic extends PatternProviderLogic {
     @Override public void addDrops(java.util.List<ItemStack> drops) {
         super.addDrops(drops);
         for (var stack : slots.nonEmptyStacks()) drops.add(stack.copy());
+        if (pendingEntropy > 0 && host.getLevel() != null) {
+            com.example.ae2lightoptimizer.entropy.EntropyContent.key()
+                    .addDrops(pendingEntropy, drops, host.getLevel(), host.getBlockPos());
+        }
     }
     @Override public void clearContent() {
         super.clearContent();
         slots.clear();
+        pendingEntropy = 0;
     }
     @Override public void writeToNBT(net.minecraft.world.level.storage.ValueOutput tag) {
         super.writeToNBT(tag);
+        tag.putLong("pendingEntropy", pendingEntropy);
         slots.write(tag);
     }
     @Override public void readFromNBT(net.minecraft.world.level.storage.ValueInput tag) {
         super.readFromNBT(tag);
+        pendingEntropy = Math.max(0, tag.getLongOr("pendingEntropy", 0));
         slots.read(tag);
         catalogDirty = true;
     }

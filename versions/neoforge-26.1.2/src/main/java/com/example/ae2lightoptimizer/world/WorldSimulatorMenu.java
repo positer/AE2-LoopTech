@@ -39,6 +39,9 @@ public final class WorldSimulatorMenu extends AEBaseMenu implements IProgressPro
     public static final int CLEAR_INPUT = 11;
     public static final int CLEAR_OUTPUT = 12;
     public static final int CANCEL_CLEAR = 13;
+    public static final int TOGGLE_NETWORK = 14;
+    public static final int SET_TANK_TARGET = 15;
+    public static final int SET_ITEM_TARGET = 16;
     private static final long CLEAR_INTERVAL_NS = 300_000_000L;
 
     private final WorldSimulatorBlockEntity machine;
@@ -52,6 +55,8 @@ public final class WorldSimulatorMenu extends AEBaseMenu implements IProgressPro
     @GuiSync(5) public int redstoneMode;
     @GuiSync(6) public int tankCapacity = WorldSimulatorBlockEntity.TANK_CAPACITY;
     @GuiSync(7) public int cycleTicks = WorldSimulatorBlockEntity.CYCLE_TICKS;
+    @GuiSync(8) public boolean networkInteraction;
+    @GuiSync(9) public int targetMask;
     private final int[] displayCounts = new int[WorldSimulatorBlockEntity.INPUT_SLOTS + 1];
 
     public WorldSimulatorMenu(MenuType<WorldSimulatorMenu> type, int id, Inventory inventory,
@@ -102,6 +107,8 @@ public final class WorldSimulatorMenu extends AEBaseMenu implements IProgressPro
     @Override
     public void broadcastChanges() {
         if (isServerSide()) {
+            networkInteraction = machine.networkInteraction();
+            targetMask = machine.targetMask();
             progress = machine.progress();
             exportFaces = machine.exportFaces();
             activeOutput = machine.activeOutput();
@@ -130,6 +137,12 @@ public final class WorldSimulatorMenu extends AEBaseMenu implements IProgressPro
             machine.toggleOutputFace(Direction.values()[id]);
         } else if (id == TOGGLE_ACTIVE_OUTPUT) {
             machine.toggleActiveOutput();
+        } else if (id == TOGGLE_NETWORK) {
+            machine.toggleNetworkInteraction();
+        } else if (id >= SET_ITEM_TARGET && id < SET_ITEM_TARGET + WorldSimulatorBlockEntity.INPUT_SLOTS) {
+            return machine.configureTarget(id - SET_ITEM_TARGET);
+        } else if (id == SET_TANK_TARGET) {
+            return machine.configureTarget(WorldSimulatorBlockEntity.INPUT_SLOTS);
         } else if (id == CYCLE_REDSTONE) {
             machine.cycleRedstone();
         } else if (id == FILL_INPUT || id == DRAIN_OUTPUT) {

@@ -1,12 +1,19 @@
 package com.example.ae2lightoptimizer.world;
 
 import appeng.api.inventories.InternalInventory;
+import appeng.api.config.Actionable;
+import appeng.api.stacks.AEItemKey;
+import appeng.api.stacks.AEKey;
+import appeng.api.networking.crafting.ICraftingLink;
+import appeng.api.networking.crafting.ICraftingRequester;
+import appeng.api.networking.security.IActionSource;
+import appeng.helpers.MultiCraftingTracker;
+import com.google.common.collect.ImmutableSet;
 import appeng.api.stacks.AEFluidKey;
 import appeng.api.stacks.GenericStack;
 import appeng.api.orientation.RelativeSide;
 import appeng.api.upgrades.IUpgradeInventory;
 import appeng.api.upgrades.UpgradeInventories;
-import appeng.blockentity.AEBaseInvBlockEntity;
 import appeng.core.definitions.AEItems;
 import appeng.util.inv.AppEngInternalInventory;
 import appeng.util.inv.FilteredInternalInventory;
@@ -35,7 +42,8 @@ import net.neoforged.neoforge.transfer.fluid.FluidUtil;
 import net.neoforged.neoforge.transfer.item.ItemResource;
 import net.neoforged.neoforge.transfer.transaction.TransactionContext;
 
-public final class WorldSimulatorBlockEntity extends AEBaseInvBlockEntity {
+public final class WorldSimulatorBlockEntity extends appeng.blockentity.grid.AENetworkedInvBlockEntity
+        implements appeng.api.networking.crafting.ICraftingRequester {
     public static final int INPUT_SLOTS = 9;
     public static final int TANK_CAPACITY = 8000;
     public static final int CYCLE_TICKS = 20;
@@ -63,6 +71,10 @@ public final class WorldSimulatorBlockEntity extends AEBaseInvBlockEntity {
     private int redstoneMode;
     private boolean activeOutput;
     private boolean transferring;
+    private final GenericStack[] targets = new GenericStack[INPUT_SLOTS + 1];
+    private final MultiCraftingTracker[] orders = new MultiCraftingTracker[targets.length];
+    private final IActionSource source = IActionSource.ofMachine(this);
+    private boolean networkInteraction;
     private int work;
     private int exportFaces = ALL_FACES;
     private boolean dirty = true;
@@ -71,6 +83,8 @@ public final class WorldSimulatorBlockEntity extends AEBaseInvBlockEntity {
 
     public WorldSimulatorBlockEntity(BlockPos pos, BlockState state) {
         super(ModBlockEntities.WORLD_SIMULATOR.get(), pos, state);
+        getMainNode().setIdlePowerUsage(0).addService(ICraftingRequester.class, this);
+        for (int i = 0; i < orders.length; i++) orders[i] = new MultiCraftingTracker(this, 1);
     }
 
     @Override
@@ -167,6 +181,127 @@ public final class WorldSimulatorBlockEntity extends AEBaseInvBlockEntity {
         }
     }
 
+    public boolean networkInteraction() { return networkInteraction; }
+
+    public void toggleNetworkInteraction() {
+        networkInteraction = !networkInteraction;
+        if (!networkInteraction) {
+            for (int i = 0; i < orders.length; i++) cancelOrder(i);
+        }
+        setChanged();
+    }
+
+    public boolean configureTarget(int slot) {
+        if (slot < 0 || slot >= targets.length) return false;
+        cancelOrder(slot);
+        targets[slot] = slot == INPUT_SLOTS ? tankContents(0)
+                : GenericStack.fromItemStack(items.getStackInSlot(slot));
+        setChanged();
+        return true;
+    }
+
+    public int targetMask() {
+        int mask = 0;
+        for (int i = 0; i < targets.length; i++) {
+            if (targets[i] != null) mask |= 1 << i;
+        }
+        return mask;
+    }
+
+    private void cancelOrder(int slot) {
+        for (var job : orders[slot].getRequestedJobs()) job.cancel();
+        orders[slot] = new MultiCraftingTracker(this, 1);
+    }
+
+    private int requestedAmount(int slot, AEKey key, long limit) {
+        var target = targets[slot];
+        if (target == null || !target.what().equals(key)) return 0;
+        if (slot == INPUT_SLOTS && key instanceof AEFluidKey) {
+            var held = tankContents(0);
+            if (held != null && !key.matches(held)) return 0;
+            return (int) Math.max(0, Math.min(limit, Math.min(target.amount(), tankCapacity())
+                    - GenericStack.getStackSizeOrZero(held)));
+        }
+        if (!(key instanceof AEItemKey item) || slot == INPUT_SLOTS) return 0;
+        var held = items.getStackInSlot(slot);
+        if (!held.isEmpty() && !item.equals(AEItemKey.of(held))) return 0;
+        int capacity = item.toStack().getMaxStackSize() * capacityMultiplier();
+        return (int) Math.max(0, Math.min(limit, Math.min(target.amount(), capacity) - held.getCount()));
+    }
+
+    private void acceptStock(int slot, AEKey key, int amount) {
+        if (slot == INPUT_SLOTS) {
+            setFluid(0, ((AEFluidKey) key).toStack(getFluid(0).getAmount() + amount));
+        } else {
+            items.setItemDirect(slot, ((AEItemKey) key).toStack(items.getStackInSlot(slot).getCount() + amount));
+            changed();
+        }
+    }
+
+    private void transferNetwork(ServerLevel level) {
+        var grid = getMainNode().getGrid();
+        if (!networkInteraction || grid == null || !getMainNode().isActive()) return;
+        var storage = grid.getStorageService().getInventory();
+        var output = items.getStackInSlot(INPUT_SLOTS);
+        if (!output.isEmpty()) {
+            int accepted = (int) storage.insert(AEItemKey.of(output), output.getCount(), Actionable.MODULATE, source);
+            if (accepted > 0) {
+                items.setItemDirect(INPUT_SLOTS, output.copyWithCount(output.getCount() - accepted));
+                changed();
+            }
+        }
+        var fluid = getFluid(1);
+        if (!fluid.isEmpty()) {
+            int accepted = (int) storage.insert(AEFluidKey.of(fluid), fluid.getAmount(), Actionable.MODULATE, source);
+            if (accepted > 0) setFluid(1, fluid.copyWithAmount(fluid.getAmount() - accepted));
+        }
+        var crafting = grid.getCraftingService();
+        for (int slot = 0; slot < targets.length; slot++) {
+            var target = targets[slot];
+            if (target == null) continue;
+            var key = target.what();
+            int missing = requestedAmount(slot, key, target.amount());
+            if (missing == 0) continue;
+            var tracker = orders[slot];
+            if (!tracker.getRequestedJobs().isEmpty()) continue;
+            int extracted = (int) storage.extract(key, missing, Actionable.MODULATE, source);
+            if (extracted > 0) acceptStock(slot, key, extracted);
+            if (missing > extracted && crafting.isCraftable(key)) {
+                tracker.handleCrafting(0, key, missing - extracted, level, crafting, source);
+                setChanged();
+            }
+        }
+    }
+
+    @Override
+    public ImmutableSet<ICraftingLink> getRequestedJobs() {
+        var jobs = ImmutableSet.<ICraftingLink>builder();
+        for (var tracker : orders) jobs.addAll(tracker.getRequestedJobs());
+        return jobs.build();
+    }
+
+    @Override
+    public long insertCraftedItems(ICraftingLink link, AEKey key, long amount, Actionable mode) {
+        if (!networkInteraction) return 0;
+        for (int i = 0; i < orders.length; i++) {
+            if (orders[i].getRequestedJobs().stream().noneMatch(job -> job.getCraftingID().equals(link.getCraftingID()))) {
+                continue;
+            }
+            int accepted = requestedAmount(i, key, amount);
+            if (accepted > 0 && mode == Actionable.MODULATE) acceptStock(i, key, accepted);
+            var grid = getMainNode().getGrid();
+            return accepted + (grid != null && amount > accepted
+                    ? grid.getStorageService().getInventory().insert(key, amount - accepted, mode, source) : 0);
+        }
+        return 0;
+    }
+
+    @Override
+    public void jobStateChange(ICraftingLink link) {
+        for (var tracker : orders) tracker.jobStateChange(link);
+        setChanged();
+    }
+
     private void tick(ServerLevel level) {
         if (redstoneMode != 0 && (redstoneMode == 1) != level.hasNeighborSignal(worldPosition)) {
             if (getBlockState().getValue(WorldSimulatorBlock.ACTIVE)) {
@@ -178,6 +313,14 @@ public final class WorldSimulatorBlockEntity extends AEBaseInvBlockEntity {
             transferring = true;
             try {
                 transferNeighbors(level);
+            } finally {
+                transferring = false;
+            }
+        }
+        if (networkInteraction && level.getGameTime() % 5 == 0) {
+            transferring = true;
+            try {
+                transferNetwork(level);
             } finally {
                 transferring = false;
             }
@@ -251,11 +394,13 @@ public final class WorldSimulatorBlockEntity extends AEBaseInvBlockEntity {
         if (!product.isEmpty()) {
             items.setItemDirect(INPUT_SLOTS, product);
         }
-        if (!batch.fluid().isEmpty()) {
+        if (recipe.fluidInput() != null) {
             int amount = 1000 * count;
             var input = getFluid(0);
             setFluid(0, input.copyWithAmount(input.getAmount() - amount));
-            setFluid(1, batch.fluid().copyWithAmount(getFluid(1).getAmount() + amount));
+            if (!batch.fluid().isEmpty()) {
+                setFluid(1, batch.fluid().copyWithAmount(getFluid(1).getAmount() + amount));
+            }
         }
         setChanged();
     }
@@ -369,6 +514,12 @@ public final class WorldSimulatorBlockEntity extends AEBaseInvBlockEntity {
     @Override
     public void loadTag(ValueInput data) {
         super.loadTag(data);
+        networkInteraction = data.getBooleanOr("networkInteraction", false);
+        for (int i = 0; i < targets.length; i++) {
+            var slot = data.childOrEmpty("networkInput" + i);
+            targets[i] = slot.read("target", GenericStack.CODEC).orElse(null);
+            orders[i].readFromNBT(slot);
+        }
         tanks.deserialize(data.childOrEmpty("tanks"));
         int oldMode = data.getIntOr("activeMode", data.getBooleanOr("autoExport", false) ? 2 : 0);
         activeOutput = data.getBooleanOr("activeOutput", oldMode == 2 || oldMode == 3);
@@ -403,6 +554,12 @@ public final class WorldSimulatorBlockEntity extends AEBaseInvBlockEntity {
         data.putInt("redstoneMode", redstoneMode);
         upgrades.writeToNBT(data, "upgrades");
         data.putInt("exportFaces", exportFaces);
+        data.putBoolean("networkInteraction", networkInteraction);
+        for (int i = 0; i < targets.length; i++) {
+            var slot = data.child("networkInput" + i);
+            if (targets[i] != null) slot.store("target", GenericStack.CODEC, targets[i]);
+            orders[i].writeToNBT(slot);
+        }
     }
 
     private final class BulkInventory extends AppEngInternalInventory {

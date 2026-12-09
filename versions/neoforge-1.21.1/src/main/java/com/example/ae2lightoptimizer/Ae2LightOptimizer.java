@@ -41,6 +41,8 @@ public final class Ae2LightOptimizer {
 
     private static void displayLoopTechItems(CreativeModeTab.Output output) {
         // ME networking and the integration hub.
+        output.accept(com.example.ae2lightoptimizer.entropy.EntropyContent.BUCKET.get());
+        com.example.ae2lightoptimizer.entropy.EntropyGenerators.ITEMS.forEach(item -> output.accept(item.get()));
         output.accept(OmniContent.ITEM.get());
         output.accept(ModItems.HUB_FRAME.get());
         output.accept(ModItems.HUB_GLASS.get());
@@ -84,6 +86,8 @@ public final class Ae2LightOptimizer {
     }
 
     public Ae2LightOptimizer(IEventBus modEventBus, ModContainer container) {
+        com.example.ae2lightoptimizer.entropy.EntropyContent.register(modEventBus);
+        com.example.ae2lightoptimizer.entropy.EntropyGenerators.register(modEventBus);
         WorldSimulatorContent.register(modEventBus, container);
         com.example.ae2lightoptimizer.hub.HubContent.register(modEventBus);
         verifyTakeoverTargetLoads();

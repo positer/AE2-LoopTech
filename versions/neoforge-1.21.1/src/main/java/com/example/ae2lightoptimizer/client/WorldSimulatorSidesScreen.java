@@ -2,7 +2,11 @@ package com.example.ae2lightoptimizer.client;
 
 import appeng.api.orientation.RelativeSide;
 import appeng.client.gui.widgets.AE2Button;
-import com.example.ae2lightoptimizer.world.WorldSimulatorMenu;
+import java.util.function.Function;
+import java.util.function.IntConsumer;
+import java.util.function.Supplier;
+import net.minecraft.core.Direction;
+import net.minecraft.world.item.ItemStack;
 import java.util.EnumMap;
 import java.util.LinkedHashMap;
 import java.util.Locale;
@@ -20,10 +24,10 @@ final class WorldSimulatorSidesScreen {
     private final Map<RelativeSide, FaceButton> faces = new EnumMap<>(RelativeSide.class);
     private boolean open;
 
-    WorldSimulatorSidesScreen(WorldSimulatorScreen screen) {
-        widgets.put("sideClose", new AE2Button(Component.literal("×"), ignored -> screen.backToSimulator()));
+    WorldSimulatorSidesScreen(Runnable close, IntConsumer send, Supplier<ItemStack> frontItem) {
+        widgets.put("sideClose", new AE2Button(Component.literal("×"), ignored -> close.run()));
         for (var side : RelativeSide.values()) {
-            var button = new FaceButton(side == RelativeSide.FRONT, ignored -> screen.send(side.getUnrotatedSide().ordinal()));
+            var button = new FaceButton(side == RelativeSide.FRONT ? frontItem : null, ignored -> send.accept(side.getUnrotatedSide().ordinal()));
             faces.put(side, button);
             widgets.put("sideFace_" + side.name().toLowerCase(Locale.ROOT), button);
         }
@@ -45,14 +49,14 @@ final class WorldSimulatorSidesScreen {
         return new Rect2i(button.getX(), button.getY(), button.getWidth(), button.getHeight());
     }
 
-    void update(WorldSimulatorMenu menu) {
+    void update(int exportFaces, Function<RelativeSide, Direction> worldSide) {
         if (!open) return;
         for (var side : RelativeSide.values()) {
             int bit = 1 << side.getUnrotatedSide().ordinal();
             var button = faces.get(side);
-            button.output = (menu.exportFaces & bit) != 0;
+            button.output = (exportFaces & bit) != 0;
             var face = WorldSimulatorScreen.tr("direction." + side.name().toLowerCase(Locale.ROOT));
-            var world = WorldSimulatorScreen.tr("compass." + menu.worldSide(side).getName());
+            var world = WorldSimulatorScreen.tr("compass." + worldSide.apply(side).getName());
             var role = WorldSimulatorScreen.tr(button.output ? "output_enabled" : "output_disabled");
             button.setMessage(Component.translatable("gui.ae2lpt.world_simulator.face_label", face, role));
             button.setTooltip(Tooltip.create(Component.translatable("gui.ae2lpt.world_simulator.oriented_face", face, world, role)));
@@ -69,9 +73,9 @@ final class WorldSimulatorSidesScreen {
     }
 
     private static final class FaceButton extends AE2Button {
-        private final boolean front;
+        private final Supplier<ItemStack> front;
         private boolean output;
-        FaceButton(boolean front, OnPress action) {
+        FaceButton(Supplier<ItemStack> front, OnPress action) {
             super(Component.empty(), action);
             this.front = front;
         }
@@ -86,9 +90,8 @@ final class WorldSimulatorSidesScreen {
                 graphics.fill(x + 2, y + 2, x + getWidth() - 2, y + 3, ink);
                 graphics.fill(x + 2, y + getHeight() - 3, x + getWidth() - 2, y + getHeight() - 2, ink);
             }
-            if (front) {
-                graphics.renderItem(new net.minecraft.world.item.ItemStack(
-                    com.example.ae2lightoptimizer.block.ModBlocks.WORLD_SIMULATOR.get()), x + 2, y + 2);
+            if (front != null) {
+                graphics.renderItem(front.get(), x + 2, y + 2);
             }
         }
     }

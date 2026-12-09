@@ -1,0 +1,7 @@
+{
+  "variants": {
+    "": {
+      "model": "ae2lpt:block/poincare_recurrence_entropy"
+    }
+  }
+}
