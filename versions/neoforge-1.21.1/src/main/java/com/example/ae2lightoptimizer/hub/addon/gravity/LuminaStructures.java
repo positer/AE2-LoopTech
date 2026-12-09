@@ -37,7 +37,7 @@ final class LuminaStructures {
 
     Object form(ServerLevel level, HubStructure hub, BlockPos origin, String id, Map<BlockPos, String> cells) {
         var min = hub.anchor();
-        var layout = call(field, null, hub.size(), hub.size(), hub.size());
+        var layout = call(field, null, hub.sizeX(), hub.sizeY(), hub.sizeZ());
         for (var entry : cells.entrySet()) {
             var pos = entry.getKey();
             var block = level.getBlockState(pos).getBlock();

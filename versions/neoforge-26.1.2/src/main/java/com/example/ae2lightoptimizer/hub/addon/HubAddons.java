@@ -62,7 +62,7 @@ public final class HubAddons implements HubStructures.Listener {
         }
         if (workers.isEmpty() || tiles.stream().noneMatch(api.pattern::isInstance)) return;
         Object cluster;
-        try {int d=h.size()-1;cluster=api.create.newInstance(h.anchor(),h.anchor().offset(d,d,d));}
+        try {cluster=api.create.newInstance(h.anchor(),h.max());}
         catch(ReflectiveOperationException e){throw abiFailure(e);}
         var mounted=new Mounted(cluster,List.copyOf(tiles),List.copyOf(workers));
         owned.addAll(tiles);

@@ -4,11 +4,14 @@
 
 ### English
 
+- Loop Integration Hubs accept rectangular builds with each dimension from 3 to 13 blocks. Edges and corners use frames. Faces accept structural glass or supported members, which retain their own right-click panels.
+
 - On Minecraft 1.21.1, the Loop Integration Hub can form compact Gravity Tech Twin-Star Hubs, Fusion Generators and Space Elevators. Compatible machines keep their own functional parts and native controls.
 - A local or master Gravity Tech Quantum Controller contributes 192 base channels to the hub. Paired slaves relay the shared channels with their own cable limit.
 
 ### 简体中文
 
+- 循环集成中枢的长、宽、高各可取 3 至 13 格，棱和角使用框架，面上可以用成员替代结构玻璃并直接右键打开其原生面板。
 - Minecraft 1.21.1 的循环集成中枢支持引力科技双星中枢、聚变发电机与太空电梯紧凑成型，保留机器的功能部件和原生控制逻辑。
 - 本地或主机模式的引力量子控制器为中枢贡献 192 个基础频道。同频从机中继共享频道，仍受自身传输容量限制。
 

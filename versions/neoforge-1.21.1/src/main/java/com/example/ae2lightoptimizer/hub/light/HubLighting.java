@@ -57,9 +57,11 @@ public final class HubLighting {
             }}
         }
     }
-    public static Box shard(BlockPos a,int size,int cx,int cz){
-        return new Box(Math.max(a.getX()+1,cx<<4),a.getY()+1,Math.max(a.getZ()+1,cz<<4),
-          Math.min(a.getX()+size-2,(cx<<4)+15),a.getY()+size-2,Math.min(a.getZ()+size-2,(cz<<4)+15));
+    private static Box shard(BlockPos anchor, int x, int y, int z, int cx, int cz) {
+        return new Box(Math.max(anchor.getX() + 1, cx << 4), anchor.getY() + 1,
+                Math.max(anchor.getZ() + 1, cz << 4),
+                Math.min(anchor.getX() + x - 2, (cx << 4) + 15), anchor.getY() + y - 2,
+                Math.min(anchor.getZ() + z - 2, (cz << 4) + 15));
     }
     /** Only dirty bounded boxes; snapshot replacement is atomic to native light workers. */
     static void replace(Level l,BlockPos key,Box next){
@@ -92,24 +94,34 @@ public final class HubLighting {
         if(!l.hasChunk(b.x0>>4,b.z0>>4))return;
         var engine=l.getChunkSource().getLightEngine();b.each(engine::checkBlock);
     }
-    public static void client(Level l,BlockPos representative,BlockPos a,int size){
-        if(l==null||!l.isClientSide())return;
-        var b=size>=3&&size<=13?shard(a,size,representative.getX()>>4,representative.getZ()>>4):null;
-        replace(l,representative,b!=null&&b.valid()?b:null);
+    public static void client(Level level, BlockPos representative, BlockPos anchor, int x, int y, int z) {
+        if (level == null || !level.isClientSide()) return;
+        var box = HubBounds.accepts(x, y, z)
+                ? shard(anchor, x, y, z, representative.getX() >> 4, representative.getZ() >> 4) : null;
+        replace(level, representative, box != null && box.valid() ? box : null);
     }
-    public static void change(ServerLevel l,HubStructure h,boolean enabled){
-        var a=h.anchor();int size=h.size();
-        for(int cx=(a.getX()+1)>>4;cx<=(a.getX()+size-2)>>4;cx++)
-            for(int cz=(a.getZ()+1)>>4;cz<=(a.getZ()+size-2)>>4;cz++){
-                var b=shard(a,size,cx,cz);var rep=new BlockPos(b.x0,a.getY(),b.z0);
-                replace(l,rep,enabled?b:null);
-                // getChunkNow is non-creating: never materialize an unloading neighboring chunk.
-                var chunk=l.getChunkSource().getChunkNow(cx,cz);
-                if(chunk!=null){
-                    if(enabled)HubLightHistory.remember(chunk,b);
-                    if(chunk.getBlockEntity(rep) instanceof HubBlockEntity be)be.setLightShard(a,enabled?size:0);
+
+    public static void change(ServerLevel level, HubStructure hub, boolean enabled) {
+        var min = hub.anchor();
+        var max = hub.max();
+        for (int cx = (min.getX() + 1) >> 4; cx <= (max.getX() - 1) >> 4; cx++) {
+            for (int cz = (min.getZ() + 1) >> 4; cz <= (max.getZ() - 1) >> 4; cz++) {
+                var box = shard(min, hub.sizeX(), hub.sizeY(), hub.sizeZ(), cx, cz);
+                // Any intersected chunk contains a bottom corner because both horizontal spans are below 16.
+                // The corner remains a frame even when every floor cell between the edges is a machine.
+                int repX = cx == min.getX() >> 4 ? min.getX() : max.getX();
+                int repZ = cz == min.getZ() >> 4 ? min.getZ() : max.getZ();
+                var representative = new BlockPos(repX, min.getY(), repZ);
+                replace(level, representative, enabled ? box : null);
+                var chunk = level.getChunkSource().getChunkNow(cx, cz);
+                if (chunk == null) continue;
+                if (enabled) HubLightHistory.remember(chunk, box);
+                if (chunk.getBlockEntity(representative) instanceof HubBlockEntity block) {
+                    if (enabled) block.setLightShard(min, hub.sizeX(), hub.sizeY(), hub.sizeZ());
+                    else block.setLightShard(BlockPos.ZERO, 0, 0, 0);
                 }
             }
+        }
     }
     private HubLighting(){}
 }

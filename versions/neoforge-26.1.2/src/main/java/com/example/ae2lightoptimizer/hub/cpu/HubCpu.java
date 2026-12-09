@@ -319,9 +319,8 @@ public final class HubCpu implements HubStructures.Listener {
         var core = savedOwners.isEmpty() ? members.getFirst() : savedOwners.getFirst();
         for (var old : oldClusters) old.destroy();
 
-        int size = hub.size() - 2;
-        var cluster = new CraftingCPUCluster(hub.anchor().offset(1, 1, 1),
-                hub.anchor().offset(size, size, size));
+        var clusterPositions = members.stream().map(CraftingBlockEntity::getBlockPos).toList();
+        var cluster = new CraftingCPUCluster(hub.memberBound(clusterPositions, false), hub.memberBound(clusterPositions, true));
         var state = new Active(cluster, core, List.copyOf(members));
         active.put(hub, state);
         connected.put(cluster, true);

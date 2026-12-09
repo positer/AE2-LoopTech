@@ -6,6 +6,7 @@ import appeng.api.parts.IPartHost;
 import appeng.me.helpers.IGridConnectedBlockEntity;
 import java.util.*;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.state.properties.BlockStateProperties;
@@ -14,8 +15,7 @@ import net.neoforged.neoforge.event.tick.ServerTickEvent;
 import org.jetbrains.annotations.Nullable;
 
 /** World-thread authority for formation. Does not persist duplicate blocks/inventories or load chunks.
- * Only loaded frame positions are considered as prospective minimum corners. Candidate side length
- * is determined by the first frame past the glass along a single face, before inspecting the volume. */
+ * Only loaded frame positions are considered as prospective minimum corners. The three edge lengths are identified from frame corners before inspecting the volume. */
 public final class HubStructures {
     private static final org.slf4j.Logger LOG=org.slf4j.LoggerFactory.getLogger("ae2lpt/integration-hub");
     public interface Listener {
@@ -52,8 +52,8 @@ public final class HubStructures {
     private static boolean simulating(ServerLevel l,int x,int z){
         return l.getChunkSource().isPositionTicking(net.minecraft.world.level.ChunkPos.asLong(x,z));
     }
-    private static boolean simulating(ServerLevel l,BlockPos anchor,int size){
-        int maxX=(anchor.getX()+size-1)>>4,maxZ=(anchor.getZ()+size-1)>>4;
+    private static boolean simulating(ServerLevel l,BlockPos anchor,BlockPos far){
+        int maxX=far.getX()>>4,maxZ=far.getZ()>>4;
         for(int x=anchor.getX()>>4;x<=maxX;x++)for(int z=anchor.getZ()>>4;z<=maxZ;z++)
             if(!simulating(l,x,z))return false;
         return true;
@@ -107,7 +107,7 @@ public final class HubStructures {
         HubStructure h=find(l,pos);
         if(h==null)return null;
         var idx=worlds.get(l);
-        if(!simulating(l,h.anchor(),h.size())){remove(l,idx,h,true);return null;}
+        if(!simulating(l,h.anchor(),h.max())){remove(l,idx,h,true);return null;}
         var now=inspect(l,h.anchor());
         if(now!=null && sameMembers(l,idx,h,now))return h;
         remove(l,idx,h,false);
@@ -137,39 +137,60 @@ public final class HubStructures {
         return base.is(state.getBlock()) && base.getValue(half) == DoubleBlockHalf.LOWER
                 && member(level, lower, level.getBlockEntity(lower));
     }
-    static @Nullable HubStructure inspect(ServerLevel l,BlockPos a) {
-        if(!simulating(l,a.getX()>>4,a.getZ()>>4))return null;
-        if(!is(l,a,HubBlock.Kind.FRAME)||!is(l,a.east(),HubBlock.Kind.FRAME)||!is(l,a.above(),HubBlock.Kind.FRAME)||
-                !is(l,a.south(),HubBlock.Kind.FRAME)||!is(l,a.offset(1,1,0),HubBlock.Kind.GLASS))return null;
-        int last=2;
-        while(last<HubBounds.MAX && is(l,a.offset(last,1,0),HubBlock.Kind.GLASS))++last;
-        if(last>=HubBounds.MAX || !is(l,a.offset(last,1,0),HubBlock.Kind.FRAME))return null;
-        // Check every intersected chunk and the height bounds before entering the block loop.
-        if(!simulating(l,a,last+1))return null;
-        var far=a.offset(last,last,last);
-        if(l.isOutsideBuildHeight(a)||l.isOutsideBuildHeight(far))return null;
-        for(int cx=a.getX()>>4;cx<=far.getX()>>4;cx++)
-            for(int cz=a.getZ()>>4;cz<=far.getZ()>>4;cz++) if(!l.hasChunk(cx,cz))return null;
-        var members=new ArrayList<BlockPos>();
-        for(int x=0;x<=last;x++) for(int y=0;y<=last;y++) for(int z=0;z<=last;z++) {
-            var p=a.offset(x,y,z);
-            int n=HubBounds.planes(x,y,z,last);
-            var state=l.getBlockState(p);
-            if(state.isAir())return null;
-            var b=state.getBlock();
-            if(n>0) {
-                if(!(b instanceof HubBlock h) || h.kind!=(n>=2?HubBlock.Kind.FRAME:HubBlock.Kind.GLASS))return null;
-            } else if(b instanceof HubBlock h && h.kind==HubBlock.Kind.PLACEHOLDER) {
-                // A physically solid blank with no service and no machine identity.
-            } else if (y > 1 && upperHalf(l, p)) {
-                // The lower half already represents this machine on the hub grid.
-            } else if(member(l,p,l.getBlockEntity(p)))members.add(p);else return null;
+    private static int edgeLength(ServerLevel level, BlockPos anchor, Direction edge,
+            Direction adjoiningA, Direction adjoiningB) {
+        for (int distance = 1; distance < HubBounds.MAX; distance++) {
+            var pos = anchor.relative(edge, distance);
+            if (!is(level, pos, HubBlock.Kind.FRAME)) return 0;
+            if (is(level, pos.relative(adjoiningA), HubBlock.Kind.FRAME)
+                    && is(level, pos.relative(adjoiningB), HubBlock.Kind.FRAME)) {
+                return distance + 1;
+            }
         }
-        return new HubStructure(a,last+1,members);
+        return 0;
     }
-    private static Iterable<BlockPos> volume(HubStructure h) {
-        int d=h.size()-1;
-        return BlockPos.betweenClosed(h.anchor(),h.anchor().offset(d,d,d));
+
+    static @Nullable HubStructure inspect(ServerLevel level, BlockPos anchor) {
+        if (!is(level, anchor, HubBlock.Kind.FRAME)) return null;
+        int xLength = edgeLength(level, anchor, Direction.EAST, Direction.UP, Direction.SOUTH);
+        int yLength = edgeLength(level, anchor, Direction.UP, Direction.EAST, Direction.SOUTH);
+        int zLength = edgeLength(level, anchor, Direction.SOUTH, Direction.EAST, Direction.UP);
+        if (!HubBounds.accepts(xLength, yLength, zLength)) return null;
+        int lastX = xLength - 1, lastY = yLength - 1, lastZ = zLength - 1;
+        var far = anchor.offset(lastX, lastY, lastZ);
+        if (level.isOutsideBuildHeight(anchor) || level.isOutsideBuildHeight(far)
+                || !simulating(level, anchor, far)) return null;
+        for (int cx = anchor.getX() >> 4; cx <= far.getX() >> 4; cx++) {
+            for (int cz = anchor.getZ() >> 4; cz <= far.getZ() >> 4; cz++) {
+                if (!level.hasChunk(cx, cz)) return null;
+            }
+        }
+
+        var members = new ArrayList<BlockPos>();
+        for (int x = 0; x <= lastX; x++) for (int y = 0; y <= lastY; y++) for (int z = 0; z <= lastZ; z++) {
+            var pos = anchor.offset(x, y, z);
+            int planes = HubBounds.planes(x, y, z, lastX, lastY, lastZ);
+            var state = level.getBlockState(pos);
+            if (state.isAir()) return null;
+            if (state.getBlock() instanceof HubBlock hubBlock) {
+                var expected = switch (planes) {
+                    case 0 -> HubBlock.Kind.PLACEHOLDER;
+                    case 1 -> HubBlock.Kind.GLASS;
+                    default -> HubBlock.Kind.FRAME;
+                };
+                if (hubBlock.kind != expected) return null;
+            } else if (planes >= 2) {
+                return null;
+            } else if (y == 0 || !upperHalf(level, pos)) {
+                if (!member(level, pos, level.getBlockEntity(pos))) return null;
+                members.add(pos);
+            }
+        }
+        return new HubStructure(anchor, xLength, yLength, zLength, members);
+    }
+
+    private static Iterable<BlockPos> volume(HubStructure hub) {
+        return BlockPos.betweenClosed(hub.anchor(), hub.max());
     }
     private static void remove(ServerLevel l, State idx,HubStructure h, boolean unloading) {
         if(!idx.formed.remove(h.anchor(),h))return;
@@ -213,8 +234,10 @@ public final class HubStructures {
         var idx=worlds.get(l); if(idx==null) return;
         var chunk=event.getChunk().getPos();
         for(var h:List.copyOf(idx.formed.values())) {
-            int x=h.anchor().getX(), z=h.anchor().getZ(), n=h.size()-1;
-            if((x>>4)<=chunk.x && ((x+n)>>4)>=chunk.x && (z>>4)<=chunk.z && ((z+n)>>4)>=chunk.z)
+            var min = h.anchor();
+            var max = h.max();
+            if((min.getX()>>4)<=chunk.x && (max.getX()>>4)>=chunk.x
+                    && (min.getZ()>>4)<=chunk.z && (max.getZ()>>4)>=chunk.z)
                 remove(l,idx,h,true);
         }
     }
@@ -228,7 +251,7 @@ public final class HubStructures {
             // Run before any full geometry / network / CPU reads, not after those reads
             // have renewed vanilla cache-miss tickets. Losing simulation is not a break.
             for(var h:List.copyOf(idx.formed.values()))
-                if(!simulating(l,h.anchor(),h.size()))remove(l,idx,h,true);
+                if(!simulating(l,h.anchor(),h.max()))remove(l,idx,h,true);
             if(!idx.changed.isEmpty()){
                 var dirty=List.copyOf(idx.changed);idx.changed.clear();
                 for(var a:dirty) {

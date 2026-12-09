@@ -196,8 +196,9 @@ public final class HubQuantum implements HubStructures.Listener {
             try{
                 detaching.addAll(pieces);
                 try{for(var prior:old)prior.destroy();}finally{detaching.removeAll(pieces);}
-                int side=h.size()-2;
-                var cluster=(IAECluster)a.construct.newInstance(h.anchor().offset(1,1,1),h.anchor().offset(side,side,side));
+                var positions = pieces.stream().map(BlockEntity::getBlockPos).toList();
+                var cluster = (IAECluster) a.construct.newInstance(h.memberBound(positions, false),
+                        h.memberBound(positions, true));
                 mounted=new Mounted(cluster,core,List.copyOf(pieces),lease.members(),new Limits());track(h,mounted);
                 MBCalculator.setModificationInProgress(cluster);
                 try{

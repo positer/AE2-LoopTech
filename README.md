@@ -6,6 +6,8 @@ AE2 LoopTech adds programmable factories, cross-dimensional ME connections, shar
 
 On 1.21.1 with OmniSequence and Applied Enhancements installed, enable `crafting.aelis.enable_automatic_planner` and restart before using OmniSequence's crafting planner.
 
+Build a Loop Integration Hub with each dimension between 3 and 13 blocks. Use frames on every edge and corner, and place glass or supported members on the faces. Face members participate in multiblock formation with the interior members. Right-click an exposed member to open its native panel.
+
 With AE2 Gravity Tech on 1.21.1, a formed Loop Integration Hub can house a Twin-Star Hub, Fusion Generator or Space Elevator. Give the Twin-Star Hub a Structure Port and install its normal crafting and computing units to use those services. Give the Fusion Generator a separate Structure Port and six Gravity Constrainers. Energy Ports are optional. A Quantum Controller in the hub supplies 192 base channels in local or master mode. A paired slave relays channels from the same pool.
 
 ### Loop Crystals and materials
@@ -116,7 +118,7 @@ END
 
 **应用能源：循环科技（AE2LpT）** 为应用能源 2 加入可编程工厂、跨维度 ME 连接、共享存储磁盘和循环合成。先给 ME 网络供电，再接入终端查看库存或提交合成。小型网络可以用能源接收器和线缆直接组网，需要频道的设备遵循 AE2 的频道分配。
 
-循环集成中枢可以把 ME 机器和支持的附属功能部件接入同一个网络。外壳内的空格用循环集成中枢占位符补齐。万象构序的构序阵列、物质构筑井、万物演算核心、星体计算引擎和静态视界奇点的搭建条件见 游戏内 AE2 指南的「循环科技 → 循环集成中枢」。
+循环集成中枢可以把 ME 机器和支持的附属功能部件接入同一个网络。长、宽、高各可取 3 至 13 格，棱和角使用框架，面上可放结构玻璃或成员。面上成员和内部成员共同参与强制成型，右键面上的成员可打开其原生面板。外壳内的空格用循环集成中枢占位符补齐。万象构序的构序阵列、物质构筑井、万物演算核心、星体计算引擎和静态视界奇点的搭建条件见 游戏内 AE2 指南的「循环科技 → 循环集成中枢」。
 
 1.21.1 同装万象构序与 Applied Enhancements 时，使用万象构序规划器前需启用 `crafting.aelis.enable_automatic_planner` 并重启游戏。
 

@@ -178,15 +178,26 @@ public final class HubNetwork {
         public boolean hasWireless(){return wireless;}
         private Pool(ServerLevel l, HubStructure h){this.h=h;this.l=l;
             trunk=node(new Trunk(this),false,GridFlags.REQUIRE_CHANNEL,GridFlags.DENSE_CAPACITY,GridFlags.PREFERRED);
-            int last=h.size()-1;
-            for(int u=0;u<=last;u++)for(int v=0;v<=last;v++) {
-                face(0,u,v,Direction.WEST);face(last,u,v,Direction.EAST);
-                face(u,0,v,Direction.DOWN);face(u,last,v,Direction.UP);
-                face(u,v,0,Direction.NORTH);face(u,v,last,Direction.SOUTH);
+            int x = h.sizeX() - 1, y = h.sizeY() - 1, z = h.sizeZ() - 1;
+            for (int u = 0; u <= y; u++) for (int v = 0; v <= z; v++) {
+                face(0, u, v, Direction.WEST);
+                face(x, u, v, Direction.EAST);
+            }
+            for (int u = 0; u <= x; u++) for (int v = 0; v <= z; v++) {
+                face(u, 0, v, Direction.DOWN);
+                face(u, y, v, Direction.UP);
+            }
+            for (int u = 0; u <= x; u++) for (int v = 0; v <= y; v++) {
+                face(u, v, 0, Direction.NORTH);
+                face(u, v, z, Direction.SOUTH);
             }
         }
-        void face(int x,int y,int z,Direction d){
-            shell.computeIfAbsent(h.anchor().offset(x,y,z),p->EnumSet.noneOf(Direction.class)).add(d);
+        void face(int x, int y, int z, Direction outward) {
+            var pos = h.anchor().offset(x, y, z);
+            // Exposed machines own their native connection faces and interactions.
+            if (l.getBlockState(pos).getBlock() instanceof HubBlock) {
+                shell.computeIfAbsent(pos, key -> EnumSet.noneOf(Direction.class)).add(outward);
+            }
         }
         private void open(){trunk.create(l,h.anchor()); refresh();}
         public IGridNode demand(){return trunk.getNode();}

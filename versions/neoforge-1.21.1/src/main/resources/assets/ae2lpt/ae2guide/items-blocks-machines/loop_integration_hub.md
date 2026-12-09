@@ -19,7 +19,7 @@ item_ids:
   <BlockImage id="ae2lpt:loop_integration_hub_placeholder" scale="5" />
 </Row>
 
-The **Loop Integration Hub** consolidates single-block ME machines and supported addon components into one shared cube, exposing one combined ME host on any shell face. Both the **Loop Integration Hub Frame** and **Loop Integration Hub Structural Glass** share this guide entry.
+The **Loop Integration Hub** consolidates single-block ME machines and supported addon components into a rectangular structure with one shared ME network. Both the **Loop Integration Hub Frame** and **Loop Integration Hub Structural Glass** share this guide entry.
 
 ## Recipes
 
@@ -29,20 +29,21 @@ The **Loop Integration Hub** consolidates single-block ME machines and supported
 
 ## Multiblock Construction
 
-* **Dimensions**: Any hollow cube from **3×3×3** up to **13×13×13** (both odd and even side lengths are valid).
-* **Shell**: Place **Loop Integration Hub Frames** along all 8 corners and 12 edges, and fill the interior of all 6 faces with **Loop Integration Hub Structural Glass**.
+* **Dimensions**: Length, width and height can each be **3 to 13 blocks**, inclusive.
+* **Shell**: Build all 12 edges and 8 corners with **Loop Integration Hub Frames**. Fill the rest of each face with **Structural Glass** or a supported member.
 * **Interior**: Every interior cell must hold either a single-block ME device / supported addon component or a **Loop Integration Hub Placeholder**. Leaving any air, plain solid blocks, or cables inside prevents the multiblock from forming.
 
-| Cube Size | Frames (`12n - 16`) | Structural Glass (`6(n - 2)^2`) | Interior (`(n - 2)^3`) |
+| Length × width × height | Frames | Face cells (glass or members) | Interior cells |
 | --- | --- | --- | --- |
 | 3×3×3 | 20 | 6 | 1 |
+| 3×5×13 | 68 | 94 | 33 |
 | 5×5×5 | 44 | 54 | 27 |
 | 13×13×13 | 140 | 726 | 1331 |
 
 ## Interaction & Behaviour
 
-* **Opening UI**: Right-click any formed frame or structural glass block with an empty hand. If the hub contains **exactly one** distinct openable member (counting each merged vanilla crafting CPU cluster once), its native menu opens directly; otherwise, the paged Integration Hub member list opens.
-* **Upgrades**: Sneak-right-click a formed shell block with compatible AE2 upgrade cards to distribute them across eligible internal machines in stable position order.
+* **Opening UI**: Right-click any formed frame or structural glass block with an empty hand. If the hub contains **exactly one** distinct openable member (counting each merged vanilla crafting CPU cluster once), its native menu opens directly; otherwise, the paged Integration Hub member list opens. Right-click an exposed member to open its native panel.
+* **Upgrades**: Sneak-right-click a formed shell block with compatible AE2 upgrade cards to distribute them across eligible members in stable position order.
 * **Network & Channels**: The formed hub itself consumes **1 channel**. Standard internal ME Controllers provide a **6 × 32 = 192** base channel budget shared across all shell faces.
-* **Crafting & Patterns**: Vanilla `CraftingBlockEntity` units inside form a single native AE2 crafting CPU cluster, and standard pattern providers expose their pattern slots externally through the shell. Independent multiblock addon systems keep their native rules inside the hub volume.
+* **Crafting & Patterns**: Vanilla crafting CPU parts on the faces and in the interior form a single native AE2 CPU cluster. Supported add-on multiblocks also use eligible members in both locations. Standard pattern providers expose their pattern slots through the shell. Independent multiblock addon systems keep their native rules inside the hub volume.
 * **Disassembly**: Breaking any shell block cleanly unbinds the hub without copying, emptying, or destroying internal machines or their stored inventories. Rebuilding the shell reconnects the original block entities.

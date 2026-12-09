@@ -197,8 +197,9 @@ public final class HubNeoEcoMultiblock implements HubStructures.Listener {
             MachineSpec spec,
             List<BlockEntity> members
     ) {
-        BlockPos lo = hub.anchor().offset(1, 1, 1);
-        BlockPos hi = hub.anchor().offset(hub.size() - 2, hub.size() - 2, hub.size() - 2);
+        var positions = members.stream().map(BlockEntity::getBlockPos).toList();
+        BlockPos lo = hub.memberBound(positions, false);
+        BlockPos hi = hub.memberBound(positions, true);
         Object cluster;
         try {
             cluster = spec.createCluster.invoke(ctrlCalc, level, lo, hi);

@@ -264,7 +264,7 @@ public final class HubTianshu implements HubStructures.Listener {
         var m=current(level,pos);if(m==null)return null;
         var h=m.hub;
         if(HubStructures.find((ServerLevel)level,pos)!=h)return false;
-        var lo=h.anchor();var hi=lo.offset(h.size()-1,h.size()-1,h.size()-1);
+        var lo=h.anchor();var hi=h.max();
         for(int x=lo.getX()>>4;x<=hi.getX()>>4;x++)for(int z=lo.getZ()>>4;z<=hi.getZ()>>4;z++)
             if(!level.hasChunk(x,z))return false;
         return true;
@@ -295,8 +295,8 @@ public final class HubTianshu implements HubStructures.Listener {
         if(!m.lease.members().isEmpty()) profile=create(a.profile,tier,parts.storage,parts.parallel,parts.amplifiers,bytes,
                 dispatch,call(a.copies,profile),call(a.unbounded,profile),call(a.capped,profile));
         Object features=create(a.functions,parts.patterns.size(),parts.seeds.size());
-        int end=h.size()-2;
-        Object rs=create(a.result,p,facing,h.anchor().offset(1,1,1),h.anchor().offset(end,end,end),parts.port.getBlockPos(),
+        Object rs=create(a.result,p,facing,h.memberBound(parts.componentSet,false),
+                h.memberBound(parts.componentSet,true),parts.port.getBlockPos(),
                 parts.components,parts.cores,parts.patterns,parts.seeds,profile,features);
         return create(a.attempt,rs,List.of());
     }

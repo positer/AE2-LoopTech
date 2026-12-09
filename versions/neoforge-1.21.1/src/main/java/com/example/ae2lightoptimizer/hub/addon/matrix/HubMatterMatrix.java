@@ -157,14 +157,14 @@ public final class HubMatterMatrix implements HubStructures.Listener {
    var local=a.origin.offset(p.getX()-base.core.getX(),p.getY()-base.core.getY(),p.getZ()-base.core.getZ());
    var mem=make(a.member,p,local,Enum.valueOf(a.role,role),c);members.add(mem);if(k==Kind.STORE)patterns.add(mem);else if(k!=Kind.CONTROL&&k!=Kind.PORT)craft.add(mem);
   }
-  var lo=h.anchor().offset(1,1,1);var hi=h.anchor().offset(h.size()-2,h.size()-2,h.size()-2);
+  var lo=h.memberBound(base.all.keySet(),false);var hi=h.memberBound(base.all.keySet(),true);
   var r=make(a.result,base.owner.getBlockPos(),d,lo,hi,base.port.getBlockPos(),List.copyOf(members),List.copyOf(craft),List.copyOf(patterns));
   return new Mount(h,base.owner,base.port,make(a.attempt,d,List.of(),r),Set.copyOf(base.all.keySet()),List.copyOf(myAmps));
  }
  public static Object attempt(BlockEntity b){var m=singleton==null?null:singleton.byOwner.get(b);return m==null?null:m.attempt;}
  public static Boolean loaded(BlockEntity b){var m=singleton==null?null:singleton.byOwner.get(b);if(m==null)return null;
-  if(!(b.getLevel() instanceof ServerLevel l))return false;var p=m.h.anchor();int end=m.h.size()-1;
-  for(int x=p.getX()>>4;x<=(p.getX()+end)>>4;x++)for(int z=p.getZ()>>4;z<=(p.getZ()+end)>>4;z++)if(!l.getChunkSource().hasChunk(x,z))return false;return true;}
+  if(!(b.getLevel() instanceof ServerLevel l))return false;var p=m.h.anchor();var end=m.h.max();
+  for(int x=p.getX()>>4;x<=end.getX()>>4;x++)for(int z=p.getZ()>>4;z<=end.getZ()>>4;z++)if(!l.getChunkSource().hasChunk(x,z))return false;return true;}
  public static void suspendWhenMissing(BlockEntity b){if(singleton!=null && singleton.byOwner.containsKey(b))call(singleton.a.suspend,b);}
  public static boolean skipPaint(BlockEntity b,BlockPos p){var m=singleton==null?null:singleton.byOwner.get(b);return m!=null&&!m.components.contains(p);}
  private static Object call(Method m,Object target,Object...args){try{return m.invoke(target,args);}catch(ReflectiveOperationException e){throw new IllegalStateException(m.toString(),e);}}

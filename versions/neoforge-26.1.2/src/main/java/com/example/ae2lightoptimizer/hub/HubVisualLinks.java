@@ -40,11 +40,8 @@ public final class HubVisualLinks {
                             BlockState next, HubStructure hub) {
         if (!(next.getBlock() instanceof HubBlock frame) || frame.kind!=HubBlock.Kind.FRAME) return next;
         if (hub!=null) {
-            var a=hub.anchor();int n=hub.size();
-            for (Direction d:SIDES) {
-                BlockPos p=pos.relative(d);
-                next=next.setValue(key(d),p.getX()>=a.getX()&&p.getY()>=a.getY()&&p.getZ()>=a.getZ()
-                    &&p.getX()<a.getX()+n&&p.getY()<a.getY()+n&&p.getZ()<a.getZ()+n);
+            for (Direction direction : SIDES) {
+                next = next.setValue(key(direction), hub.contains(pos.relative(direction)));
             }
         } else if (old.getValue(HubBlock.FORMED)) {
             next=unlinked(next);
