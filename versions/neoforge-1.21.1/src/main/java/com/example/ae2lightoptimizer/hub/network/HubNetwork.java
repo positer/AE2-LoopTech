@@ -318,7 +318,8 @@ public final class HubNetwork {
         if(selected==null)return null;
         // Also reject a newly merged foreign controller in the tick before pathing publishes CONFLICT.
         for(var kind:grid.getMachineClasses())if(ControllerBlockEntity.class.isAssignableFrom(kind))
-            for(var n:grid.getMachineNodes(kind))if(memberPool(n)!=selected)return null;
+            for(var n:grid.getMachineNodes(kind))
+                if(memberPool(n)!=selected && !HubControllerAdapters.linkedGravitySlave((ControllerBlockEntity)n.getOwner(),selected))return null;
         return grid.getPathingService().getChannelMode()==ChannelMode.INFINITE?-1:selected.capacity(grid);
     }
     /** Null delegates to the ordinary controller validator. Never silently merge distinct controller domains. */
@@ -330,7 +331,9 @@ public final class HubNetwork {
             source=candidate;
         }
         if(source==null)return null;
-        for(var c:vanilla)if(joined.get(c.getMainNode().getNode())!=source)return ControllerState.CONTROLLER_CONFLICT;
+        for(var c:vanilla)
+            if(joined.get(c.getMainNode().getNode())!=source && !HubControllerAdapters.linkedGravitySlave(c,source))
+                return ControllerState.CONTROLLER_CONFLICT;
         return ControllerState.CONTROLLER_ONLINE;
     }
 }

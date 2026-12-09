@@ -1,5 +1,7 @@
 # AE2-LoopFactory (AE2LF) Project Overview
 
+0.1.6 的引力科技兼容位于 `versions/neoforge-1.21.1`。其中 `hub/addon/gravity/HubGravityStructures.java` 管理实体成员和独立端口归属，`LuminaStructures.java` 调用 Lumina 引擎验证紧凑实例。 `mixin/gravity/` 接入按控制器坐标的成型查询、重试、聚变外观更新和量子控制器频道余量。 `hub/network/` 与 `HubChannelNodeMixin` 负责贡献、冲突判定及原生频道中继。
+
 AE2 LoopTech（应用能源：循环科技，AE2LT）的双语项目主页位于 `README.md`。`versions.json` 记录公开简称、原注册域和两个构建目标。两代制品使用 `ae2lt-neoforge-mc` 前缀。
 
 `docs/loop-machine-performance.md` 说明聚合器白名单与全量扫描成本、超算无环调度、循环种子调度及环搜索的基准和边界。`docs/loop-machines.md` 收录两种机器的工作台布局与形态互换。

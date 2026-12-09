@@ -20,6 +20,7 @@ public final class HubContent {
         com.example.ae2lightoptimizer.hub.addon.HubAddons.register();
         com.example.ae2lightoptimizer.hub.addon.HubDataEnergistics.register();
         com.example.ae2lightoptimizer.hub.addon.HubQuantum.register();
+        com.example.ae2lightoptimizer.hub.addon.gravity.HubGravityStructures.register();
         com.example.ae2lightoptimizer.hub.addon.tianshu.HubTianshu.register();
         com.example.ae2lightoptimizer.hub.addon.matrix.HubMatterMatrix.register();
         com.example.ae2lightoptimizer.hub.addon.eco.HubNeoEcoMultiblock.register();

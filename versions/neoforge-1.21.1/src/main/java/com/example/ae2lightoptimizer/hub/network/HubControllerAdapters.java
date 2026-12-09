@@ -26,10 +26,59 @@ public final class HubControllerAdapters {
             return new Api(c,w);
         }
     };
+    private static final String GRAVITY_CONTROLLER = "ae2_gvt:quantum_controller";
+    private static final ClassValue<java.util.Optional<Method>> GRAVITY_SLAVE = new ClassValue<>() {
+        @Override
+        protected java.util.Optional<Method> computeValue(Class<?> type) {
+            try {
+                return java.util.Optional.of(type.getMethod("isSlave"));
+            } catch (ReflectiveOperationException | LinkageError unavailable) {
+                return java.util.Optional.empty();
+            }
+        }
+    };
+
+    private static Boolean gravitySlave(Object owner) {
+        if (!(owner instanceof ControllerBlockEntity) || !id(owner).equals(GRAVITY_CONTROLLER)) return null;
+        try {
+            var method = GRAVITY_SLAVE.get(owner.getClass()).orElse(null);
+            return method == null ? null : (Boolean) method.invoke(owner);
+        } catch (ReflectiveOperationException | LinkageError unavailable) {
+            return null;
+        }
+    }
+
+    // A linked remote slave carries the pool's channels but never creates another source.
+    static boolean linkedGravitySlave(ControllerBlockEntity controller, HubNetwork.Pool pool) {
+        if (!Boolean.TRUE.equals(gravitySlave(controller))) return false;
+        var node = controller.getMainNode().getNode();
+        if (node == null) return false;
+        for (var edge : node.getConnections()) {
+            if (edge.isInWorld()) continue;
+            var other = edge.getOtherSide(node);
+            if (HubNetwork.memberPool(other) == pool && Boolean.FALSE.equals(gravitySlave(other.getOwner()))) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    public static int gravityRelayCapacity(IGrid grid, IGridNode node) {
+        if (grid == null || !(node.getOwner() instanceof ControllerBlockEntity controller)
+                || gravitySlave(controller) == null) return -1;
+        var pool = HubNetwork.source(grid);
+        if (pool == null) return -1;
+        if (HubNetwork.memberPool(node) == pool) return pool.capacity(grid);
+        if (!linkedGravitySlave(controller, pool)) return -1;
+        var mode = grid.getPathingService().getChannelMode();
+        return mode == ChannelMode.INFINITE ? Integer.MAX_VALUE : 32 * mode.getCableCapacityFactor();
+    }
+
     static long units(BlockEntity be){
         if(!(be instanceof ControllerBlockEntity))return -1;
         return switch(id(be)){
-            case "ae2:controller"->192L;
+            case "ae2:controller" -> 192L;
+            case GRAVITY_CONTROLLER -> Boolean.FALSE.equals(gravitySlave(be)) ? 192L : -1L;
             case "ae2lt:overloaded_controller","ae2lt:wireless_overloaded_controller","ae2lt:advanced_wireless_overloaded_controller"->{
                 try{var m=API.get(be.getClass()).config;var value=m==null?null:m.invoke(null);
                     yield value instanceof Number n ? Math.max(0,n.intValue()) : -1;}

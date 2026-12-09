@@ -11,7 +11,7 @@ import org.spongepowered.asm.mixin.extensibility.IMixinInfo;
 /** Check optional addon classes without loading their classes ahead of the mixin transformer. */
 public final class OptionalCompatMixinPlugin implements IMixinConfigPlugin {
     private static final List<String> OPTIONAL_NAMESPACES = List.of(
-            "com.moakiee.", "com.glodblock.", "com.lowdragmc.", "com.sorrowmist.",
+            "com.moakiee.", "com.lumina.", "com.glodblock.", "com.lowdragmc.", "com.sorrowmist.",
             "com.fish_dan_.", "com.atir.", "net.pedroksl.", "cn.dancingsnow.", "io.github.lounode.", "guideme.");
 
     @Override public void onLoad(String mixinPackage) {}

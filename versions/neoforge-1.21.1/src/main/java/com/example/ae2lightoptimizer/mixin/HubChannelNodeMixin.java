@@ -3,6 +3,7 @@ package com.example.ae2lightoptimizer.mixin;
 import appeng.api.networking.*;
 import appeng.me.GridNode;
 import appeng.me.pathfinding.IPathItem;
+import com.example.ae2lightoptimizer.hub.network.HubControllerAdapters;
 import com.example.ae2lightoptimizer.hub.network.HubNetwork;
 import org.spongepowered.asm.mixin.*;
 import org.spongepowered.asm.mixin.injection.*;
@@ -19,7 +20,12 @@ abstract class HubChannelNodeMixin implements HubNetwork.LiveGrid {
 
     @Inject(method="hasFlag",at=@At("HEAD"),cancellable=true)
     private void hub$oneDemand(GridFlags f,CallbackInfoReturnable<Boolean> ci){
-        if(f==GridFlags.REQUIRE_CHANNEL && HubNetwork.memberPool((GridNode)(Object)this)!=null) ci.setReturnValue(false);
+        var node = (GridNode)(Object)this;
+        if (f == GridFlags.REQUIRE_CHANNEL && HubNetwork.memberPool(node) != null
+                || f == GridFlags.CANNOT_CARRY && flags.contains(f)
+                && HubControllerAdapters.gravityRelayCapacity(myGrid, node) >= 0) {
+            ci.setReturnValue(false);
+        }
     }
     @Inject(method="meetsChannelRequirements",at=@At("HEAD"),cancellable=true)
     private void hub$shareDemand(CallbackInfoReturnable<Boolean> ci){
@@ -33,6 +39,10 @@ abstract class HubChannelNodeMixin implements HubNetwork.LiveGrid {
     private void hub$busCapacity(CallbackInfoReturnable<Integer> ci){
         var n=(GridNode)(Object)this;var p=HubNetwork.capacityOwner(n);
         if(p!=null)ci.setReturnValue(p.capacity(n.getGrid()));
+        else {
+            int relay = HubControllerAdapters.gravityRelayCapacity(myGrid, n);
+            if (relay >= 0) ci.setReturnValue(relay);
+        }
     }
     @Inject(method="setControllerRoute",at=@At("TAIL"))
     private void hub$initializeVirtualRootChild(IPathItem via,CallbackInfo ci){
