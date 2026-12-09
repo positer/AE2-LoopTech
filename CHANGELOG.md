@@ -4,16 +4,17 @@
 
 ### English
 
-- Loop Integration Hubs accept rectangular builds with each dimension from 3 to 13 blocks. Edges and corners use frames. Faces accept structural glass or supported members, which retain their own right-click panels.
-
-- On Minecraft 1.21.1, the Loop Integration Hub can form compact Gravity Tech Twin-Star Hubs, Fusion Generators and Space Elevators. Compatible machines keep their own functional parts and native controls.
-- A local or master Gravity Tech Quantum Controller contributes 192 base channels to the hub. Paired slaves relay the shared channels with their own cable limit.
+- On Minecraft 1.21.1 and 26.1.2, each dimension of a Loop Integration Hub can be 3 to 13 blocks. Use frames on all edges and corners, and fill the faces with structural glass or supported members.
+- Face members join the shared ME network and participate in multiblock formation alongside interior members. Right-click an exposed member to open its native panel.
+- On Minecraft 1.21.1, the hub can form compact AE2 Gravity Tech Twin-Star Hubs, Fusion Generators and Space Elevators. Twin-Star Hubs require a Structure Port. Fusion Generators require their own Structure Port and six Gravity Constrainers. This integration was verified with Gravity Tech 21.0.0.4-beta on NeoForge 21.1.251.
+- Each local or master Gravity Tech Quantum Controller contributes 192 base channels to the shared hub pool. Paired slaves relay channels from the same pool within their transfer limit.
 
 ### 简体中文
 
-- 循环集成中枢的长、宽、高各可取 3 至 13 格，棱和角使用框架，面上可以用成员替代结构玻璃并直接右键打开其原生面板。
-- Minecraft 1.21.1 的循环集成中枢支持引力科技双星中枢、聚变发电机与太空电梯紧凑成型，保留机器的功能部件和原生控制逻辑。
-- 本地或主机模式的引力量子控制器为中枢贡献 192 个基础频道。同频从机中继共享频道，仍受自身传输容量限制。
+- Minecraft 1.21.1 与 26.1.2 的循环集成中枢支持长、宽、高各取 3 至 13 格。所有棱和角使用中枢框架，各面其余位置可放结构玻璃或受支持的成员。
+- 面上的成员接入共享 ME 网络，与内部成员共同参与多方块强制成型。右键面上的成员可直接打开其原生面板。
+- Minecraft 1.21.1 的集成中枢支持引力科技双星中枢、聚变发电机和太空电梯紧凑成型。双星中枢需要结构端口，聚变发电机需要独立结构端口和六个引力约束器。已用引力科技 21.0.0.4-beta 和 NeoForge 21.1.251 验证。
+- 每块处于本地或主机模式的引力量子控制器为中枢贡献 192 个基础频道。同频从机在自身传输上限内中继共享频道。
 
 ## 0.1.5
 
