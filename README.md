@@ -12,6 +12,8 @@ With AE2 Gravity Tech on 1.21.1, a formed Loop Integration Hub can house a Twin-
 
 ### Loop Crystals and materials
 
+Loop Crystals have a faceted gray-and-white star icon.
+
 - Combine four Loop Crystal Fragments in any arrangement to make one Loop Crystal. Break down one crystal to recover four fragments. A second recipe alternates four Certus Quartz Crystals in the corners and four Loop Crystal Fragments on the edges of a crafting grid, with the center empty, to make four Loop Crystals.
 - Arrange four Loop Crystals in a 2×2 square to make a Loop Crystal Block. Process a crystal in an Inscriber to make Loop Crystal Powder. Create milling and Mekanism crushing also produce the powder when available.
 
@@ -137,6 +139,8 @@ END
 在 1.21.1 同装引力科技时，循环集成中枢可容纳双星中枢、聚变发电机和太空电梯。双星中枢至少需要一个结构端口，启用合成和计算还需装入各自原生单元。聚变发电机至少需要一个独立的结构端口和六个引力约束器，能量端口按需放置。中枢内的量子控制器在本地或主机模式提供 192 个基础频道，同频从机使用同一频道池。
 
 ### 循环水晶与材料
+
+循环水晶采用灰白星形切面的物品图标。
 
 - 四个循环水晶碎片无序合成一个循环水晶，一个水晶可拆回四个碎片。另一种工作台配方在四角放赛特斯石英水晶，四边中点放循环水晶碎片，中央留空，一次合成四个循环水晶。
 - 四个循环水晶排成 2×2 可合成循环水晶块。用压印器处理一个循环水晶可得到一份循环水晶粉末。机械动力的研磨和通用机械的粉碎也可制作粉末。
