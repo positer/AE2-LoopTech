@@ -4,23 +4,29 @@
 
 ### English
 
-- Added Poincaré Recurrence Entropy. Loop Tick Accelerators produce 1 mB per extra tick, and Crafting Rippers produce 1 mB per recipe operation. A Singularity immersed in one source yields 64 Singularities.
-- Added 1k through 256k Entropy Recovery Generators with an 8,000 mB fuel tank, hand filling, passive six-sided fluid input and FE extraction, a tool charging slot, and a persistent FE buffer. Recipes use the matching Loop Storage Core. Tier indicators and pulsing cores follow the corresponding Singularity Generator palette.
-- World Crafting Simulators and Entropy Recovery Generators now support channel-free ME connections. Simulators can restock bookmarked item and fluid inputs and request crafting for shortages with a Crafting Card. Active face output takes priority. Generators supply AE power to ME first, offer overflow as Applied Flux FE, and retain anything the network cannot accept.
-- Imported Gravity Tech explosion and black hole conversion recipes into the World Crafting Simulator on 1.21.1.
-- Extended entropy recovery generation to 1M, 4M, 16M, 64M, and 256M. The fluid and FE gauges show exact quantities on hover.
-- The World Crafting Simulator accepts fluid containers via block interaction. Its empty configured input slots show a ghost of the resource and its target quantity. GuideME documents how to set and clear a target with Shift-right-click.
-- The inverted Poincaré Recurrence Entropy bucket uses the same pulsing greyscale animation as the fluid.
+- Added Poincaré Recurrence Entropy. The fluid flows upward at twice the speed of water and gives immersed creatures Levitation for five seconds. Its pulsing greyscale palette appears in the world, inverted bucket, recipe viewer and fluid slots.
+- Loop Tick Accelerators produce 1 mB of entropy per extra tick and pause acceleration when the ME network cannot accept it. Crafting Rippers produce 1 mB per recipe operation and hold one batch when their output is blocked. Immersing a Singularity in an entropy source consumes both and produces 64 Singularities, including in the World Crafting Simulator.
+- Added Entropy Recovery Generators from 1k to 256M. Each tier uses its matching Loop Storage Core and consumes 2 mB per tick for four times its nominal tier in FE. Up to four Acceleration Cards double the output per card. Each generator has an 8,000 mB tank, a tool charging slot and an FE buffer sized for 8,000 ticks of its production rate. Six faces accept fluid and allow FE extraction. Right-click with a filled container to add fuel.
+- Generators and World Crafting Simulators join ME without a channel. Active output uses enabled faces first. A generator with ME access enabled draws fuel from storage, sends power as AE, offers overflow as Applied Flux FE and keeps the remainder in its buffer. Hover over the fluid and FE gauges for exact amounts.
+- World Crafting Simulators support fluid containers and remembered item or fluid stock targets. Shift-right-click a filled input to remember its contents or an empty input to clear its target. Empty configured slots show the resource and target amount. A Crafting Card enables crafting requests. With four Acceleration Cards and available stock and output space, ME refill, crafting and output can complete in one tick.
+- Loop Factory code now supports `touch` and `hit` for right- and left-click interactions. Use `using … in …` to take an item from a named container, and optionally add `holding` with one or more keys joined by `&`. The bilingual GuideME explains the syntax.
+- Added the Loop Circuit Board and Loop Processor. The Inscriber uses an Engineering Press above a Loop Crystal and a Logic Press below to make the board. Press the board with Redstone Dust and Printed Silicon to make the processor. The Supercomputing Crafting Optimizer Interface and Loop Factory Pattern Provider use Loop Processors. Compatible add-on machines gain corresponding production routes, including the ExtendedAE Circuit Cutter and Lightning Tech Overload Processing.
+- Updated Loop Crystal items, fragments, powder, purified crystals, circuit boards and processors with animated 16×16 silver highlights. The Loop Crystal tooltip has new text.
+- Added the Loop ME Controller with a 1.6 million AE buffer, Wi-Fi configuration and optional refill from stored FE. Each controller contributes 192 base channels. Any Loop ME Controller face and its selected omnidirectional link can carry the cluster's combined capacity. It follows AE2 formation rules outside a Loop Integration Hub and participates in forced formation inside the hub. Its loop symbol lights when powered.
+- Added Gravity Tech to the compatibility matrix. On 1.21.1, the World Crafting Simulator supports Gravity Tech explosion and black hole conversion recipes.
 
 ### 简体中文
 
-- 新增庞加莱回归熵。进刻器每追加 1 tick 产出 1 mB，合成撕裂者每执行 1 次配方产出 1 mB。将一个奇点浸入一格回归熵源可得到 64 个奇点。
-- 新增 1k 至 256k 回归熵能回收发电机。工作台配方使用相应档位的循环存储核心。支持手持灌装、六面被动流体输入和 FE 抽取，以及工具充电。最左侧纵条显示 FE 缓存。档位标识与顶部呼吸核心采用对应奇点发电机的色系。
-- 循环世界合成模拟器和回归熵能回收发电机可无频道接入 ME。模拟器可以记录物品及流体输入量，从 ME 补货，装有合成卡时可在缺料后发起合成。六面主动输出优先。向 ME 输出时优先转换为 AE 供能，溢出部分尝试以 Applied Flux 的 FE Key 入库，其余存入本机缓存。
-- 1.21.1 的循环世界合成模拟器支持引力科技的爆炸和黑洞转化配方。
-- 回归熵能回收发电机追加 1M、4M、16M、64M、256M 档。悬停流体槽和 FE 竖条可查看准确储量。
-- 世界合成模拟器支持手持容器右键灌入。空输入槽显示预设原料虚影及数量，GuideME 说明如何用 Shift + 右键设置和解除预设缓存。
-- 倒置的庞加莱回归熵桶使用与流体相同的灰阶呼吸动画。
+- 新增庞加莱回归熵。流体以水的两倍流速向上流动，给浸入的生物施加五秒漂浮。世界流体、倒置桶、配方浏览器和流体槽同步显示灰阶呼吸动画。
+- 进刻器每追加一刻产出 1 mB 回归熵，ME 网络收不下时暂停加速。合成撕裂者每执行一份配方产出 1 mB，受阻时缓存单次产量。用一格回归熵源浸入一个奇点会消耗两者，并产出 64 个奇点。循环世界合成模拟器也支持这条配方。
+- 新增 1k 至 256M 回归熵能回收发电机，配方使用对应档位的循环存储核心。每刻消耗 2 mB，产出档位数值四倍的 FE。最多四张加速卡，每张令产出翻倍。内置 8,000 mB 流体罐、工具充能槽和可容纳 8,000 刻产量的 FE 缓存。六面可被动灌装和抽电，也可手持流体容器右键灌装。
+- 发电机与循环世界合成模拟器均可无频道接入 ME。主动输出优先走已启用的面。发电机开启 ME 交互后从网络取用燃料，优先转成 AE 为网络供电，溢出再尝试以 Applied Flux 的 FE Key 入库，余量留在本机。悬停流体槽或 FE 条可查看准确储量。
+- 循环世界合成模拟器支持流体容器和物品、流体预设补货。Shift + 右键有内容的输入槽可设置预设，空槽执行同一操作可清除。空的预设槽显示原料虚影和数量。装有合成卡时可发起缺料合成。插满四张加速卡且库存和输出空间充足时，可同刻完成 ME 补货、合成和输出。
+- 循环工厂代码支持 `touch` 右键与 `hit` 左键。可用 `using … in …` 取用指定容器的物品，并用可选的 `holding` 按住按键。多个按键用 `&` 连接。双语 GuideME 已更新语法。
+- 新增循环电路板和循环处理器。工程模板与逻辑模板夹循环水晶压出循环电路板，循环电路板再与红石粉和压印硅片压成循环处理器。超算合成优化接口和循环工厂样板供应器改用循环处理器。ExtendedAE 电路切片机、闪电科技过载处理等附属机器增加对应生产路线。
+- 循环水晶、碎片、粉末、纯净循环水晶、循环电路板和循环处理器采用动态灰白扫光，每帧 16×16。循环水晶新增悬停提示。
+- 新增循环 ME 控制器，内置 160 万 AE 缓存，支持左栏 Wi-Fi 频道配置与可选 FE 补电。每个控制器贡献 192 个基础频道，循环 ME 控制器各面和所选全向频道均可承载所在集群的合计容量。中枢外遵循 AE2 原版成型规则，中枢内参与强制成型。通电后循环核心亮起。
+- 兼容性矩阵加入引力科技。1.21.1 的循环世界合成模拟器支持引力科技爆炸与黑洞转化配方。
 
 ## 0.1.6
 
