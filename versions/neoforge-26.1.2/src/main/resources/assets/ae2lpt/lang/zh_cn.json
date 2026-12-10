@@ -12,6 +12,7 @@
   "item.ae2lpt.purified_loop_crystal": "高纯循环水晶",
   "item.ae2lpt.loop_crystal_seed": "循环水晶种子",
   "item.ae2lpt.loop_crystal": "循环水晶",
+  "tooltip.ae2lpt.loop_crystal": "上次回归对称性破缺的结晶",
   "item.ae2lpt.loop_crystal_fragment": "循环水晶碎片",
   "block.ae2lpt.loop_crystal_block": "循环水晶块",
   "item.ae2lpt.loop_crystal_powder": "循环水晶粉",

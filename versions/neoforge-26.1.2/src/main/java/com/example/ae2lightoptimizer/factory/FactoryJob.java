@@ -147,6 +147,15 @@ public final class FactoryJob implements FactoryMachine.Host {
     }
     public boolean scheduled() { return SfmSyntax.recognizes(data.code()); }
     public boolean hasBufferedResources() { return !nativeRecovery.isEmpty() || !input.isEmpty() || !output.isEmpty(); }
+    @Override
+    public void interact(FactoryInteraction interaction) {
+        var source = interaction.item().isEmpty() ? null
+                : FactoryResourceSelector.parse(interaction.item(), this::parameterKeys, recipeSets);
+        FactoryBlockInteraction.execute((ServerLevel) host.getLevel(), interaction, machinePositions(interaction.target()),
+                source == null ? List.of() : machinePositions(interaction.container()),
+                source == null ? null : stack -> source.test(appeng.api.stacks.AEItemKey.of(stack)));
+    }
+
     @Override public void forget(String tag) { routes.forget(tag); }
     @Override public long gameTime() { return host.getLevel().getGameTime(); }
     @Override public boolean signal() { return FactoryServer.signal(host); }

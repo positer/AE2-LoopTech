@@ -13,9 +13,15 @@ public record FactoryProgram(String source, String name, Set<String> tags,
         functions = Map.copyOf(functions);
     }
 
-    public enum Op { GET, PUT, TEST, JUMP, WAIT, REDSTONE, CALL, RETURN, DONE, TIMER, FORGET, COMPLETE }
-    public record Instruction(Op op, String argument, int target, long amount, int line, boolean must) {
-        public Instruction(Op op,String argument,int target,long amount,int line){this(op,argument,target,amount,line,false);}
+    public enum Op { GET, PUT, TEST, JUMP, WAIT, REDSTONE, CALL, RETURN, DONE, TIMER, FORGET, COMPLETE, INTERACT }
+    public record Instruction(Op op, String argument, int target, long amount, int line, boolean must,
+            FactoryInteraction interaction) {
+        public Instruction(Op op, String argument, int target, long amount, int line, boolean must) {
+            this(op, argument, target, amount, line, must, null);
+        }
+        public Instruction(Op op, String argument, int target, long amount, int line) {
+            this(op, argument, target, amount, line, false);
+        }
     }
 
     public static final class CompileException extends IllegalArgumentException {

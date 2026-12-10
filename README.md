@@ -71,6 +71,8 @@ Entropy Recovery Generators come in ten tiers from 1k to 256M. They consume 2 mB
 
 ### Programmable Loop Factory
 
+Native factory code can right-click with `touch` or left-click with `hit`, using an item borrowed from a tagged container and a combination of held keys.
+
 A Blank Pattern and one Loop Crystal Powder make a Loop Factory Pattern. One Quartz Fiber, four iron ingots and two powder make eight Interface Cables. Both recipes are shapeless.
 
 1. **Choose a controller for your program.** Use a Loop Factory Network Terminal for recipe-free logistics. For an on-demand processing recipe, connect a Loop Factory Pattern Provider to the main ME network with its arrows pointing toward an independent factory subnet. AE power crosses the provider boundary. Each side keeps its own storage and channels. Loop Factory Interface Cables connect the factory machines without consuming a device channel.
@@ -190,6 +192,8 @@ END
 回归熵能回收发电机有 1k、4k、16k、64k、256k 及 1M、4M、16M、64M、256M 十档，每 tick 消耗 2 mB，用对应档循环存储核心合成，产出为该核心标称档位的四倍。最多装四张加速卡，每张使产出翻倍。可手持装有回归熵的容器直接右键灌入 8,000 mB 燃料罐。六面均可被动插入流体和抽取 FE。面板显示实时 FE/t。最左侧的竖条与流体槽等高，悬停可查看储量和上限，上限为额定每 tick 发电量的 8,000 倍。开启直接入网后可自动抽取燃料，并在相邻面主动输出后优先将余电作为 Applied Flux 的 FE 资源送入 ME。余量转为 AE 供网，网络仍无法接收的电力留在本机缓存。
 
 ### 可编程循环工厂
+
+循环工厂代码可用 `touch` 右键或用 `hit` 左键指定方块，支持从容器标签取用物品和同时按住多个键。
 
 空白样板和一份循环水晶粉末无序合成一张循环工厂样板。一份石英纤维、四个铁锭和两份粉末无序合成八根循环工厂接口线缆。
 

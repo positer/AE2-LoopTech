@@ -50,6 +50,20 @@ While holding the bound encoder, hold Tab and scroll to select a tag. Use a reac
 
 Omit a quantity to remove the limit: `get` and `put` then move everything the selector can reach. With a quantity, the quota applies across matched resources and machines. An explicit face is `on up`, `down`, `north`, `south`, `east` or `west`. Omitting it queries the unsided view first, then uses exposed face handlers. An explicit face queries only that face; machine input/output configuration is never rewritten.
 
+### Simulate player clicks
+
+`touch` right-clicks the target block and `hit` left-clicks it once. Both the target A and supply container B are imported factory tags. Omit `on` to click from above, or omit `using … in …` to click with an empty hand.
+
+```text
+import A,B
+touch A on up using minecraft:stick in B holding shift
+hit A on up using minecraft:stick in B holding shift&C
+```
+
+`using` accepts an item ID or a recipe reference such as `P`, `O`, `P1` or `O1`. Each click borrows one matching item from B. Unused items and remainders are returned to B when it can accept them. Overflow drops beside the container. If B has no matching item, the click is skipped.
+
+Join held keys with `&`. `shift` applies vanilla sneaking. Custom keys such as `C` are available to compatible server-side interaction handlers. Client keyboard shortcuts need a corresponding server-side integration.
+
 ### Selector operands
 
 | Form | Selects | Examples |

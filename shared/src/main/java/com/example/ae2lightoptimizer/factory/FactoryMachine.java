@@ -31,6 +31,9 @@ public final class FactoryMachine {
         /** Host persists pulse targets and their remaining duration, independently of later tag edits. */
         void pulse(String tag, long ticks);
         default void forget(String tag) { throw new IllegalStateException("Host does not support FORGET"); }
+        default void interact(FactoryInteraction interaction) {
+            throw new IllegalStateException("Host does not support block interactions");
+        }
         default long gameTime() { return 0; }
         default boolean signal() { return false; }
         default boolean recipeComplete() { return false; }
@@ -157,6 +160,11 @@ public final class FactoryMachine {
                         }
                         pendingTransfer=false;
                         pc++;
+                    }
+                    case INTERACT -> {
+                        host.interact(instruction.interaction());
+                        pc++;
+                        return;
                     }
                     case TEST -> pc = FactoryExpression.evaluate(instruction.argument(), host::count) != 0 ? pc + 1 : instruction.target();
                     case TIMER -> {

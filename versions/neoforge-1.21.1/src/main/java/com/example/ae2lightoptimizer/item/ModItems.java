@@ -55,7 +55,7 @@ public final class ModItems {
 
     public static final DeferredItem<Item> LOOP_CARD = ITEMS.register(
             "loop_card", () -> Upgrades.createUpgradeCardItem(new Item.Properties()));
-    public static final DeferredItem<Item> LOOP_CRYSTAL = ITEMS.register("loop_crystal", () -> new Item(new Item.Properties()));
+    public static final DeferredItem<Item> LOOP_CRYSTAL = ITEMS.register("loop_crystal", () -> new LoopCrystalItem(new Item.Properties()));
     public static final DeferredItem<Item> LOOP_CRYSTAL_FRAGMENT = ITEMS.register("loop_crystal_fragment", () -> new Item(new Item.Properties()));
     public static final DeferredItem<BlockItem> LOOP_CRYSTAL_BLOCK = ITEMS.register("loop_crystal_block", () -> new BlockItem(ModBlocks.LOOP_CRYSTAL_BLOCK.get(), new Item.Properties()));
     public static final DeferredItem<Item> LOOP_CRYSTAL_POWDER = ITEMS.register("loop_crystal_powder", () -> new Item(new Item.Properties()));

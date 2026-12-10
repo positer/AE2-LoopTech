@@ -69,6 +69,13 @@ public final class FactoryCompiler {
                 for (var part : tagParts(tag, instruction.line()))
                     if(!compiler.tags.contains(part)&&!part.equals("storage")&&!part.equals("source"))throw error(instruction.line(),"Import tag before use: "+part);
             }
+            if (instruction.op() == Op.INTERACT) {
+                var interaction = instruction.interaction();
+                compiler.requireInteractionTag(interaction.target(), instruction.line());
+                if (!interaction.container().isEmpty()) {
+                    compiler.requireInteractionTag(interaction.container(), instruction.line());
+                }
+            }
             if(instruction.op()==Op.REDSTONE)
                 for (var part : tagParts(instruction.argument(), instruction.line()))
                     if(!compiler.tags.contains(part))throw error(instruction.line(),"Unknown tag: "+part);
@@ -167,6 +174,14 @@ public final class FactoryCompiler {
             }
             catch (IllegalArgumentException invalid) { throw error(line.number, invalid.getMessage()); }
             code.add(new Instruction(get ? Op.GET : Op.PUT,resource+" "+tag+" "+face+" "+channel,0,amount,line.number,must));
+        } else if (text.startsWith("touch ") || text.startsWith("hit ")) {
+            FactoryInteraction interaction;
+            try {
+                interaction = FactoryInteraction.parse(text, recipe, materialCount, outputCount);
+            } catch (IllegalArgumentException invalid) {
+                throw error(line.number, invalid.getMessage());
+            }
+            code.add(new Instruction(Op.INTERACT, "", 0, 0, line.number, false, interaction));
         } else if (text.startsWith("wait ") || text.startsWith("redstone ")) {
             boolean redstone = text.startsWith("redstone ");
             String[] words = text.split(" +");
@@ -210,6 +225,11 @@ public final class FactoryCompiler {
         var old = code.get(index);
         code.set(index, new Instruction(old.op(), old.argument(), target, old.amount(), old.line(),old.must()));
     }
+    private void requireInteractionTag(String tag, int line) {
+        checkIdentifier(tag, line);
+        if (!tags.contains(tag)) throw error(line, "Import tag before use: " + tag);
+    }
+
     private static void checkIdentifier(String value, int line) {
         if (value.matches("[PO][0-9]*") || value.length()>128 || !IDENTIFIER.matcher(value).matches() || RESERVED.contains(value)) throw error(line, "Invalid or reserved name: " + value);
     }

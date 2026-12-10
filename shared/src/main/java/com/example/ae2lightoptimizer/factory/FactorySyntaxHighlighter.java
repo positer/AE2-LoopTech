@@ -39,14 +39,14 @@ public final class FactorySyntaxHighlighter {
     }
     private static List<Span> lex(String text, Set<String> tags, Set<String> functions, boolean sfm) {
         var spans=new ArrayList<Span>();
-        boolean first=true, conditionResource=false;
+        boolean first=true, conditionResource=false, interaction=false;
         Context context=Context.NONE;
         String previous="";
         for(int i=0;i<text.length();) {
             int start=i, cp=text.codePointAt(i);
             if(Character.isWhitespace(cp)) {
                 do {
-                    if(text.charAt(i)=='\n') {first=true;if(!sfm) {context=Context.NONE;previous="";}}
+                    if(text.charAt(i)=='\n') {first=true;if(!sfm) {context=Context.NONE;previous="";interaction=false;}}
                     i+=Character.charCount(text.codePointAt(i));
                 } while(i<text.length() && Character.isWhitespace(text.codePointAt(i)));
                 spans.add(new Span(start,i,Kind.PLAIN));continue;
@@ -65,6 +65,11 @@ public final class FactorySyntaxHighlighter {
                 if(resourceTag)i++;
                 while(i<text.length() && wordPart(text.codePointAt(i)) && !text.startsWith("//",i) && !(sfm && text.startsWith("--",i)))i+=Character.charCount(text.codePointAt(i));
                 String word=text.substring(start,i), lower=word.toLowerCase(Locale.ROOT);
+                if (!sfm && first && (word.equals("touch") || word.equals("hit"))) {
+                    int next = i;
+                    while (next < text.length() && text.charAt(next) == ' ') next++;
+                    interaction = next < text.length() && !Character.isWhitespace(text.charAt(next));
+                }
                 Kind kind;
                 boolean qualified=resourceTag || word.indexOf(':')>=0 || word.indexOf('/')>=0 || word.indexOf('*')>=0 || word.indexOf('?')>=0;
                 if(qualified)kind=Kind.RESOURCE;
@@ -81,7 +86,10 @@ public final class FactorySyntaxHighlighter {
                     else if(context==Context.RESOURCE || context==Context.CONDITION)kind=Kind.RESOURCE;
                     else kind=Kind.PLAIN;
                 } else {
-                    if(FactoryCompiler.RESERVED.contains(word))kind=Kind.KEYWORD;
+                    if (interaction && tags.contains(word)
+                            && (previous.equals("touch") || previous.equals("hit") || previous.equals("in")))kind=Kind.TAG;
+                    else if(FactoryCompiler.RESERVED.contains(word)
+                            || interaction && (first || word.equals("using") || word.equals("in") || word.equals("holding")))kind=Kind.KEYWORD;
                     else if(LOGIC.contains(word) && context==Context.CONDITION)kind=Kind.OPERATOR;
                     else if(word.equals("in") && context==Context.CONDITION || FACES.contains(word) && previous.equals("on"))kind=Kind.KEYWORD;
                     else if(tags.contains(word) || previous.equals("import"))kind=Kind.TAG;

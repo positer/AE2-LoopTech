@@ -12,6 +12,7 @@
   "item.ae2lpt.purified_loop_crystal": "Purified Loop Crystal",
   "item.ae2lpt.loop_crystal_seed": "Loop Crystal Seed",
   "item.ae2lpt.loop_crystal": "Loop Crystal",
+  "tooltip.ae2lpt.loop_crystal": "A crystal of symmetry breaking from the last recurrence",
   "item.ae2lpt.loop_crystal_fragment": "Loop Crystal Fragment",
   "block.ae2lpt.loop_crystal_block": "Loop Crystal Block",
   "item.ae2lpt.loop_crystal_powder": "Loop Crystal Powder",

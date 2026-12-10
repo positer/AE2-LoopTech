@@ -56,7 +56,7 @@ public final class ModItems {
 
     public static final DeferredItem<Item> LOOP_CARD =
             ITEMS.registerItem("loop_card", Upgrades::createUpgradeCardItem);
-    public static final DeferredItem<Item> LOOP_CRYSTAL = ITEMS.registerSimpleItem("loop_crystal");
+    public static final DeferredItem<Item> LOOP_CRYSTAL = ITEMS.registerItem("loop_crystal", LoopCrystalItem::new);
     public static final DeferredItem<Item> LOOP_CRYSTAL_FRAGMENT = ITEMS.registerSimpleItem("loop_crystal_fragment");
     public static final DeferredItem<BlockItem> LOOP_CRYSTAL_BLOCK = ITEMS.registerSimpleBlockItem("loop_crystal_block", ModBlocks.LOOP_CRYSTAL_BLOCK);
     public static final DeferredItem<Item> LOOP_CRYSTAL_POWDER = ITEMS.registerSimpleItem("loop_crystal_powder");

@@ -10,6 +10,11 @@ AE2 LoopTech（应用能源：循环科技，AE2LT）的双语项目主页位于
 
 两代 `integration/LoopTickerTarget.java` 执行朝向目标的追加 tick。部件通过 AE2 网格调度，方块通过现有服务器 tick 服务调用。六向方块模型、物品模型和工作台贴图由 `tools/verify_loop_machine_assets.py` 对照同代 AE2 校验。
 
+## 0.1.7 循环工厂点击指令
+
+- `shared/…/factory/FactoryInteraction.java` 描述原生脚本中的 `touch`、`hit`、目标面、容器供货和组合键。编译器校验标签和配方代词，解释器每次执行一条点击指令后交还当前 tick。
+- 两代 `factory/FactoryBlockInteraction.java` 通过模拟玩家执行原版点击，使用 NeoForge 物品接口借还物品。两代 `item/LoopCrystalItem.java` 提供循环水晶提示，两种语言的 GuideME 说明点击语法。
+
 ## 0.1.7 回归熵
 
 - 两代 `WorldSimulatorScreen` 和 `EntropyGeneratorScreen` 绘制流体余量、预设虚影及 FE 缓存提示。`WorldSimulatorMenu` 将预设资源和数量同步给客户端，`WorldSimulatorBlock` 接受持容器右键灌装。`WorldSimulatorContent` 注册合成卡兼容，方块实体按升级状态请求缺料合成。
