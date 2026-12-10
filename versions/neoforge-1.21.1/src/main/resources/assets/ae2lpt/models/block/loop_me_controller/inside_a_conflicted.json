@@ -1,0 +1,7 @@
+{
+  "parent": "ae2:block/controller/controller_inside_a_conflicted",
+  "textures": {
+    "block": "ae2lpt:block/loop_me_controller/controller_inside_a_powered",
+    "lights": "ae2lpt:block/loop_me_controller/controller_conflict"
+  }
+}

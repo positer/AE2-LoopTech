@@ -288,5 +288,10 @@
   "block.ae2lpt.4m_entropy_recovery_generator": "4M Entropy Recovery Generator",
   "block.ae2lpt.16m_entropy_recovery_generator": "16M Entropy Recovery Generator",
   "block.ae2lpt.64m_entropy_recovery_generator": "64M Entropy Recovery Generator",
-  "block.ae2lpt.256m_entropy_recovery_generator": "256M Entropy Recovery Generator"
+  "block.ae2lpt.256m_entropy_recovery_generator": "256M Entropy Recovery Generator",
+  "block.ae2lpt.loop_me_controller": "Loop ME Controller",
+  "gui.ae2lpt.loop_me_controller.wireless": "Configure omnidirectional channel",
+  "gui.ae2lpt.loop_me_controller.fe_refill": "Refill from stored FE",
+  "gui.ae2lpt.loop_me_controller.on": "Enabled",
+  "gui.ae2lpt.loop_me_controller.off": "Disabled"
 }

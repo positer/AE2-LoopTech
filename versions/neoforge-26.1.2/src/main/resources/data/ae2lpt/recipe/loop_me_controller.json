@@ -1,0 +1,19 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    "IWI",
+    "PCP",
+    "IEI"
+  ],
+  "key": {
+    "I": "minecraft:iron_ingot",
+    "W": "ae2lpt:omnidirectional_connector",
+    "P": "ae2lpt:loop_processor",
+    "C": "ae2:controller",
+    "E": "ae2:energy_cell"
+  },
+  "result": {
+    "id": "ae2lpt:loop_me_controller",
+    "count": 1
+  }
+}

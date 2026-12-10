@@ -1,0 +1,175 @@
+{
+  "multipart": [
+    {
+      "apply": {
+        "model": "ae2lpt:block/loop_me_controller/offline"
+      },
+      "when": {
+        "state": "offline",
+        "type": "block"
+      }
+    },
+    {
+      "apply": {
+        "model": "ae2lpt:block/loop_me_controller/online"
+      },
+      "when": {
+        "state": "online",
+        "type": "block"
+      }
+    },
+    {
+      "apply": {
+        "model": "ae2lpt:block/loop_me_controller/conflicted"
+      },
+      "when": {
+        "state": "conflicted",
+        "type": "block"
+      }
+    },
+    {
+      "apply": {
+        "model": "ae2lpt:block/loop_me_controller/column_offline",
+        "x": 90,
+        "y": 90
+      },
+      "when": {
+        "state": "offline",
+        "type": "column_x"
+      }
+    },
+    {
+      "apply": {
+        "model": "ae2lpt:block/loop_me_controller/column_offline"
+      },
+      "when": {
+        "state": "offline",
+        "type": "column_y"
+      }
+    },
+    {
+      "apply": {
+        "model": "ae2lpt:block/loop_me_controller/column_offline",
+        "x": 90
+      },
+      "when": {
+        "state": "offline",
+        "type": "column_z"
+      }
+    },
+    {
+      "apply": {
+        "model": "ae2lpt:block/loop_me_controller/column_online",
+        "x": 90,
+        "y": 90
+      },
+      "when": {
+        "state": "online",
+        "type": "column_x"
+      }
+    },
+    {
+      "apply": {
+        "model": "ae2lpt:block/loop_me_controller/column_online"
+      },
+      "when": {
+        "state": "online",
+        "type": "column_y"
+      }
+    },
+    {
+      "apply": {
+        "model": "ae2lpt:block/loop_me_controller/column_online",
+        "x": 90
+      },
+      "when": {
+        "state": "online",
+        "type": "column_z"
+      }
+    },
+    {
+      "apply": {
+        "model": "ae2lpt:block/loop_me_controller/column_conflicted",
+        "x": 90,
+        "y": 90
+      },
+      "when": {
+        "state": "conflicted",
+        "type": "column_x"
+      }
+    },
+    {
+      "apply": {
+        "model": "ae2lpt:block/loop_me_controller/column_conflicted"
+      },
+      "when": {
+        "state": "conflicted",
+        "type": "column_y"
+      }
+    },
+    {
+      "apply": {
+        "model": "ae2lpt:block/loop_me_controller/column_conflicted",
+        "x": 90
+      },
+      "when": {
+        "state": "conflicted",
+        "type": "column_z"
+      }
+    },
+    {
+      "apply": {
+        "model": "ae2lpt:block/loop_me_controller/inside_a"
+      },
+      "when": {
+        "state": "offline",
+        "type": "inside_a"
+      }
+    },
+    {
+      "apply": {
+        "model": "ae2lpt:block/loop_me_controller/inside_b"
+      },
+      "when": {
+        "state": "offline",
+        "type": "inside_b"
+      }
+    },
+    {
+      "apply": {
+        "model": "ae2lpt:block/loop_me_controller/inside_a_conflicted"
+      },
+      "when": {
+        "state": "conflicted",
+        "type": "inside_a"
+      }
+    },
+    {
+      "apply": {
+        "model": "ae2lpt:block/loop_me_controller/inside_b_conflicted"
+      },
+      "when": {
+        "state": "conflicted",
+        "type": "inside_b"
+      }
+    },
+    {
+      "apply": {
+        "model": "ae2lpt:block/loop_me_controller/inside_a_online"
+      },
+      "when": {
+        "type": "inside_a",
+        "state": "online"
+      }
+    },
+    {
+      "apply": {
+        "model": "ae2lpt:block/loop_me_controller/inside_b_online"
+      },
+      "when": {
+        "type": "inside_b",
+        "state": "online"
+      }
+    }
+  ]
+}

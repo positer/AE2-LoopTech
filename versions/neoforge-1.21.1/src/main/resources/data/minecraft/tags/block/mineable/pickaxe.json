@@ -9,6 +9,7 @@
     "ae2lpt:loop_crystal_block",
     "ae2lpt:crafting_ripper",
     "ae2lpt:omnidirectional_connector",
-    "ae2lpt:loop_wireless_bridge_core"
+    "ae2lpt:loop_wireless_bridge_core",
+    "ae2lpt:loop_me_controller"
   ]
 }

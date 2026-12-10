@@ -10,17 +10,17 @@ public final class OmniNetworks {
     private static final Map<MinecraftServer, OmniNetworks> SERVERS = new WeakHashMap<>();
     private final MinecraftServer server;
     private final Map<String, Hub> hubs = new HashMap<>();
-    private final Map<OmniConnectorBlockEntity, Hub> members = new IdentityHashMap<>();
+    private final Map<OmniEndpoint, Hub> members = new IdentityHashMap<>();
     public static final class Hub implements OmniNetworkNode {
         private final IManagedGridNode node = GridHelper.createManagedNode(this, new IGridNodeListener<Hub>() {
             @Override public void onSaveChanges(Hub owner, IGridNode node) {}
         }).setFlags(GridFlags.DENSE_CAPACITY).setIdlePowerUsage(0).setInWorldNode(false)
                 .setExposedOnSides(Set.of()).setVisualRepresentation(OmniContent.ITEM.get());
-        private final Map<OmniConnectorBlockEntity, IGridConnection> connections = new IdentityHashMap<>();
+        private final Map<OmniEndpoint, IGridConnection> connections = new IdentityHashMap<>();
     }
     private OmniNetworks(MinecraftServer server) { this.server = server; }
     public static OmniNetworks get(MinecraftServer server) { return SERVERS.computeIfAbsent(server, OmniNetworks::new); }
-    public void attach(OmniConnectorBlockEntity endpoint) {
+    public void attach(OmniEndpoint endpoint) {
         detach(endpoint);
         if (endpoint.isRemoved() || endpoint.getMainNode().getNode() == null
                 || OmniLinkSavedData.get(server).directory().get(endpoint.linkId()) == null) return;
@@ -33,7 +33,7 @@ public final class OmniNetworks {
         members.put(endpoint, hub);
         endpoint.markForUpdate();
     }
-    public void detach(OmniConnectorBlockEntity endpoint) {
+    public void detach(OmniEndpoint endpoint) {
         var hub = members.remove(endpoint);
         if (hub == null) return;
         var connection = hub.connections.remove(endpoint);
@@ -44,9 +44,9 @@ public final class OmniNetworks {
         }
     }
     public int count(String id) { var hub = hubs.get(id); return hub == null ? 0 : hub.connections.size(); }
-    public boolean linked(OmniConnectorBlockEntity endpoint) { return members.containsKey(endpoint); }
+    public boolean linked(OmniEndpoint endpoint) { return members.containsKey(endpoint); }
     public IGridNode hubNode(String id) { var hub = hubs.get(id); return hub == null ? null : hub.node.getNode(); }
-    public static void remove(OmniConnectorBlockEntity endpoint) {
+    public static void remove(OmniEndpoint endpoint) {
         if (endpoint.getLevel() != null && endpoint.getLevel().getServer() != null) {
             var networks = SERVERS.get(endpoint.getLevel().getServer());
             if (networks != null) networks.detach(endpoint);

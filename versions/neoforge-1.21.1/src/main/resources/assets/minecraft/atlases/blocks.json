@@ -5,6 +5,9 @@
     },
     {
       "type": "ae2lpt:hub_native_controller_mesh"
+    },
+    {
+      "type": "ae2lpt:loop_controller"
     }
   ]
 }

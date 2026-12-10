@@ -42,6 +42,7 @@ public final class Ae2LightOptimizer {
         output.accept(com.example.ae2lightoptimizer.entropy.EntropyContent.BUCKET.get());
         com.example.ae2lightoptimizer.entropy.EntropyGenerators.ITEMS.forEach(item -> output.accept(item.get()));
         output.accept(OmniContent.ITEM.get());
+        output.accept(com.example.ae2lightoptimizer.controller.LoopControllerContent.ITEM.get());
         output.accept(ModItems.HUB_FRAME.get());
         output.accept(ModItems.HUB_GLASS.get());
         output.accept(ModItems.HUB_PLACEHOLDER.get());
@@ -96,6 +97,7 @@ public final class Ae2LightOptimizer {
         com.example.ae2lightoptimizer.hub.HubContent.register(modEventBus);
         verifyTakeoverTargetLoads();
         com.example.ae2lightoptimizer.omni.OmniContent.register(modEventBus);
+        com.example.ae2lightoptimizer.controller.LoopControllerContent.register(modEventBus);
         modEventBus.addListener(com.example.ae2lightoptimizer.menu.RipperPatternAccessPacket::register);
         net.neoforged.neoforge.common.NeoForge.EVENT_BUS.addListener(
                 com.example.ae2lightoptimizer.block.CraftingRipperLogic::onDatapackSync);

@@ -14,12 +14,12 @@ import java.util.List;
 public final class OmniConnectorMenu extends AEBaseMenu {
     public static final DeferredRegister<MenuType<?>> MENUS = DeferredRegister.create(Registries.MENU, "ae2lpt");
     public static final DeferredHolder<MenuType<?>, MenuType<OmniConnectorMenu>> TYPE = MENUS.register("omnidirectional_connector",
-            () -> MenuTypeBuilder.create(OmniConnectorMenu::new, OmniConnectorBlockEntity.class)
+            () -> MenuTypeBuilder.create(OmniConnectorMenu::new, OmniEndpoint.class)
                     .buildUnregistered(ResourceLocation.fromNamespaceAndPath("ae2lpt", "omnidirectional_connector")));
     public static final int PAGE_SIZE = 6;
     public record Entry(String id, String name, int endpoints, boolean privateLink, int usedChannels, int maxChannels) {}
     private static final com.google.gson.Gson JSON = new com.google.gson.Gson();
-    private final OmniConnectorBlockEntity endpoint;
+    private final OmniEndpoint endpoint;
     @GuiSync(0) public String selectedId = "";
     @GuiSync(1) public String selectedName = "";
     @GuiSync(2) public String rows = "[]";
@@ -30,7 +30,7 @@ public final class OmniConnectorMenu extends AEBaseMenu {
     @GuiSync(7) public boolean selectedPrivate;
     @GuiSync(8) public int nodeUsedChannels;
     @GuiSync(9) public int nodeMaxChannels = 32;
-    public OmniConnectorMenu(MenuType<?> type, int id, Inventory inventory, OmniConnectorBlockEntity endpoint) {
+    public OmniConnectorMenu(MenuType<?> type, int id, Inventory inventory, OmniEndpoint endpoint) {
         super(type, id, inventory, endpoint); this.endpoint = endpoint;
         registerClientAction("omniCreate", String.class, this::create);
         registerClientAction("omniSelect", String.class, this::select);
@@ -93,7 +93,7 @@ public final class OmniConnectorMenu extends AEBaseMenu {
         for (var c : hub.getConnections()) maxUsed = Math.max(maxUsed, c.getUsedChannels());
         return maxUsed;
     }
-    private static int endpointLinkUsedChannels(OmniConnectorBlockEntity ep, appeng.api.networking.IGridNode hub) {
+    private static int endpointLinkUsedChannels(OmniEndpoint ep, appeng.api.networking.IGridNode hub) {
         var self = ep.getMainNode().getNode();
         if (self == null || hub == null || self.getGrid() == null) return 0;
         var grid = self.getGrid();

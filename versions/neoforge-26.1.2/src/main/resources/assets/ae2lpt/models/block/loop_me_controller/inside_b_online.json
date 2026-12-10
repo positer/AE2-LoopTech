@@ -1,0 +1,7 @@
+{
+  "parent": "ae2:block/controller_block_lights",
+  "textures": {
+    "block": "ae2lpt:block/loop_me_controller/controller_inside_b_online",
+    "lights": "ae2lpt:block/loop_me_controller/controller_core_lights"
+  }
+}

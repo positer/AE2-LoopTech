@@ -1,0 +1,6 @@
+{
+  "parent": "ae2:block/controller_block_offline",
+  "textures": {
+    "all": "ae2lpt:block/loop_me_controller/controller"
+  }
+}

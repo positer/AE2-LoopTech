@@ -65,6 +65,8 @@
     "RipperPatternAccessMixin",
     "AEBaseMenuPacketInvoker",
     "HubChannelNodeMixin",
+    "LoopControllerRenderMixin",
+    "LoopControllerStatusMenuMixin",
     "HubControllerPathingMixin",
     "HubThunderboltAllocatorMixin",
     "HubLightningPanelCapacityMixin",
@@ -83,6 +85,7 @@
     "defaultRequire": 1
   },
   "client": [
+    "LoopControllerStatusScreenMixin",
     "EntropyFluidTooltipMixin",
     "WidgetContainerAccessor",
     "GuideCodeLineWrapMixin",

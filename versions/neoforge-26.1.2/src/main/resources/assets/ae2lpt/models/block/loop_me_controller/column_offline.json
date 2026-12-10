@@ -1,0 +1,7 @@
+{
+  "parent": "ae2:block/controller_column_offline",
+  "textures": {
+    "end": "ae2lpt:block/loop_me_controller/controller",
+    "side": "ae2lpt:block/loop_me_controller/controller_column"
+  }
+}

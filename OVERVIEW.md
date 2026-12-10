@@ -10,6 +10,12 @@ AE2 LoopTech（应用能源：循环科技，AE2LT）的双语项目主页位于
 
 两代 `integration/LoopTickerTarget.java` 执行朝向目标的追加 tick。部件通过 AE2 网格调度，方块通过现有服务器 tick 服务调用。六向方块模型、物品模型和工作台贴图由 `tools/verify_loop_machine_assets.py` 对照同代 AE2 校验。
 
+## 0.1.7 循环 ME 控制器
+
+- 两代 `controller/` 继承原版控制器的状态、连接与存储供电，管理全向频道接入、集群输出容量和 FE 补电。
+- `omni/` 以统一端点协议在控制器上复用原生全向配置页。控制器状态菜单及其左栏按钮由 `mixin/LoopControllerStatus*` 接入。
+- `LoopControllerSprite` 在资源加载时将模拟器的循环图案绘到已安装的 AE2 控制器基础纹理和灯光帧上。方块状态保留 AE2 连柱、交叉、离线和冲突形态。
+
 ## 0.1.7 循环电路板与循环处理器
 
 - 两代的 `item/ModItems.java` 注册循环元件，`assets/ae2lpt/` 提供模型、灰白物品贴图、本地化名称和双语 GuideME 条目。

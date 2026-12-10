@@ -1,6 +1,7 @@
 package com.example.ae2lightoptimizer.mixin;
 
 import appeng.api.networking.*;
+import com.example.ae2lightoptimizer.controller.LoopControllerChannels;
 import appeng.me.GridNode;
 import appeng.me.pathfinding.PathingCalculation;
 import com.example.ae2lightoptimizer.hub.network.*;
@@ -12,7 +13,7 @@ import org.spongepowered.asm.mixin.injection.callback.*;
 abstract class HubChannelAssignmentMixin {
     @Shadow @Final private IGrid grid;
     @Unique private HubNetwork.Pool hub$source;
-    @Unique private int hub$limit;
+    @Unique private int hub$limit = -1;
     @Unique private int hub$granted;
     @Unique private boolean hub$reserved;
     @Unique private final java.util.IdentityHashMap<IGridConnection,Integer> hub$wirelessUse=new java.util.IdentityHashMap<>();
@@ -24,16 +25,19 @@ abstract class HubChannelAssignmentMixin {
     @Redirect(method={"<init>","propagateAssignments"},at=@At(value="INVOKE",target="Lappeng/api/networking/IGrid;getMachineNodes(Ljava/lang/Class;)Ljava/lang/Iterable;"),require=2)
     private Iterable<IGridNode> hub$root(IGrid g,Class<?> type){
         if(HubNetwork.source(g)!=null)return g.getMachineNodes(HubNetwork.Root.class);
-        return g.getMachineNodes(type);
+        return LoopControllerChannels.nativeRoots(g, type);
     }
     @Inject(method="compute",at=@At("HEAD"))
     private void hub$budget(CallbackInfo ci){
         hub$source=HubNetwork.source(grid);
-        if(hub$source!=null)hub$limit=hub$source.capacity(grid);
+        hub$limit = hub$source != null ? hub$source.capacity(grid) : LoopControllerChannels.clusterCapacity(grid);
     }
     @Inject(method="tryUseChannel",at=@At("HEAD"),cancellable=true)
     private void hub$check(GridNode n,CallbackInfoReturnable<Boolean> ci){
-        if(hub$source==null)return;
+        if (hub$source == null) {
+            if (hub$limit >= 0 && hub$granted >= hub$limit) ci.setReturnValue(false);
+            return;
+        }
         if(!HubChannelBudget.canAssign(hub$limit,hub$granted,hub$reserved,n==hub$source.demand())){ci.setReturnValue(false);return;}
         // Keep real cable/node limits even across an internal wrapped controller, which native AE2 normally treats as a fresh root.
         var mode=grid.getPathingService().getChannelMode();
@@ -55,6 +59,7 @@ abstract class HubChannelAssignmentMixin {
     }
     @Inject(method="tryUseChannel",at=@At("RETURN"))
     private void hub$commit(GridNode n,CallbackInfoReturnable<Boolean> ci){
+        if (hub$source == null && hub$limit >= 0 && ci.getReturnValueZ()) hub$granted++;
         if(hub$source!=null && ci.getReturnValueZ()){
             hub$granted++;
             for(var e:hub$pending)hub$wirelessUse.merge(e,1,Integer::sum);

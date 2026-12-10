@@ -1,0 +1,8 @@
+{
+  "parent": "ae2:block/controller/controller_column_online",
+  "textures": {
+    "block": "ae2lpt:block/loop_me_controller/controller_column_powered",
+    "lights": "ae2lpt:block/loop_me_controller/controller_column_lights",
+    "particle": "ae2lpt:block/loop_me_controller/controller"
+  }
+}

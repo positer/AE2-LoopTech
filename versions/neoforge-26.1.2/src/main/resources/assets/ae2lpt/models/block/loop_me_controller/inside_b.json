@@ -1,0 +1,6 @@
+{
+  "parent": "ae2:block/controller_inside_b",
+  "textures": {
+    "all": "ae2lpt:block/loop_me_controller/controller_inside_b"
+  }
+}

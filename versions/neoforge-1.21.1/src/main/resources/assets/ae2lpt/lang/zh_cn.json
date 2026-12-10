@@ -290,5 +290,10 @@
   "block.ae2lpt.4m_entropy_recovery_generator": "4M 回归熵能回收发电机",
   "block.ae2lpt.16m_entropy_recovery_generator": "16M 回归熵能回收发电机",
   "block.ae2lpt.64m_entropy_recovery_generator": "64M 回归熵能回收发电机",
-  "block.ae2lpt.256m_entropy_recovery_generator": "256M 回归熵能回收发电机"
+  "block.ae2lpt.256m_entropy_recovery_generator": "256M 回归熵能回收发电机",
+  "block.ae2lpt.loop_me_controller": "循环 ME 控制器",
+  "gui.ae2lpt.loop_me_controller.wireless": "配置全向频道",
+  "gui.ae2lpt.loop_me_controller.fe_refill": "从网络取用 FE 补电",
+  "gui.ae2lpt.loop_me_controller.on": "已启用",
+  "gui.ae2lpt.loop_me_controller.off": "已关闭"
 }

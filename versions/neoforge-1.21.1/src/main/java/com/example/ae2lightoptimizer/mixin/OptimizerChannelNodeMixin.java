@@ -7,6 +7,11 @@ public abstract class OptimizerChannelNodeMixin {
         var node=(appeng.api.networking.IGridNode)(Object)this;
         // A custom source already included the passive bonus. Ordinary exterior cables still use native x2.
         if(com.example.ae2lightoptimizer.hub.network.HubNetwork.capacityOwner(node)!=null)return;
+        int expanded = com.example.ae2lightoptimizer.controller.LoopControllerChannels.nodeCapacity(node);
+        if (expanded >= 0) {
+            result.setReturnValue(expanded);
+            return;
+        }
         int capacity = result.getReturnValue();
         if (capacity > 0 && capacity < Integer.MAX_VALUE) result.setReturnValue(
                 com.example.ae2lightoptimizer.network.ChannelCapacityPolicy.effective(capacity,

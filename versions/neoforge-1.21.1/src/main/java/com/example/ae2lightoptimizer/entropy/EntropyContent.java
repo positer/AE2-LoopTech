@@ -63,7 +63,7 @@ public final class EntropyContent {
         return AEFluidKey.of(SOURCE.get());
     }
 
-    static AEKey forgeEnergyKey() {
+    public static AEKey forgeEnergyKey() {
         return ForgeEnergyKey.KEY;
     }
 

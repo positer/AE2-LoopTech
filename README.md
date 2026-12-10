@@ -121,6 +121,14 @@ EVERY 20 TICKS DO
 END
 ```
 
+### Loop ME Controller
+
+Craft the controller with iron ingots in the corners, an Omnidirectional Connector above an ME Controller, one Loop Processor on each side, and an Energy Cell below. Its built-in buffer holds 1.6 million AE, matching a Dense Energy Cell.
+
+Use the Wi-Fi button on the native network status screen to choose or create an omnidirectional channel. Each native ME Controller or Loop ME Controller contributes 192 channels at the default setting. Each Loop ME Controller face and its selected link can carry the combined controller cluster capacity. A directly connected dense junction can distribute that capacity over ordinary downstream cables. The loop symbol uses the controller's emissive layer when powered. The controller follows AE2 formation rules outside a Loop Integration Hub. Inside the hub it joins the forced controller formation.
+
+With a Forge Energy storage key registered, the lightning button enables refill from stored FE. The controller converts FE into AE in its built-in buffer, which supplies the ME network. Storage must be accessible for the refill to draw from it.
+
 ### Omnidirectional connections
 
 1. Shapelessly combine a Wireless Access Point, a Loop Crystal and a Quantum Entangled Singularity to make four Omnidirectional Connectors.
@@ -248,6 +256,14 @@ EVERY 20 TICKS DO
     OUTPUT 1 minecraft:iron_ingot TO Output
 END
 ```
+
+### 循环 ME 控制器
+
+工作台四角放铁锭，顶部放全向连接器，中心放原版 ME 控制器，中间左右各放一个循环处理器，底部放普通能源元件。内置缓存与致密能源元件同为 160 万 AE。
+
+原版网络状态面板左侧的 Wi‑Fi 按钮打开全向频道配置。默认每个控制器贡献 192 频道，循环 ME 控制器的每个面和所选全向频道均可承载所在控制器阵列的合计容量。相邻致密节点可将这些频道分配到各条下游线缆。通电后，普通面、连柱与交叉形态的循环核心均使用原版控制器灯层。中枢外遵循 AE2 的控制器成型逻辑，中枢内参与强制成型。
+
+FE 存储键存在时，左栏闪电按钮可开启补电。控制器从可访问的 ME 存储提取 FE，转成 AE 存入内置缓存并为网络供电。
 
 ### 全向连接器
 

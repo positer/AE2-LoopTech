@@ -40,6 +40,7 @@ public final class Ae2LightOptimizerClient {
         modEventBus.addListener(EntropyFluidClient::register);
         modEventBus.addListener(OmniWhiteSprite::register);
         modEventBus.addListener(HubControllerMeshSprite::register);
+        modEventBus.addListener(LoopControllerSprite::register);
         modEventBus.addListener(OmniPulseParticle::register);
         modEventBus.addListener(OmniOrbitParticle::register);
         net.neoforged.neoforge.common.NeoForge.EVENT_BUS.addListener(FactoryEncoderClient::scroll);

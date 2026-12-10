@@ -19,7 +19,7 @@ import net.minecraft.world.item.component.CustomData;
 import net.minecraft.world.level.block.state.BlockState;
 import java.util.Set;
 
-public final class OmniConnectorBlockEntity extends AENetworkedBlockEntity implements OmniNetworkNode {
+public final class OmniConnectorBlockEntity extends AENetworkedBlockEntity implements OmniEndpoint {
     private String linkId = "";
     private appeng.api.networking.IGridNode factoryNode;
     private appeng.api.networking.IGridConnection factoryLink;
