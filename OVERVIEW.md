@@ -10,6 +10,11 @@ AE2 LoopTech（应用能源：循环科技，AE2LT）的双语项目主页位于
 
 两代 `integration/LoopTickerTarget.java` 执行朝向目标的追加 tick。部件通过 AE2 网格调度，方块通过现有服务器 tick 服务调用。六向方块模型、物品模型和工作台贴图由 `tools/verify_loop_machine_assets.py` 对照同代 AE2 校验。
 
+## 0.1.7 循环水晶材质
+
+- 双代 `assets/ae2lpt/textures/item/` 提供循环水晶、碎片、粉末、电路板、处理器的八帧贴图与动画时序。水晶科技启用时，纯净循环水晶由该兼容包的 `assets/ae2lpt/textures/item/` 提供自有贴图。
+- 每帧 16×16，按每帧两刻的往返序列播放。循环电路板与处理器保留原轮廓，扫光方向与水晶一致。
+
 ## 0.1.7 循环 ME 控制器
 
 - 两代 `controller/` 继承原版控制器的状态、连接与存储供电，管理全向频道接入、集群输出容量和 FE 补电。
