@@ -15,6 +15,10 @@ AE2 LoopTech（应用能源：循环科技，AE2LT）的双语项目主页位于
 - `shared/…/factory/FactoryInteraction.java` 描述原生脚本中的 `touch`、`hit`、目标面、容器供货和组合键。编译器校验标签和配方代词，解释器每次执行一条点击指令后交还当前 tick。
 - 两代 `factory/FactoryBlockInteraction.java` 通过模拟玩家执行原版点击，使用 NeoForge 物品接口借还物品。两代 `item/LoopCrystalItem.java` 提供循环水晶提示，两种语言的 GuideME 说明点击语法。
 
+## 0.1.7 世界合成模拟器每刻搬运
+
+- 两代 `world/WorldSimulatorBlockEntity.java` 每刻从 ME 库存补货、处理已有积压、执行到期配方并主动输出新产物。相邻 NeoForge 能力按方向缓存，正常变更合并为一次库存通知。连续合成恢复相同库存时复用配方分配结果。
+
 ## 0.1.7 回归熵
 
 - 两代 `WorldSimulatorScreen` 和 `EntropyGeneratorScreen` 绘制流体余量、预设虚影及 FE 缓存提示。`WorldSimulatorMenu` 将预设资源和数量同步给客户端，`WorldSimulatorBlock` 接受持容器右键灌装。`WorldSimulatorContent` 注册合成卡兼容，方块实体按升级状态请求缺料合成。

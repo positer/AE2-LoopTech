@@ -2,6 +2,8 @@ package com.example.ae2lightoptimizer.world;
 
 import appeng.api.inventories.InternalInventory;
 import appeng.api.config.Actionable;
+import appeng.api.networking.IGrid;
+import appeng.api.storage.MEStorage;
 import appeng.api.stacks.AEItemKey;
 import appeng.api.stacks.AEKey;
 import appeng.api.networking.crafting.ICraftingLink;
@@ -28,6 +30,7 @@ import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.state.BlockState;
+import net.neoforged.neoforge.capabilities.BlockCapabilityCache;
 import net.neoforged.neoforge.capabilities.Capabilities;
 import net.neoforged.neoforge.fluids.FluidStack;
 import net.minecraft.core.HolderLookup;
@@ -41,6 +44,7 @@ public final class WorldSimulatorBlockEntity extends appeng.blockentity.grid.AEN
     public static final int INPUT_SLOTS = 9;
     public static final int TANK_CAPACITY = 8000;
     public static final int CYCLE_TICKS = 20;
+    private static final RelativeSide[] FACES = RelativeSide.values();
     private static final int ALL_FACES = (1 << Direction.values().length) - 1;
 
     private final BulkInventory items = new BulkInventory();
@@ -62,12 +66,9 @@ public final class WorldSimulatorBlockEntity extends appeng.blockentity.grid.AEN
     private boolean activeOutput;
     private int redstoneMode;
     private boolean moving;
+    private boolean ioChanged;
+    private final EnumMap<Direction, NeighborPorts> neighbors = new EnumMap<>(Direction.class);
     private final int[] pushCursor = new int[6];
-    private int faceCursor;
-    private static final class Budget {
-        int items = 64;
-        int fluid = 1000;
-    }
     // Normally empty. Keep a remainder if an external handler changes its offer
     // between simulate and execute rather than dropping/deleting the difference.
     private ItemStack pendingPull = ItemStack.EMPTY;
@@ -75,6 +76,32 @@ public final class WorldSimulatorBlockEntity extends appeng.blockentity.grid.AEN
     private boolean dirty = true;
     private List<WorldRecipeCatalog.Entry> catalog;
     private WorldRecipeCatalog.Plan plan;
+    private PlanInputs planInputs;
+
+    private record PlanInputs(ItemStack[] items, ItemStack output, FluidStack fluidIn, FluidStack fluidOut,
+            int multiplier) {
+        PlanInputs snapshot() {
+            var copies = new ItemStack[items.length];
+            for (int i = 0; i < items.length; i++) copies[i] = items[i].copy();
+            return new PlanInputs(copies, output.copy(), fluidIn.copy(), fluidOut.copy(), multiplier);
+        }
+
+        boolean sameAs(PlanInputs other) {
+            if (other == null || multiplier != other.multiplier || !ItemStack.matches(output, other.output)
+                    || !sameFluid(fluidIn, other.fluidIn) || !sameFluid(fluidOut, other.fluidOut)) {
+                return false;
+            }
+            for (int i = 0; i < items.length; i++) {
+                if (!ItemStack.matches(items[i], other.items[i])) return false;
+            }
+            return true;
+        }
+
+        private static boolean sameFluid(FluidStack left, FluidStack right) {
+            return left.getAmount() == right.getAmount()
+                    && FluidStack.isSameFluidSameComponents(left, right);
+        }
+    }
 
     public WorldSimulatorBlockEntity(BlockPos pos, BlockState state) {
         super(ModBlockEntities.WORLD_SIMULATOR.get(), pos, state);
@@ -107,7 +134,11 @@ public final class WorldSimulatorBlockEntity extends appeng.blockentity.grid.AEN
 
     private void changed() {
         dirty = true;
-        setChanged();
+        if (moving) {
+            ioChanged = true;
+        } else {
+            setChanged();
+        }
     }
 
     public int progress() {
@@ -239,20 +270,15 @@ public final class WorldSimulatorBlockEntity extends appeng.blockentity.grid.AEN
             setFluid(0, ((AEFluidKey) key).toStack(getFluid(0).getAmount() + amount));
         } else {
             items.setItemDirect(slot, ((AEItemKey) key).toStack(items.getStackInSlot(slot).getCount() + amount));
-            changed();
         }
     }
 
-    private void transferNetwork(ServerLevel level) {
-        var grid = getMainNode().getGrid();
-        if (!networkInteraction || grid == null || !getMainNode().isActive()) return;
-        var storage = grid.getStorageService().getInventory();
+    private void exportToNetwork(MEStorage storage) {
         var output = items.getStackInSlot(INPUT_SLOTS);
         if (!output.isEmpty()) {
             int accepted = (int) storage.insert(AEItemKey.of(output), output.getCount(), Actionable.MODULATE, source);
             if (accepted > 0) {
                 items.setItemDirect(INPUT_SLOTS, output.copyWithCount(output.getCount() - accepted));
-                changed();
             }
         }
         var fluid = getFluid(1);
@@ -260,8 +286,12 @@ public final class WorldSimulatorBlockEntity extends appeng.blockentity.grid.AEN
             int accepted = (int) storage.insert(AEFluidKey.of(fluid), fluid.getAmount(), Actionable.MODULATE, source);
             if (accepted > 0) setFluid(1, fluid.copyWithAmount(fluid.getAmount() - accepted));
         }
-        var crafting = grid.getCraftingService();
-        boolean canRequestCrafting = upgrades.isInstalled(AEItems.CRAFTING_CARD);
+    }
+
+    private void refillFromNetwork(ServerLevel level, IGrid grid, MEStorage storage) {
+        // Storage stock is available every tick. Planning CPU jobs can run at a slower cadence.
+        var crafting = level.getGameTime() % 5 == 0 && upgrades.isInstalled(AEItems.CRAFTING_CARD)
+                ? grid.getCraftingService() : null;
         for (int slot = 0; slot < targets.length; slot++) {
             var target = targets[slot];
             if (target == null) continue;
@@ -272,7 +302,7 @@ public final class WorldSimulatorBlockEntity extends appeng.blockentity.grid.AEN
             if (!tracker.getRequestedJobs().isEmpty()) continue;
             int extracted = (int) storage.extract(key, missing, Actionable.MODULATE, source);
             if (extracted > 0) acceptStock(slot, key, extracted);
-            if (canRequestCrafting && missing > extracted && crafting.isCraftable(key)) {
+            if (crafting != null && missing > extracted && crafting.isCraftable(key)) {
                 tracker.handleCrafting(0, key, missing - extracted, level, crafting, source);
                 setChanged();
             }
@@ -315,69 +345,80 @@ public final class WorldSimulatorBlockEntity extends appeng.blockentity.grid.AEN
             }
             return;
         }
-        if (level.getGameTime() % 5 == 0) {
+        var grid = networkInteraction && getMainNode().isActive() ? getMainNode().getGrid() : null;
+        var storage = grid == null ? null : grid.getStorageService().getInventory();
+        moving = true;
+        try {
             restoreLegacyPull();
-            if (activeOutput) {
-                moving = true;
-                try {
-                    export(level);
-                    faceCursor = (faceCursor + 1) % 6;
-                } finally { moving = false; }
-            }
-        }
-        if (networkInteraction && level.getGameTime() % 5 == 0) {
-            moving = true;
-            try {
-                transferNetwork(level);
-            } finally {
-                moving = false;
-            }
-        }
-        var entries = WorldRecipeCatalog.entries(level.getServer());
-        if (catalog != entries || dirty) {
-            var previous = plan == null ? null : plan.recipe();
-            boolean reloaded = catalog != entries;
-            catalog = entries;
-            plan = findPlan(entries);
-            dirty = false;
-            if (reloaded || plan == null || plan.recipe() != previous) {
-                work = 0;
-            }
-        }
-        if (plan != null && ++work >= cycleTicks()) {
-            finish(plan);
-            dirty = true;
-            work = 0;
+            if (storage != null) refillFromNetwork(level, grid, storage);
+            // Make room for this tick's batch, including when an output slot was full.
+            flushOutputs(level, storage);
 
+            refreshPlan(level);
+            if (plan != null && ++work >= cycleTicks()) {
+                boolean crafted = finish(plan);
+                work = 0;
+                if (crafted) {
+                    dirty = true;
+                    flushOutputs(level, storage);
+                }
+            }
+        } finally {
+            moving = false;
+            if (ioChanged) {
+                ioChanged = false;
+                setChanged();
+            }
         }
         if (getBlockState().getValue(WorldSimulatorBlock.ACTIVE) != (plan != null)) {
             level.setBlock(worldPosition, getBlockState().setValue(WorldSimulatorBlock.ACTIVE, plan != null), 3);
         }
     }
 
-    private WorldRecipeCatalog.Plan findPlan(List<WorldRecipeCatalog.Entry> entries) {
+    private void flushOutputs(ServerLevel level, MEStorage storage) {
+        if (!hasOutput()) return;
+        if (activeOutput && exportFaces != 0) export(level);
+        if (storage != null && hasOutput()) exportToNetwork(storage);
+    }
+
+    private boolean hasOutput() {
+        return !items.getStackInSlot(INPUT_SLOTS).isEmpty() || !getFluid(1).isEmpty();
+    }
+
+    private void refreshPlan(ServerLevel level) {
+        var entries = WorldRecipeCatalog.entries(level.getServer());
+        boolean reloaded = catalog != entries;
+        if (!reloaded && !dirty) return;
+
         var inputs = new ItemStack[INPUT_SLOTS];
         boolean any = false;
         for (int slot = 0; slot < INPUT_SLOTS; slot++) {
             inputs[slot] = items.getStackInSlot(slot);
             any |= !inputs[slot].isEmpty();
         }
-        if (!any) {
-            return null;
-        }
-        var output = items.getStackInSlot(INPUT_SLOTS);
-        var fluidIn = getFluid(0);
-        var fluidOut = getFluid(1);
+        var current = any ? new PlanInputs(inputs, items.getStackInSlot(INPUT_SLOTS),
+                getFluid(0), getFluid(1), capacityMultiplier()) : null;
+        dirty = false;
+        // Continuous refill often restores the exact inventory used by the preceding batch.
+        if (!reloaded && current != null && current.sameAs(planInputs)) return;
+
+        var previous = plan == null ? null : plan.recipe();
+        catalog = entries;
+        planInputs = current == null ? null : current.snapshot();
+        plan = current == null ? null : findPlan(entries, current);
+        if (reloaded || plan == null || plan.recipe() != previous) work = 0;
+    }
+
+    private static WorldRecipeCatalog.Plan findPlan(List<WorldRecipeCatalog.Entry> entries, PlanInputs stock) {
         for (var entry : entries) {
-            var candidate = entry.plan(inputs, output, fluidIn, fluidOut, capacityMultiplier());
-            if (candidate != null) {
-                return candidate;
-            }
+            var candidate = entry.plan(stock.items(), stock.output(), stock.fluidIn(), stock.fluidOut(),
+                    stock.multiplier());
+            if (candidate != null) return candidate;
         }
         return null;
     }
 
-    private void finish(WorldRecipeCatalog.Plan batch) {
+    private boolean finish(WorldRecipeCatalog.Plan batch) {
         var recipe = batch.recipe();
         int count = batch.items().batches();
         var product = recipe.result().copy();
@@ -388,7 +429,7 @@ public final class WorldSimulatorBlockEntity extends appeng.blockentity.grid.AEN
                     prepare.accept(product);
                 } catch (RuntimeException ex) {
                     LogUtils.getLogger().error("Cannot produce world simulator result for {}", recipe.id(), ex);
-                    return;
+                    return false;
                 }
             }
             product.setCount(product.getCount() * count + items.getStackInSlot(INPUT_SLOTS).getCount());
@@ -411,7 +452,7 @@ public final class WorldSimulatorBlockEntity extends appeng.blockentity.grid.AEN
                 setFluid(1, batch.fluid().copyWithAmount(getFluid(1).getAmount() + amount));
             }
         }
-        setChanged();
+        return true;
     }
 
     // Restore only material already saved inside this machine by the old implementation.
@@ -431,63 +472,56 @@ public final class WorldSimulatorBlockEntity extends appeng.blockentity.grid.AEN
         }
     }
 
+    private record NeighborPorts(BlockCapabilityCache<IItemHandler, Direction> items,
+            BlockCapabilityCache<IFluidHandler, Direction> fluids) {}
+
+    private NeighborPorts neighborPorts(ServerLevel level, Direction side) {
+        return neighbors.computeIfAbsent(side, direction -> {
+            var target = worldPosition.relative(direction);
+            var targetSide = direction.getOpposite();
+            return new NeighborPorts(
+                    BlockCapabilityCache.create(Capabilities.ItemHandler.BLOCK, level, target, targetSide),
+                    BlockCapabilityCache.create(Capabilities.FluidHandler.BLOCK, level, target, targetSide));
+        });
+    }
+
     private void export(ServerLevel level) {
-        if (items.getStackInSlot(INPUT_SLOTS).isEmpty() && getFluid(1).isEmpty()) {
-            return;
-        }
-        var budget = new Budget();
-        var faces = RelativeSide.values();
-        for (int step = 0; step < faces.length && (budget.items > 0 || budget.fluid > 0); step++) {
-            var relative = faces[(faceCursor + step) % faces.length];
-            if (!mayExport(relative)) {
-                continue;
-            }
+        int start = Math.floorMod(level.getGameTime(), FACES.length);
+        for (int step = 0; step < FACES.length && hasOutput(); step++) {
+            var relative = FACES[(start + step) % FACES.length];
+            if ((exportFaces & (1 << relative.getUnrotatedSide().ordinal())) == 0) continue;
             var side = getOrientation().getSide(relative);
             var target = worldPosition.relative(side);
-            if (!level.hasChunkAt(target)) {
-                continue;
-            }
-            exportTo(level, target, side.getOpposite(), budget);
+            if (!level.hasChunkAt(target)) continue;
+            exportTo(neighborPorts(level, side), side.getOpposite());
         }
     }
 
-    private boolean mayExport(RelativeSide side) {
-        return (exportFaces & (1 << side.getUnrotatedSide().ordinal())) != 0;
-    }
-
-    private void exportTo(ServerLevel level, BlockPos target, Direction targetSide, Budget budget) {
+    private void exportTo(NeighborPorts ports, Direction targetSide) {
         var item = items.getStackInSlot(INPUT_SLOTS);
-        if (budget.items > 0 && !item.isEmpty()) {
-            var storage = level.getCapability(Capabilities.ItemHandler.BLOCK, target, targetSide);
+        if (!item.isEmpty()) {
+            var storage = ports.items().getCapability();
             if (storage != null && storage.getSlots() > 0) {
-                int offered = Math.min(Math.min(budget.items, item.getCount()), item.getMaxStackSize());
-                int remaining = offered;
+                int remaining = item.getCount();
                 int slots = storage.getSlots(), face = targetSide.ordinal();
                 int start = Math.floorMod(pushCursor[face], slots);
-                for (int j = 0; j < Math.min(slots, 32) && remaining > 0; j++) {
+                for (int j = 0; j < slots && remaining > 0; j++) {
                     int slot = (int) (((long) start + j) % slots);
                     pushCursor[face] = (slot + 1) % slots;
-                    var leftover = storage.insertItem(slot, item.copyWithCount(remaining), false);
-                    remaining = Math.clamp(leftover.getCount(), 0, remaining);
+                    int offered = Math.min(remaining, item.getMaxStackSize());
+                    var leftover = storage.insertItem(slot, item.copyWithCount(offered), false);
+                    remaining -= offered - Math.clamp(leftover.getCount(), 0, offered);
                 }
-                int accepted = offered - remaining;
-                if (accepted > 0) {
-                    budget.items -= accepted;
-                    items.setItemDirect(INPUT_SLOTS, item.copyWithCount(item.getCount() - accepted));
-                }
+                if (remaining < item.getCount()) items.setItemDirect(INPUT_SLOTS, item.copyWithCount(remaining));
             }
         }
         var fluid = getFluid(1);
-        if (budget.fluid > 0 && !fluid.isEmpty()) {
-            var storage = level.getCapability(Capabilities.FluidHandler.BLOCK, target, targetSide);
+        if (!fluid.isEmpty()) {
+            var storage = ports.fluids().getCapability();
             if (storage != null) {
-                int offered = Math.min(budget.fluid, fluid.getAmount());
-                int accepted = Math.clamp(storage.fill(fluid.copyWithAmount(offered),
-                        IFluidHandler.FluidAction.EXECUTE), 0, offered);
-                if (accepted > 0) {
-                    budget.fluid -= accepted;
-                    setFluid(1, fluid.copyWithAmount(fluid.getAmount() - accepted));
-                }
+                int accepted = Math.clamp(storage.fill(fluid.copy(), IFluidHandler.FluidAction.EXECUTE),
+                        0, fluid.getAmount());
+                if (accepted > 0) setFluid(1, fluid.copyWithAmount(fluid.getAmount() - accepted));
             }
         }
     }
