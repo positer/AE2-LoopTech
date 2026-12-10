@@ -58,6 +58,7 @@
     "IntegratedCpuDiscoveryMixin",
     "TooltipsByteAmountMixin",
     "LegacyRecipeLookupMixin",
+    "LoopComponentRecipeReloadMixin",
     "MinecraftShutdownMixin",
     "CraftingCalculationMixin",
     "CraftingCpuLogicMixin",

@@ -1,0 +1,19 @@
+{
+  "type": "ae2:inscriber",
+  "ingredients": {
+    "top": {
+      "item": "ae2:engineering_processor_press"
+    },
+    "middle": {
+      "item": "ae2lpt:loop_crystal"
+    },
+    "bottom": {
+      "item": "ae2:logic_processor_press"
+    }
+  },
+  "mode": "inscribe",
+  "result": {
+    "id": "ae2lpt:loop_circuit_board",
+    "count": 1
+  }
+}

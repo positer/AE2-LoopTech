@@ -56,7 +56,7 @@ class SupercomputingOptimizerContractTest {
         assertEquals("CEC", recipe.getAsJsonArray("pattern").get(2).getAsString());
         assertEquals("ae2:crafting_accelerator", ingredient(recipe, "A"));
         assertEquals("ae2:calculation_processor", ingredient(recipe, "C"));
-        assertEquals("ae2:engineering_processor", ingredient(recipe, "E"));
+        assertEquals("ae2lpt:loop_processor", ingredient(recipe, "E"));
         assertEquals("ae2lpt:supercomputing_crafting_optimizer_interface",
                 recipe.getAsJsonObject("result").get("id").getAsString());
     }

@@ -1,0 +1,12 @@
+{
+  "type": "ae2:inscriber",
+  "ingredients": {
+    "top": "ae2lpt:loop_circuit_board",
+    "middle": "minecraft:redstone",
+    "bottom": "ae2:printed_silicon"
+  },
+  "mode": "press",
+  "result": {
+    "id": "ae2lpt:loop_processor"
+  }
+}

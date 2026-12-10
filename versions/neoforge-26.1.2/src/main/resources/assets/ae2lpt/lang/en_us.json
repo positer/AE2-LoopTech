@@ -16,6 +16,8 @@
   "item.ae2lpt.loop_crystal_fragment": "Loop Crystal Fragment",
   "block.ae2lpt.loop_crystal_block": "Loop Crystal Block",
   "item.ae2lpt.loop_crystal_powder": "Loop Crystal Powder",
+  "item.ae2lpt.loop_circuit_board": "Loop Circuit Board",
+  "item.ae2lpt.loop_processor": "Loop Processor",
   "item.ae2lpt.loop_storage_cell_housing": "Loop Storage Cell Housing",
   "item.ae2lpt.1k_loop_storage_core": "1k Loop Storage Core",
   "item.ae2lpt.4k_loop_storage_core": "4k Loop Storage Core",

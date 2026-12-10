@@ -27,7 +27,7 @@ class LoopFactoryRecipeShapeTest {
     @Test
     void machineRecipesAreOrderedAndKeepTheirExactMaterials() throws Exception {
         assertShaped("loop_factory_pattern_provider", List.of("E E", "LPL", " C "),
-                Map.of("E", "ae2:engineering_processor", "L", "#c:gems/loop_crystal",
+                Map.of("E", "ae2lpt:loop_processor", "L", "#c:gems/loop_crystal",
                         "P", "ae2:pattern_provider", "C", "ae2lpt:4m_loop_storage_core"));
         assertShaped("loop_factory_network_terminal", List.of("L L", "CIC", " Q "),
                 Map.of("L", "ae2:logic_processor", "C", "#c:gems/loop_crystal",

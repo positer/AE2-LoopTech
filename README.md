@@ -15,6 +15,10 @@ With AE2 Gravity Tech on 1.21.1, a formed Loop Integration Hub can house a Twin-
 - Combine four Loop Crystal Fragments in any arrangement to make one Loop Crystal. Break down one crystal to recover four fragments. A second recipe alternates four Certus Quartz Crystals in the corners and four Loop Crystal Fragments on the edges of a crafting grid, with the center empty, to make four Loop Crystals.
 - Arrange four Loop Crystals in a 2×2 square to make a Loop Crystal Block. Process a crystal in an Inscriber to make Loop Crystal Powder. Create milling and Mekanism crushing also produce the powder when available.
 
+- Make a Loop Circuit Board in the Inscriber with an Engineering Press above a Loop Crystal and a Logic Press below. Both presses stay in the machine. Press the board with Redstone Dust in the middle and Printed Silicon below to make a Loop Processor. Four Loop Processors surround the Crafting Accelerator in the Supercomputing Crafting Optimizer Interface recipe. The Loop Factory Pattern Provider also uses Loop Processors.
+
+See the [compatibility matrix](docs/compatibility-matrix.md) for supported addon recipes and combinations.
+
 ### Shared and portable storage
 
 Insert a Loop Storage Cell in an ME Drive or compatible ME Chest. A cell shares its byte budget among registered AE2 resources. Items and fluids can coexist, as can FE, mana, source or other resources supplied by compatible addons. Each resource uses its registered amount-per-byte scale.
@@ -137,6 +141,10 @@ END
 - 四个循环水晶碎片无序合成一个循环水晶，一个水晶可拆回四个碎片。另一种工作台配方在四角放赛特斯石英水晶，四边中点放循环水晶碎片，中央留空，一次合成四个循环水晶。
 - 四个循环水晶排成 2×2 可合成循环水晶块。用压印器处理一个循环水晶可得到一份循环水晶粉末。机械动力的研磨和通用机械的粉碎也可制作粉末。
 
+- 在压印器上槽放工程压印模板、中槽放循环水晶、下槽放逻辑压印模板，得到循环电路板。两张模板都会保留。再将循环电路板放上槽、红石粉放中槽、压印硅片放下槽，得到循环处理器。超算合成优化接口配方中的四个边位和循环工厂样板供应器改用循环处理器。
+
+附属配方与版本组合见[兼容性模组矩阵](docs/compatibility-matrix.md)。
+
 ### 共享存储与便携磁盘
 
 将循环存储磁盘放进 ME 驱动器或支持它的 ME 箱子。单个磁盘的字节预算由 AE2 已注册资源共用，可以同时存物品、流体，以及由附属提供的 FE、魔力、源质等资源。各资源按自己的每字节容量换算。
@@ -247,6 +255,6 @@ END
 
 ### 美术来源 / Art attribution
 
-循环集成 CPU 重着色贴图与移位槽框底图改编自 Applied Energistics 2（© Ridanisaurus Rid、AlgorithmX2 等），适用 CC BY-NC-SA 3.0。 [AE2 美术许可](https://github.com/AppliedEnergistics/Applied-Energistics-2#license) · [CC BY-NC-SA 3.0](https://creativecommons.org/licenses/by-nc-sa/3.0/)
+循环集成 CPU、循环电路板与循环处理器的重着色贴图，以及移位槽框底图改编自 Applied Energistics 2（© Ridanisaurus Rid、AlgorithmX2 等），适用 CC BY-NC-SA 3.0。 [AE2 美术许可](https://github.com/AppliedEnergistics/Applied-Energistics-2#license) · [CC BY-NC-SA 3.0](https://creativecommons.org/licenses/by-nc-sa/3.0/)
 
 回归熵能回收发电机的灰白机壳、档位指示和呼吸核心由 Applied Generators 的奇点发电机贴图改绘，原作由 sapporo1101 以 MIT 许可发布。 [Applied Generators 源码与许可](https://github.com/sapporo1101/AppliedGenerators/blob/96781e06fdd242d390f89de916bc29cb1d596f5f/LICENSE)

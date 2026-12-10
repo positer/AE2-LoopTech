@@ -80,6 +80,8 @@ public final class Ae2LightOptimizer {
         output.accept(ModItems.LOOP_CRYSTAL.get());
         output.accept(ModItems.LOOP_CRYSTAL_BLOCK.get());
         output.accept(ModItems.LOOP_CRYSTAL_POWDER.get());
+        output.accept(ModItems.LOOP_CIRCUIT_BOARD.get());
+        output.accept(ModItems.LOOP_PROCESSOR.get());
         if (ModList.get().isLoaded("ae2cs")) {
             CrystalScienceCompat.display(output);
         }

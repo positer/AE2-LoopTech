@@ -78,6 +78,8 @@ public final class Ae2LightOptimizer {
         output.accept(ModItems.LOOP_CRYSTAL.get());
         output.accept(ModItems.LOOP_CRYSTAL_BLOCK.get());
         output.accept(ModItems.LOOP_CRYSTAL_POWDER.get());
+        output.accept(ModItems.LOOP_CIRCUIT_BOARD.get());
+        output.accept(ModItems.LOOP_PROCESSOR.get());
         if (ModList.get().isLoaded("ae2cs")) {
             CrystalScienceCompat.display(output);
         }
@@ -87,6 +89,10 @@ public final class Ae2LightOptimizer {
         com.example.ae2lightoptimizer.entropy.EntropyContent.register(modEventBus);
         com.example.ae2lightoptimizer.entropy.EntropyGenerators.register(modEventBus);
         WorldSimulatorContent.register(modEventBus, container);
+        net.neoforged.neoforge.common.NeoForge.EVENT_BUS.addListener(
+                (net.neoforged.neoforge.event.ModifyRecipeJsonsEvent event) ->
+                        com.example.ae2lightoptimizer.compat.LoopComponentRecipes.extend(
+                                event.getRecipeJsons(), net.minecraft.resources.Identifier::parse));
         com.example.ae2lightoptimizer.hub.HubContent.register(modEventBus);
         verifyTakeoverTargetLoads();
         com.example.ae2lightoptimizer.omni.OmniContent.register(modEventBus);

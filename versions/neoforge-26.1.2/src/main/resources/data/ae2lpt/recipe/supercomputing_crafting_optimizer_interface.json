@@ -4,7 +4,7 @@
   "key": {
     "A": "ae2:crafting_accelerator",
     "C": "ae2:calculation_processor",
-    "E": "ae2:engineering_processor"
+    "E": "ae2lpt:loop_processor"
   },
   "pattern": [
     "CEC",
