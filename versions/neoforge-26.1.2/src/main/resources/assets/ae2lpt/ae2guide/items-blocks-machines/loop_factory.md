@@ -56,13 +56,14 @@ Omit a quantity to remove the limit: `get` and `put` then move everything the se
 
 ```text
 import A,B
+touch A on up using minecraft:stick in B
 touch A on up using minecraft:stick in B holding shift
 hit A on up using minecraft:stick in B holding shift&C
 ```
 
 `using` accepts an item ID or a recipe reference such as `P`, `O`, `P1` or `O1`. Each click borrows one matching item from B. Unused items and remainders are returned to B when it can accept them. Overflow drops beside the container. If B has no matching item, the click is skipped.
 
-Join held keys with `&`. `shift` applies vanilla sneaking. Custom keys such as `C` are available to compatible server-side interaction handlers. Client keyboard shortcuts need a corresponding server-side integration.
+`holding` is optional. Omit it to click normally with the item specified by `using`. Join held keys with `&`. `shift` applies vanilla sneaking. Custom keys such as `C` are available to compatible server-side interaction handlers. Client keyboard shortcuts need a corresponding server-side integration.
 
 ### Selector operands
 

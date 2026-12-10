@@ -56,13 +56,14 @@ item_ids:
 
 ```text
 import A,B
+touch A on up using minecraft:stick in B
 touch A on up using minecraft:stick in B holding shift
 hit A on up using minecraft:stick in B holding shift&C
 ```
 
 `using` 接受物品 ID 或配方代词 `P`、`O`、`P1`、`O1` 等。每次点击从 B 取一件匹配物品，未消耗的物品和使用后剩余物会尝试放回 B。容器无法接收时，剩余物掉落在容器旁。B 缺少该物品时跳过本次点击。
 
-`holding` 用 `&` 同时按住多个键。`shift` 触发原版潜行交互。`C` 等自定义键会随模拟玩家传给服务端交互，兼容的模组可读取这些键位。仅在客户端监听键盘的快捷键需要对应的服务端接入。
+`holding` 可省略。省略时直接点击，保留 `using` 指定的手持物品。需要同时按住多个键时，用 `&` 连接键名。`shift` 触发原版潜行交互。`C` 等自定义键会随模拟玩家传给服务端交互，兼容的模组可读取这些键位。仅在客户端监听键盘的快捷键需要对应的服务端接入。
 
 ### 选择器操作数
 
