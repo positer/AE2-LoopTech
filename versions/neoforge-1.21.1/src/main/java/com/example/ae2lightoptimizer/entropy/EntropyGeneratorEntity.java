@@ -153,17 +153,18 @@ public final class EntropyGeneratorEntity extends AENetworkedInvBlockEntity {
     }
 
     private void sendToGrid(appeng.api.networking.IGrid grid, long budget) {
+        double offered = PowerUnit.FE.convertTo(PowerUnit.AE, budget);
+        double unused = grid.getEnergyService().injectPower(offered, Actionable.MODULATE);
+        double acceptedFe = PowerUnit.AE.convertTo(PowerUnit.FE, Math.max(0, offered - unused));
+        budget -= spendFractional(Math.min(budget, acceptedFe));
+        if (budget <= 0 || !getMainNode().isActive()) return;
+
         var fe = EntropyContent.forgeEnergyKey();
-        if (fe != null && getMainNode().isActive()) {
+        if (fe != null) {
             long stored = grid.getStorageService().getInventory().insert(fe, budget,
                     Actionable.MODULATE, IActionSource.ofMachine(this));
             spend(stored);
-            budget -= stored;
         }
-        if (budget <= 0) return;
-        double offered = PowerUnit.FE.convertTo(PowerUnit.AE, budget);
-        double unused = grid.getEnergyService().injectPower(offered, Actionable.MODULATE);
-        spendFractional(PowerUnit.AE.convertTo(PowerUnit.FE, Math.max(0, offered - unused)));
     }
 
     public boolean canCharge(ItemStack stack) {
@@ -193,14 +194,15 @@ public final class EntropyGeneratorEntity extends AENetworkedInvBlockEntity {
         setChanged();
     }
 
-    private void spendFractional(double amount) {
-        if (!(amount > 0)) return;
+    private long spendFractional(double amount) {
+        if (!(amount > 0)) return 0;
         // Round up, reserving the fractional credit for later ME transfers.
         double due = amount - spentFraction;
         long charge = Math.max(0, (long) Math.ceil(due));
-        storedFe = Math.max(0, storedFe - charge);
+        storedFe -= charge;
         spentFraction = charge - due;
         setChanged();
+        return charge;
     }
 
     private final FluidTank fuel = new FluidTank(TANK_CAPACITY,

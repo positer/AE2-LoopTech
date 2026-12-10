@@ -25,7 +25,7 @@ AE2 LoopTech（应用能源：循环科技，AE2LT）的双语项目主页位于
 - 两代 `assets/ae2lpt/ae2guide/` 中的中英文模拟器页面说明 Shift + 右键补货预设。发电机配方、模型与材质覆盖 1k 至 256M，回归熵桶贴图与世界流体共用呼吸帧时序。
 
 - 两代 `entropy/EntropyContent.java` 和 `EntropyFluid.java` 注册回归熵、流动状态、桶装物及实体交互。`mixin/EntropyFlowMixin.java` 将流动方向反转，26.1.2 的 `EntropySpreadContextMixin.java` 同步修正坡度搜索的方向。客户端分别注册 NeoForge 流体材质。
-- 两代 `entropy/EntropyGeneratorBlock.java`、`EntropyGeneratorEntity.java`、`EntropyGenerators.java` 和 `EntropyGeneratorMenu.java` 分别定义灌装入口、发电与储能、五档注册、菜单同步。`client/EntropyGeneratorScreen.java` 复用模拟器的流体罐和六面面板。配方、掉落、朝向、动画及中英文显示名位于各代资源目录。
+- 两代 `entropy/EntropyGeneratorBlock.java`、`EntropyGeneratorEntity.java`、`EntropyGenerators.java` 和 `EntropyGeneratorMenu.java` 分别定义灌装入口、发电与储能、档位注册、菜单同步。网络输出优先转为 AE 供能，溢出部分尝试以 Applied Flux 的 FE Key 入库。`client/EntropyGeneratorScreen.java` 复用模拟器的流体罐和六面面板。配方、掉落、朝向、动画及中英文显示名位于各代资源目录。
 - `integration/LoopTickerTarget.java` 在追加 tick 入口向网格提交回归熵。 `integration/CraftingRipperExecutor.java` 将实际合成次数传至 `block/CraftingRipperLogic.java`，由后者保存待入库余量。
 - `world/WorldRecipeCatalog.java` 对回归熵奇点配方消耗输入源对应的流体量。引力科技爆炸和天体转化使用服务端已加载的配方编码。水晶簇生长保持世界生长逻辑。
 
