@@ -12,6 +12,11 @@ item_ids:
 - ae2lpt:16k_entropy_recovery_generator
 - ae2lpt:64k_entropy_recovery_generator
 - ae2lpt:256k_entropy_recovery_generator
+- ae2lpt:1m_entropy_recovery_generator
+- ae2lpt:4m_entropy_recovery_generator
+- ae2lpt:16m_entropy_recovery_generator
+- ae2lpt:64m_entropy_recovery_generator
+- ae2lpt:256m_entropy_recovery_generator
 ---
 
 # 回归熵能回收发电机
@@ -21,6 +26,6 @@ item_ids:
 
 用装有庞加莱回归熵的容器右键灌装。燃料罐容纳 8,000 mB，六面可被动灌入流体和抽取 FE。
 
-五档配方的中心使用对应档位的循环存储核心。每 tick 消耗 2 mB，按循环存储核心容量的四倍发电。四张加速卡最多放大至 16 倍。把需充电的工具放在唯一的充能槽内。面板显示实时发电量，最左侧竖条显示 FE 缓存占比。悬停竖条可查看储量和上限，上限相当于 8,000 tick 的额定产量。
+发电机提供 1k、4k、16k、64k、256k 及 1M、4M、16M、64M、256M 十档。配方中心使用同档循环存储核心，升级时还需上一档发电机。每 tick 消耗 2 mB，按循环存储核心标称档位的四倍发电。四张加速卡最多放大至 16 倍。把需充电的工具放在唯一的充能槽内。面板显示实时发电量，最左侧竖条显示 FE 缓存占比。悬停竖条可查看储量和上限，上限相当于 8,000 tick 的额定产量。
 
 用左侧按钮配置红石、主动输出和输出面。开启直接与 ME 网络交互后，机器可自动从 ME 存储取用回归熵，并在相邻面主动输出后优先将余电以 Applied Flux 的 FE 资源入库。网络无法存下的部分会转成 AE 供网，其余电力保留在机器缓存中。

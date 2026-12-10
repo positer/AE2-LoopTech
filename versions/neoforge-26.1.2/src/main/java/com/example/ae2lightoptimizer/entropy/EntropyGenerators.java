@@ -27,9 +27,10 @@ public final class EntropyGenerators {
     static {
         var blocks = new ArrayList<DeferredBlock<EntropyGeneratorBlock>>();
         var items = new ArrayList<DeferredItem<BlockItem>>();
-        for (int tier : new int[] {1, 4, 16, 64, 256}) {
-            String id = tier + "k_entropy_recovery_generator";
-            var block = ModBlocks.BLOCKS.registerBlock(id, p -> new EntropyGeneratorBlock(p, tier * 1024),
+        for (var tier : com.example.ae2lightoptimizer.storage.LoopStorageTier.values()) {
+            if (tier.infinite()) continue;
+            String id = tier.id() + "_entropy_recovery_generator";
+            var block = ModBlocks.BLOCKS.registerBlock(id, p -> new EntropyGeneratorBlock(p, Math.toIntExact(tier.singleTypeCapacityBytes())),
                     () -> BlockBehaviour.Properties.of().strength(3.5F).sound(SoundType.METAL));
             blocks.add(block);
             items.add(ModItems.ITEMS.registerSimpleBlockItem(block));

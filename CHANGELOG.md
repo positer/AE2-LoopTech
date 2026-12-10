@@ -6,15 +6,21 @@
 
 - Added Poincaré Recurrence Entropy. Loop Tick Accelerators produce 1 mB per extra tick, and Crafting Rippers produce 1 mB per recipe operation. A Singularity immersed in one source yields 64 Singularities.
 - Added 1k through 256k Entropy Recovery Generators with an 8,000 mB fuel tank, hand filling, passive six-sided fluid input and FE extraction, a tool charging slot, and a persistent FE buffer. Recipes use the matching Loop Storage Core. Tier indicators and pulsing cores follow the corresponding Singularity Generator palette.
-- World Crafting Simulators and Entropy Recovery Generators now support channel-free ME connections. Simulators can restock bookmarked item and fluid inputs and request crafting for shortages. Active face output takes priority. Generators offer power to ME as FE first, convert the remainder to AE power, and retain anything the network cannot accept.
+- World Crafting Simulators and Entropy Recovery Generators now support channel-free ME connections. Simulators can restock bookmarked item and fluid inputs and request crafting for shortages with a Crafting Card. Active face output takes priority. Generators offer power to ME as FE first, convert the remainder to AE power, and retain anything the network cannot accept.
 - Imported Gravity Tech explosion and black hole conversion recipes into the World Crafting Simulator on 1.21.1.
+- Extended entropy recovery generation to 1M, 4M, 16M, 64M, and 256M. The fluid and FE gauges show exact quantities on hover.
+- The World Crafting Simulator accepts fluid containers via block interaction. Its empty configured input slots show a ghost of the resource and its target quantity. GuideME documents how to set and clear a target with Shift-right-click.
+- The inverted Poincaré Recurrence Entropy bucket uses the same pulsing greyscale animation as the fluid.
 
 ### 简体中文
 
 - 新增庞加莱回归熵。进刻器每追加 1 tick 产出 1 mB，合成撕裂者每执行 1 次配方产出 1 mB。将一个奇点浸入一格回归熵源可得到 64 个奇点。
 - 新增 1k 至 256k 回归熵能回收发电机。工作台配方使用相应档位的循环存储核心。支持手持灌装、六面被动流体输入和 FE 抽取，以及工具充电。最左侧纵条显示 FE 缓存。档位标识与顶部呼吸核心采用对应奇点发电机的色系。
-- 循环世界合成模拟器和回归熵能回收发电机可无频道接入 ME。模拟器可以记录物品及流体输入量，从 ME 补货并在缺料时发起合成。六面主动输出优先。向 ME 输出时依次尝试 FE 资源入库、转换为 AE 供能，并缓存未被接收的余电。
+- 循环世界合成模拟器和回归熵能回收发电机可无频道接入 ME。模拟器可以记录物品及流体输入量，从 ME 补货，装有合成卡时可在缺料后发起合成。六面主动输出优先。向 ME 输出时依次尝试 FE 资源入库、转换为 AE 供能，并缓存未被接收的余电。
 - 1.21.1 的循环世界合成模拟器支持引力科技的爆炸和黑洞转化配方。
+- 回归熵能回收发电机追加 1M、4M、16M、64M、256M 档。悬停流体槽和 FE 竖条可查看准确储量。
+- 世界合成模拟器支持手持容器右键灌入。空输入槽显示预设原料虚影及数量，GuideME 说明如何用 Shift + 右键设置和解除预设缓存。
+- 倒置的庞加莱回归熵桶使用与流体相同的灰阶呼吸动画。
 
 ## 0.1.6
 

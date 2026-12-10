@@ -57,6 +57,16 @@ public final class WorldSimulatorMenu extends AEBaseMenu implements IProgressPro
     @GuiSync(7) public int cycleTicks = WorldSimulatorBlockEntity.CYCLE_TICKS;
     @GuiSync(8) public boolean networkInteraction;
     @GuiSync(9) public int targetMask;
+    @GuiSync(10) public GenericStack target0;
+    @GuiSync(11) public GenericStack target1;
+    @GuiSync(12) public GenericStack target2;
+    @GuiSync(13) public GenericStack target3;
+    @GuiSync(14) public GenericStack target4;
+    @GuiSync(15) public GenericStack target5;
+    @GuiSync(16) public GenericStack target6;
+    @GuiSync(17) public GenericStack target7;
+    @GuiSync(18) public GenericStack target8;
+    @GuiSync(19) public GenericStack target9;
     private final int[] displayCounts = new int[WorldSimulatorBlockEntity.INPUT_SLOTS + 1];
 
     public WorldSimulatorMenu(MenuType<WorldSimulatorMenu> type, int id, Inventory inventory,
@@ -86,6 +96,22 @@ public final class WorldSimulatorMenu extends AEBaseMenu implements IProgressPro
         createPlayerInventorySlots(inventory);
     }
 
+    public GenericStack stockTarget(int slot) {
+        return switch (slot) {
+            case 0 -> target0;
+            case 1 -> target1;
+            case 2 -> target2;
+            case 3 -> target3;
+            case 4 -> target4;
+            case 5 -> target5;
+            case 6 -> target6;
+            case 7 -> target7;
+            case 8 -> target8;
+            case 9 -> target9;
+            default -> null;
+        };
+    }
+
     public Direction worldSide(RelativeSide relative) {
         return machine.getOrientation().getSide(relative);
     }
@@ -109,6 +135,16 @@ public final class WorldSimulatorMenu extends AEBaseMenu implements IProgressPro
         if (isServerSide()) {
             networkInteraction = machine.networkInteraction();
             targetMask = machine.targetMask();
+            target0 = machine.stockTarget(0);
+            target1 = machine.stockTarget(1);
+            target2 = machine.stockTarget(2);
+            target3 = machine.stockTarget(3);
+            target4 = machine.stockTarget(4);
+            target5 = machine.stockTarget(5);
+            target6 = machine.stockTarget(6);
+            target7 = machine.stockTarget(7);
+            target8 = machine.stockTarget(8);
+            target9 = machine.stockTarget(9);
             progress = machine.progress();
             exportFaces = machine.exportFaces();
             activeOutput = machine.activeOutput();

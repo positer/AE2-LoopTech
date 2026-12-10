@@ -36,7 +36,7 @@ public final class EntropyGeneratorMenu extends AEBaseMenu {
     @GuiSync(2) public boolean activeOutput;
     @GuiSync(3) public boolean networkInteraction;
     @GuiSync(4) public GenericStack fuel;
-    @GuiSync(5) public int rate;
+    @GuiSync(5) public long rate;
     @GuiSync(6) public long storedFe;
     @GuiSync(7) public long capacityFe;
     private final EntropyGeneratorEntity machine;

@@ -12,6 +12,9 @@ AE2 LoopTech（应用能源：循环科技，AE2LT）的双语项目主页位于
 
 ## 0.1.7 回归熵
 
+- 两代 `WorldSimulatorScreen` 和 `EntropyGeneratorScreen` 绘制流体余量、预设虚影及 FE 缓存提示。`WorldSimulatorMenu` 将预设资源和数量同步给客户端，`WorldSimulatorBlock` 接受持容器右键灌装。`WorldSimulatorContent` 注册合成卡兼容，方块实体按升级状态请求缺料合成。
+- 两代 `assets/ae2lpt/ae2guide/` 中的中英文模拟器页面说明 Shift + 右键补货预设。发电机配方、模型与材质覆盖 1k 至 256M，回归熵桶贴图与世界流体共用呼吸帧时序。
+
 - 两代 `entropy/EntropyContent.java` 和 `EntropyFluid.java` 注册回归熵、流动状态、桶装物及实体交互。`mixin/EntropyFlowMixin.java` 将流动方向反转，26.1.2 的 `EntropySpreadContextMixin.java` 同步修正坡度搜索的方向。客户端分别注册 NeoForge 流体材质。
 - 两代 `entropy/EntropyGeneratorBlock.java`、`EntropyGeneratorEntity.java`、`EntropyGenerators.java` 和 `EntropyGeneratorMenu.java` 分别定义灌装入口、发电与储能、五档注册、菜单同步。`client/EntropyGeneratorScreen.java` 复用模拟器的流体罐和六面面板。配方、掉落、朝向、动画及中英文显示名位于各代资源目录。
 - `integration/LoopTickerTarget.java` 在追加 tick 入口向网格提交回归熵。 `integration/CraftingRipperExecutor.java` 将实际合成次数传至 `block/CraftingRipperLogic.java`，由后者保存待入库余量。

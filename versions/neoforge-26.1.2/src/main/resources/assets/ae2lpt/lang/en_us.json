@@ -278,5 +278,12 @@
   "block.ae2lpt.16k_entropy_recovery_generator": "16k Entropy Recovery Generator",
   "block.ae2lpt.64k_entropy_recovery_generator": "64k Entropy Recovery Generator",
   "block.ae2lpt.256k_entropy_recovery_generator": "256k Entropy Recovery Generator",
-  "gui.ae2lpt.entropy_generator.buffer_value": "%s / %s FE"
+  "gui.ae2lpt.entropy_generator.buffer_value": "%s / %s FE",
+  "gui.ae2lpt.world_simulator.tank_amount": "%s / %s mB",
+  "gui.ae2lpt.world_simulator.target_fluid": "Restock target · %s · %s mB",
+  "block.ae2lpt.1m_entropy_recovery_generator": "1M Entropy Recovery Generator",
+  "block.ae2lpt.4m_entropy_recovery_generator": "4M Entropy Recovery Generator",
+  "block.ae2lpt.16m_entropy_recovery_generator": "16M Entropy Recovery Generator",
+  "block.ae2lpt.64m_entropy_recovery_generator": "64M Entropy Recovery Generator",
+  "block.ae2lpt.256m_entropy_recovery_generator": "256M Entropy Recovery Generator"
 }

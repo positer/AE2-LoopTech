@@ -14,7 +14,11 @@ import appeng.client.gui.widgets.UpgradesPanel;
 import appeng.menu.SlotSemantics;
 import appeng.client.gui.Icon;
 import com.example.ae2lightoptimizer.world.WorldSimulatorMenu;
+import com.example.ae2lightoptimizer.world.WorldSimulatorBlockEntity;
+import java.text.NumberFormat;
+import java.util.ArrayList;
 import java.util.List;
+import java.util.Locale;
 import java.util.function.Supplier;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.network.chat.Component;
@@ -77,8 +81,6 @@ final class WorldSimulatorScreen extends AEBaseScreen<WorldSimulatorMenu> {
         addToLeftToolbar(new NetworkButton(() -> menu.networkInteraction,
                 () -> send(WorldSimulatorMenu.TOGGLE_NETWORK)));
 
-        widgets.add("simulatorFluidIn", new FluidButton(() -> menu.fluidInput, "fill", WorldSimulatorMenu.FILL_INPUT));
-        widgets.add("simulatorFluidOut", new FluidButton(() -> menu.fluidOutput, "drain", WorldSimulatorMenu.DRAIN_OUTPUT));
         sides = new WorldSimulatorSidesScreen(this::backToSimulator, this::send,
                 () -> com.example.ae2lightoptimizer.block.ModBlocks.WORLD_SIMULATOR.get().asItem().getDefaultInstance());
         sides.widgets.forEach((name, widget) -> widgets.add(name, widget));
@@ -154,20 +156,20 @@ final class WorldSimulatorScreen extends AEBaseScreen<WorldSimulatorMenu> {
         return false;
     }
 
-    private boolean handleTankClearClick(double mouseX, double mouseY, int button) {
-        int x = leftPos, y = topPos;
-        int target = -1;
-        if (button == 1 && mouseY >= y + TANK_Y && mouseY < y + TANK_Y + TANK_HEIGHT) {
-            if (mouseX >= x + INPUT_X && mouseX < x + INPUT_X + TANK_WIDTH)
-                target = WorldSimulatorMenu.CLEAR_INPUT;
-            else if (mouseX >= x + OUTPUT_X && mouseX < x + OUTPUT_X + TANK_WIDTH)
-                target = WorldSimulatorMenu.CLEAR_OUTPUT;
-        }
-        if (target == WorldSimulatorMenu.CLEAR_INPUT && hasShiftDown()) {
+    private boolean handleTankClick(double mouseX, double mouseY, int button) {
+        int tank = tankAt(mouseX, mouseY);
+        if (tank == 0 && button == 1 && hasShiftDown()) {
             pendingClear = -1;
             send(WorldSimulatorMenu.SET_TANK_TARGET);
             return true;
         }
+        if (tank >= 0 && !menu.getCarried().isEmpty() && (button == 0 || button == 1)) {
+            pendingClear = -1;
+            if (tank == 0 || button == 0) send(tank == 0 ? WorldSimulatorMenu.FILL_INPUT : WorldSimulatorMenu.DRAIN_OUTPUT);
+            return true;
+        }
+        int target = button != 1 || tank < 0 ? -1
+                : tank == 0 ? WorldSimulatorMenu.CLEAR_INPUT : WorldSimulatorMenu.CLEAR_OUTPUT;
         long now = System.nanoTime();
         if (pendingClear != -1 && (target != pendingClear || now - pendingClearTime > 250_000_000L)) {
             send(WorldSimulatorMenu.CANCEL_CLEAR);
@@ -182,7 +184,47 @@ final class WorldSimulatorScreen extends AEBaseScreen<WorldSimulatorMenu> {
 
     @Override
     public boolean mouseClicked(double x, double y, int button) {
-        return handleStockTarget(x, y, button) || handleTankClearClick(x, y, button) || super.mouseClicked(x, y, button);
+        return handleStockTarget(x, y, button) || handleTankClick(x, y, button) || super.mouseClicked(x, y, button);
+    }
+
+    static boolean hit(double x, double y, int left, int top, int width, int height) {
+        return x >= left && x < left + width && y >= top && y < top + height;
+    }
+
+    private int tankAt(double x, double y) {
+        if (isSideConfigurationOpen()) return -1;
+        if (hit(x, y, leftPos + INPUT_X, topPos + TANK_Y, TANK_WIDTH, TANK_HEIGHT)) return 0;
+        return hit(x, y, leftPos + OUTPUT_X, topPos + TANK_Y, TANK_WIDTH, TANK_HEIGHT) ? 1 : -1;
+    }
+
+    @Override
+    public void render(GuiGraphics graphics, int mouseX, int mouseY, float partialTick) {
+        super.render(graphics, mouseX, mouseY, partialTick);
+        int tank = tankAt(mouseX, mouseY);
+        if (tank >= 0) {
+            var stock = tank == 0 ? menu.stockTarget(WorldSimulatorBlockEntity.INPUT_SLOTS) : null;
+            var tooltip = tankTooltip(tank == 0 ? menu.fluidInput : menu.fluidOutput, menu.tankCapacity, stock);
+            if (tank == 0) tooltip.add(tr("stock_target"));
+            tooltip.add(tr("clear_tank_hint"));
+            drawTooltip(graphics, mouseX, mouseY, tooltip);
+        }
+    }
+
+    static List<Component> tankTooltip(GenericStack fluid, int capacity, GenericStack target) {
+        var lines = new ArrayList<Component>();
+        lines.add(fluid == null ? tr("empty") : fluid.what().getDisplayName());
+        lines.add(Component.translatable(LABEL + "tank_amount", format(fluid == null ? 0 : fluid.amount()), format(capacity)));
+        if (fluid != null && com.example.ae2lightoptimizer.entropy.EntropyContent.key().matches(fluid)) {
+            lines.add(com.example.ae2lightoptimizer.entropy.EntropyContent.lore());
+        }
+        if (target != null) {
+            lines.add(Component.translatable(LABEL + "target_fluid", target.what().getDisplayName(), format(target.amount())));
+        }
+        return lines;
+    }
+
+    static String format(long amount) {
+        return NumberFormat.getIntegerInstance(Locale.ROOT).format(amount);
     }
 
     void send(int id) {
@@ -215,17 +257,31 @@ final class WorldSimulatorScreen extends AEBaseScreen<WorldSimulatorMenu> {
                 Icon.SLOT_BACKGROUND.getBlitter().dest(x + slot.x - 1, y + slot.y - 1).blit(graphics);
             }
         }
-        drawTank(graphics, x + INPUT_X, y + TANK_Y, menu.fluidInput);
-        for (int i = 0; i < inputSlots.size(); i++) {
-            if ((menu.targetMask & (1 << i)) != 0) {
-                var slot = inputSlots.get(i);
-                graphics.fill(x + slot.x, y + slot.y, x + slot.x + 3, y + slot.y + 3, 0xff568889);
+        if (!isSideConfigurationOpen()) {
+            var fluidTarget = menu.stockTarget(WorldSimulatorBlockEntity.INPUT_SLOTS);
+            if (menu.fluidInput == null && fluidTarget != null) {
+                drawTank(graphics, x + INPUT_X, y + TANK_Y, fluidTarget);
+                graphics.fill(x + INPUT_X + 1, y + TANK_Y + 1, x + INPUT_X + TANK_WIDTH - 1,
+                        y + TANK_Y + TANK_HEIGHT - 1, 0xaa777e8e);
+                drawGhostCount(graphics, fluidTarget.amount(), x + INPUT_X + 16, y + TANK_Y + TANK_HEIGHT - 12);
+            } else {
+                drawTank(graphics, x + INPUT_X, y + TANK_Y, menu.fluidInput);
             }
+            for (int i = 0; i < inputSlots.size(); i++) {
+                var target = menu.stockTarget(i);
+                if (target == null) continue;
+                var slot = inputSlots.get(i);
+                int sx = x + slot.x, sy = y + slot.y;
+                if (slot.getItem().isEmpty() && target.what() instanceof appeng.api.stacks.AEItemKey) {
+                    drawGhostItem(graphics, target, sx, sy);
+                }
+                graphics.fill(sx, sy, sx + 3, sy + 3, 0xff568889);
+            }
+            if (fluidTarget != null) {
+                graphics.fill(x + INPUT_X + 1, y + TANK_Y + 1, x + INPUT_X + 4, y + TANK_Y + 4, 0xff568889);
+            }
+            drawTank(graphics, x + OUTPUT_X, y + TANK_Y, menu.fluidOutput);
         }
-        if ((menu.targetMask & (1 << 9)) != 0) {
-            graphics.fill(x + INPUT_X + 1, y + TANK_Y + 1, x + INPUT_X + 4, y + TANK_Y + 4, 0xff568889);
-        }
-        drawTank(graphics, x + OUTPUT_X, y + TANK_Y, menu.fluidOutput);
         sides.draw(graphics, font, x, y);
     }
 
@@ -262,37 +318,27 @@ final class WorldSimulatorScreen extends AEBaseScreen<WorldSimulatorMenu> {
         }
     }
 
-    private final class FluidButton extends IconButton {
-        private final Supplier<GenericStack> stack;
-        private final String action;
-
-        FluidButton(Supplier<GenericStack> stack, String action, int id) {
-            super(ignored -> send(id));
-            this.stack = stack;
-            this.action = action;
-            setDisableBackground(true);
-            setWidth(TANK_WIDTH);
-            setHeight(TANK_HEIGHT);
+    private void drawGhostItem(GuiGraphics graphics, GenericStack target, int x, int y) {
+        graphics.renderFakeItem(((appeng.api.stacks.AEItemKey) target.what()).toStack(), x, y);
+        graphics.pose().pushPose();
+        try {
+            graphics.pose().translate(0, 0, 180);
+            graphics.fill(x, y, x + 16, y + 16, 0x88a9aebe);
+            drawGhostCount(graphics, target.amount(), x + 17, y + 9);
+        } finally {
+            graphics.pose().popPose();
         }
+    }
 
-        @Override
-        protected Icon getIcon() {
-            return null; // Tank art is drawn below this full-height interaction surface.
-        }
-
-        @Override
-        public List<Component> getTooltipMessage() {
-            var contents = stack.get();
-            var fluid = contents == null ? Component.translatable(LABEL + "empty") : contents.what().getDisplayName();
-            var lines = new java.util.ArrayList<Component>();
-            lines.add(Component.translatable(LABEL + action, fluid,
-                    contents == null ? 0 : contents.amount(), menu.tankCapacity));
-            if (contents != null && com.example.ae2lightoptimizer.entropy.EntropyContent.key().matches(contents)) {
-                lines.add(com.example.ae2lightoptimizer.entropy.EntropyContent.lore());
-            }
-            if (action.equals("fill")) lines.add(tr("stock_target"));
-            lines.add(tr("clear_tank_hint"));
-            return List.copyOf(lines);
-        }
+    private void drawGhostCount(GuiGraphics graphics, long amount, int right, int y) {
+        String count = Long.toString(amount);
+        int width = font.width(count);
+        float scale = Math.min(1f, 16f / width);
+        var pose = graphics.pose();
+        pose.pushPose();
+        pose.translate(right, y, 0);
+        pose.scale(scale, scale, 1);
+        graphics.drawString(font, count, -width, 0, 0xffd9eaf0, true);
+        pose.popPose();
     }
 }

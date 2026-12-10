@@ -49,6 +49,8 @@ public final class WorldSimulatorContent {
                     ModBlocks.WORLD_SIMULATOR.get(), WorldSimulatorBlockEntity.UPGRADE_SLOTS);
             appeng.api.upgrades.Upgrades.add(appeng.core.definitions.AEItems.CAPACITY_CARD,
                     ModBlocks.WORLD_SIMULATOR.get(), WorldSimulatorBlockEntity.UPGRADE_SLOTS);
+            appeng.api.upgrades.Upgrades.add(appeng.core.definitions.AEItems.CRAFTING_CARD,
+                    ModBlocks.WORLD_SIMULATOR.get(), 1);
             appeng.blockentity.AEBaseBlockEntity.registerBlockEntityItem(type, ModItems.WORLD_SIMULATOR.get());
         }));
         bus.addListener((ModConfigEvent.Loading event) -> configChanged(event));

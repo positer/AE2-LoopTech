@@ -203,6 +203,8 @@ public final class WorldSimulatorBlockEntity extends appeng.blockentity.grid.AEN
         return true;
     }
 
+    GenericStack stockTarget(int slot) { return targets[slot]; }
+
     public int targetMask() {
         int mask = 0;
         for (int i = 0; i < targets.length; i++) {
@@ -259,6 +261,7 @@ public final class WorldSimulatorBlockEntity extends appeng.blockentity.grid.AEN
             if (accepted > 0) setFluid(1, fluid.copyWithAmount(fluid.getAmount() - accepted));
         }
         var crafting = grid.getCraftingService();
+        boolean canRequestCrafting = upgrades.isInstalled(AEItems.CRAFTING_CARD);
         for (int slot = 0; slot < targets.length; slot++) {
             var target = targets[slot];
             if (target == null) continue;
@@ -269,7 +272,7 @@ public final class WorldSimulatorBlockEntity extends appeng.blockentity.grid.AEN
             if (!tracker.getRequestedJobs().isEmpty()) continue;
             int extracted = (int) storage.extract(key, missing, Actionable.MODULATE, source);
             if (extracted > 0) acceptStock(slot, key, extracted);
-            if (missing > extracted && crafting.isCraftable(key)) {
+            if (canRequestCrafting && missing > extracted && crafting.isCraftable(key)) {
                 tracker.handleCrafting(0, key, missing - extracted, level, crafting, source);
                 setChanged();
             }

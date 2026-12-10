@@ -1,0 +1,29 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    "GIG",
+    "ICI",
+    "EPE"
+  ],
+  "key": {
+    "G": {
+      "item": "minecraft:glass"
+    },
+    "I": {
+      "item": "minecraft:iron_ingot"
+    },
+    "C": {
+      "item": "ae2lpt:256m_loop_storage_core"
+    },
+    "E": {
+      "item": "ae2:energy_cell"
+    },
+    "P": {
+      "item": "ae2lpt:64m_entropy_recovery_generator"
+    }
+  },
+  "result": {
+    "id": "ae2lpt:256m_entropy_recovery_generator",
+    "count": 1
+  }
+}

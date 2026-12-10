@@ -36,7 +36,7 @@ public final class EntropyGeneratorEntity extends AENetworkedInvBlockEntity {
     private final int coreSize;
     private long storedFe;
     private double spentFraction;
-    private int currentRate;
+    private long currentRate;
     private int redstoneMode;
     private int exportFaces = 63;
     private boolean activeOutput;
@@ -57,11 +57,11 @@ public final class EntropyGeneratorEntity extends AENetworkedInvBlockEntity {
     public boolean networkInteraction() { return networkInteraction; }
     public int redstoneMode() { return redstoneMode; }
     public int exportFaces() { return exportFaces; }
-    public int currentRate() { return currentRate; }
+    public long currentRate() { return currentRate; }
     public long storedFe() { return storedFe; }
 
-    private int ratedOutput() {
-        return (coreSize * 4) << upgrades.getInstalledUpgrades(AEItems.SPEED_CARD);
+    private long ratedOutput() {
+        return (coreSize * 4L) << upgrades.getInstalledUpgrades(AEItems.SPEED_CARD);
     }
 
     public long capacityFe() { return 8000L * ratedOutput(); }
@@ -97,7 +97,7 @@ public final class EntropyGeneratorEntity extends AENetworkedInvBlockEntity {
 
     private void tick(ServerLevel level) {
         boolean enabled = redstoneMode == 0 || (redstoneMode == 1) == level.hasNeighborSignal(worldPosition);
-        int rate = ratedOutput();
+        long rate = ratedOutput();
         currentRate = 0;
         if (enabled) {
             var grid = networkInteraction ? getMainNode().getGrid() : null;
@@ -120,14 +120,14 @@ public final class EntropyGeneratorEntity extends AENetworkedInvBlockEntity {
         }
     }
 
-    private void distribute(ServerLevel level, appeng.api.networking.IGrid grid, int rate) {
+    private void distribute(ServerLevel level, appeng.api.networking.IGrid grid, long rate) {
         sending = true;
         try {
-            int budget = Math.min(rate, (int) Math.min(storedFe, Integer.MAX_VALUE));
-            int toolCharge = chargeNativeTool(budget);
+            long budget = Math.min(rate, storedFe);
+            int toolCharge = chargeNativeTool((int) Math.min(budget, Integer.MAX_VALUE));
             spend(toolCharge);
             if (toolCharge == 0) {
-                toolCharge = Math.min(budget, chargeItem(budget));
+                toolCharge = chargeItem((int) Math.min(budget, Integer.MAX_VALUE));
                 spend(toolCharge);
             }
             budget -= toolCharge;
@@ -141,7 +141,7 @@ public final class EntropyGeneratorEntity extends AENetworkedInvBlockEntity {
                     var target = worldPosition.relative(direction);
                     if (!level.hasChunkAt(target)) continue;
                     var neighbor = level.getCapability(Capabilities.EnergyStorage.BLOCK, target, direction.getOpposite());
-                    int moved = sendEnergy(neighbor, budget);
+                    int moved = sendEnergy(neighbor, (int) Math.min(budget, Integer.MAX_VALUE));
                     spend(moved);
                     budget -= moved;
                 }
@@ -152,10 +152,10 @@ public final class EntropyGeneratorEntity extends AENetworkedInvBlockEntity {
         }
     }
 
-    private void sendToGrid(appeng.api.networking.IGrid grid, int budget) {
+    private void sendToGrid(appeng.api.networking.IGrid grid, long budget) {
         var fe = EntropyContent.forgeEnergyKey();
         if (fe != null && getMainNode().isActive()) {
-            int stored = (int) grid.getStorageService().getInventory().insert(fe, budget,
+            long stored = grid.getStorageService().getInventory().insert(fe, budget,
                     Actionable.MODULATE, IActionSource.ofMachine(this));
             spend(stored);
             budget -= stored;
@@ -186,7 +186,7 @@ public final class EntropyGeneratorEntity extends AENetworkedInvBlockEntity {
         return sending ? 0 : (int) Math.min(storedFe, Integer.MAX_VALUE);
     }
 
-    private void spend(int amount) {
+    private void spend(long amount) {
         if (amount <= 0) return;
         storedFe -= amount;
         if (storedFe == 0) spentFraction = 0;

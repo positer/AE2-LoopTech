@@ -5,10 +5,8 @@ import appeng.client.gui.AEBaseScreen;
 import appeng.client.gui.Icon;
 import appeng.client.gui.style.Blitter;
 import appeng.client.gui.style.ScreenStyle;
-import appeng.client.gui.widgets.IconButton;
 import appeng.client.gui.widgets.UpgradesPanel;
 import appeng.menu.SlotSemantics;
-import com.example.ae2lightoptimizer.entropy.EntropyContent;
 import com.example.ae2lightoptimizer.entropy.EntropyGeneratorEntity;
 import com.example.ae2lightoptimizer.entropy.EntropyGeneratorMenu;
 import java.text.NumberFormat;
@@ -21,7 +19,6 @@ final class EntropyGeneratorScreen extends AEBaseScreen<EntropyGeneratorMenu> {
     private static final int BUFFER_X = 8, TANK_X = 20, GAUGE_Y = 30;
     private static final int BUFFER_WIDTH = 8, GAUGE_HEIGHT = 54;
     private final WorldSimulatorSidesScreen sides;
-    private final IconButton fuelButton;
 
     EntropyGeneratorScreen(EntropyGeneratorMenu menu, Inventory inventory, Component title, ScreenStyle style) {
         super(menu, inventory, title, style);
@@ -48,35 +45,6 @@ final class EntropyGeneratorScreen extends AEBaseScreen<EntropyGeneratorMenu> {
                 () -> send(EntropyGeneratorMenu.CYCLE_REDSTONE)));
         addToLeftToolbar(new WorldSimulatorScreen.NetworkButton(() -> menu.networkInteraction,
                 () -> send(EntropyGeneratorMenu.TOGGLE_NETWORK)));
-        fuelButton = new IconButton(ignored -> send(EntropyGeneratorMenu.FILL)) {
-            {
-                setDisableBackground(true);
-                setWidth(18);
-                setHeight(54);
-            }
-            @Override protected Icon getIcon() { return null; }
-            @Override public List<Component> getTooltipMessage() {
-                var fuel = menu.fuel;
-                return fuel == null ? List.of(Component.translatable("gui.ae2lpt.world_simulator.fill",
-                        WorldSimulatorScreen.tr("empty"), 0, EntropyGeneratorEntity.TANK_CAPACITY))
-                        : List.of(Component.translatable("gui.ae2lpt.world_simulator.fill", fuel.what().getDisplayName(),
-                            fuel.amount(), EntropyGeneratorEntity.TANK_CAPACITY), EntropyContent.lore());
-            }
-        };
-        widgets.add("simulatorFluidIn", fuelButton);
-        widgets.add("energyBuffer", new IconButton(ignored -> {}) {
-            {
-                setDisableBackground(true);
-                setWidth(BUFFER_WIDTH);
-                setHeight(GAUGE_HEIGHT);
-            }
-            @Override protected Icon getIcon() { return null; }
-            @Override public List<Component> getTooltipMessage() {
-                return List.of(Component.translatable("gui.ae2lpt.entropy_generator.buffer"),
-                        Component.translatable("gui.ae2lpt.entropy_generator.buffer_value",
-                                format(menu.storedFe), format(menu.capacityFe)));
-            }
-        });
         sides = new WorldSimulatorSidesScreen(() -> setSidesOpen(false), this::send, menu::machineItem);
         sides.widgets.forEach((name, widget) -> widgets.add(name, widget));
     }
@@ -85,8 +53,6 @@ final class EntropyGeneratorScreen extends AEBaseScreen<EntropyGeneratorMenu> {
 
     private void setSidesOpen(boolean open) {
         sides.setOpen(open);
-        fuelButton.visible = !open;
-        fuelButton.active = !open;
         setSlotsHidden(SlotSemantics.MACHINE_INPUT, open);
         setTextHidden("dialog_title", open);
     }
@@ -97,6 +63,38 @@ final class EntropyGeneratorScreen extends AEBaseScreen<EntropyGeneratorMenu> {
 
     private static String format(long number) {
         return NumberFormat.getIntegerInstance(java.util.Locale.ROOT).format(number);
+    }
+
+    private boolean fuelAt(double x, double y) {
+        return !sidesOpen() && WorldSimulatorScreen.hit(x, y, leftPos + TANK_X, topPos + GAUGE_Y, 18, GAUGE_HEIGHT);
+    }
+
+    private boolean fillAt(double x, double y, int button) {
+        if ((button == 0 || button == 1) && fuelAt(x, y) && !menu.getCarried().isEmpty()) {
+            send(EntropyGeneratorMenu.FILL);
+            return true;
+        }
+        return false;
+    }
+
+    @Override
+    public boolean mouseClicked(double x, double y, int button) {
+        return fillAt(x, y, button) || super.mouseClicked(x, y, button);
+    }
+
+    @Override
+    public void render(GuiGraphics graphics, int mouseX, int mouseY, float partialTick) {
+        super.render(graphics, mouseX, mouseY, partialTick);
+        if (fuelAt(mouseX, mouseY)) {
+            drawTooltip(graphics, mouseX, mouseY, WorldSimulatorScreen.tankTooltip(
+                    menu.fuel, EntropyGeneratorEntity.TANK_CAPACITY, null));
+        } else if (WorldSimulatorScreen.hit(mouseX, mouseY, leftPos + BUFFER_X, topPos + GAUGE_Y,
+                BUFFER_WIDTH, GAUGE_HEIGHT)) {
+            drawTooltip(graphics, mouseX, mouseY, List.of(
+                    Component.translatable("gui.ae2lpt.entropy_generator.buffer"),
+                    Component.translatable("gui.ae2lpt.entropy_generator.buffer_value",
+                            format(menu.storedFe), format(menu.capacityFe))));
+        }
     }
 
     private void send(int id) {
@@ -122,8 +120,12 @@ final class EntropyGeneratorScreen extends AEBaseScreen<EntropyGeneratorMenu> {
                     menu.fuel, EntropyGeneratorEntity.TANK_CAPACITY);
             var tool = menu.getSlots(SlotSemantics.MACHINE_INPUT).getFirst();
             WorldSimulatorScreen.drawItemWell(graphics, x + tool.x - 1, y + tool.y - 1);
-            graphics.drawString(font, Component.translatable("gui.ae2lpt.entropy_generator.rate", format(menu.rate)),
-                    x + 77, y + 53, 0xff404040, false);
+            var rateLabel = Component.translatable("gui.ae2lpt.entropy_generator.rate", format(menu.rate));
+            if (font.width(rateLabel) > 98) {
+                rateLabel = Component.translatable("gui.ae2lpt.entropy_generator.rate",
+                        String.format(java.util.Locale.ROOT, "%.2f G", menu.rate / 1_000_000_000d));
+            }
+            graphics.drawString(font, rateLabel, x + 75, y + 53, 0xff404040, false);
         }
         sides.draw(graphics, font, x, y);
     }
