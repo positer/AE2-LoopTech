@@ -67,6 +67,7 @@ public final class Ae2LightOptimizer {
         output.accept(ModItems.LOOP_TICKER_PART.get());
         output.accept(ModItems.LOOP_CONDENSER.get());
         output.accept(ModItems.WORLD_SIMULATOR.get());
+        output.accept(ModItems.ENTROPY_CRYSTALLIZER.get());
         output.accept(ModItems.LOOP_CARD.get());
 
         // Storage components, installed cells and portable cells by tier.

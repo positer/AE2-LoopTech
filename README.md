@@ -69,6 +69,10 @@ Use TNT or Tiny TNT for ordinary explosions. Fluix Crystal recipes move 1,000 mB
 
 In a crafting table, put iron ingots in the corners, a Loop Crystal at top center, a Formation Plane and Annihilation Plane on the middle sides, a 4k Loop Storage Core in the center, and a Cell Workbench at bottom center. Server owners can select imported recipes in the [simulator configuration](docs/world-simulator.md).
 
+### Entropy Crystallizer
+
+Craft it around a Molecular Assembler with a Formation Core on the left and an Annihilation Core on the right. Add iron ingots at the corners and Loop Processors above and below. It batches Netherite Scrap into Ancient Debris while keeping the scrap as a catalyst, or consumes Stone, Cobblestone, Deepslate or Cobbled Deepslate to produce matching ore blocks. JEI lists the three processing entries. Both processes consume Poincaré Recurrence Entropy. The crystallizer joins ME without a channel and supports the simulator's active outputs, restock targets and acceleration.
+
 ### Poincaré Recurrence Entropy
 
 A Loop Tick Accelerator deposits 1 mB per extra tick. A Crafting Ripper deposits 1 mB per recipe operation. Give the ME network fluid storage to keep both running. A source block flows upward and imbues immersed mobs with five seconds of Levitation. Immerse one Singularity in a source to make 64 Singularities. The World Crafting Simulator also supports this recipe.
@@ -204,6 +208,10 @@ With a Forge Energy storage key registered, the lightning button enables refill 
 普通爆炸使用 TNT 或迷你 TNT。每份福鲁伊克斯水晶浸入配方将 1,000 mB 水等量转移至输出槽。安装 Just Dire Things 后，可以按其丢入流体配方将每份 1,000 mB 源流体转换为目标流体。安装应用能源闪电科技后，放入避雷针即可运行雷劈配方，过载 TNT 则有专属的神秘元件配方。
 
 工作台四角放铁锭，上中放循环水晶，中排从左到右放放置面板、4k 循环存储核心、破坏面板，下中放元件工作台。服务端可用[模拟器配置](docs/world-simulator.md)筛选导入的配方。
+
+### 熵结晶器
+
+工作台中央放分子装配室，左放合成核心，右放破坏核心，四角放铁锭，上下放循环处理器。以碎片为催化剂，每块下界合金碎片消耗 10 mB 庞加莱回归熵并产生 4 块远古残骸。圆石或石头产普通矿石，深板岩或深板岩圆石产深层矿石。每块消耗自身和 1 mB 回归熵，随机产出一块对应矿石。JEI 可查看三组配方。每轮尽量处理最大批量，支持无频道 ME 接入、主动输出、输入预设补货和加速。
 
 ### 庞加莱回归熵
 

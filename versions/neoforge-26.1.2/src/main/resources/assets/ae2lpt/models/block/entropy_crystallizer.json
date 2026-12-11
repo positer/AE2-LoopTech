@@ -1,0 +1,7 @@
+{
+  "parent": "ae2:block/molecular_assembler",
+  "textures": {
+    "base": "ae2lpt:block/entropy_crystallizer/frame_idle",
+    "particle": "ae2lpt:block/entropy_crystallizer/frame_idle"
+  }
+}

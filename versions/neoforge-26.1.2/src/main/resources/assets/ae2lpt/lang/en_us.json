@@ -1,4 +1,7 @@
 {
+  "gui.ae2lpt.entropy_crystallizer.random": "One random ore per block",
+  "gui.ae2lpt.entropy_crystallizer.catalyst": "Catalyst is retained",
+  "block.ae2lpt.entropy_crystallizer": "Entropy Crystallizer",
   "gui.ae2lpt.integration_hub": "ME Integration Hub",
   "block.ae2lpt.loop_integration_hub_frame": "Loop Integration Hub Frame",
   "block.ae2lpt.loop_integration_hub_glass": "Loop Integration Hub Structural Glass",

@@ -48,6 +48,9 @@ public final class ModBlockEntities {
     public static final DeferredHolder<BlockEntityType<?>, BlockEntityType<WorldSimulatorBlockEntity>>
             WORLD_SIMULATOR = BLOCK_ENTITIES.register("loop_world_simulator", () -> new BlockEntityType<>(WorldSimulatorBlockEntity::new, ModBlocks.WORLD_SIMULATOR.get()));
 
+    public static final DeferredHolder<BlockEntityType<?>, BlockEntityType<WorldSimulatorBlockEntity>>
+            ENTROPY_CRYSTALLIZER = BLOCK_ENTITIES.register("entropy_crystallizer", () -> new BlockEntityType<>((pos, state) -> new WorldSimulatorBlockEntity(pos, state, true), ModBlocks.ENTROPY_CRYSTALLIZER.get()));
+
     public static final DeferredHolder<BlockEntityType<?>, BlockEntityType<HubBlockEntity>> INTEGRATION_HUB = BLOCK_ENTITIES.register("loop_integration_hub", () -> new BlockEntityType<>(HubBlockEntity::new,ModBlocks.HUB_FRAME.get(), ModBlocks.HUB_GLASS.get(), ModBlocks.HUB_PLACEHOLDER.get()));
 
     private ModBlockEntities() {

@@ -4,11 +4,33 @@
 
 0.1.6 的引力科技兼容位于 `versions/neoforge-1.21.1`。其中 `hub/addon/gravity/HubGravityStructures.java` 管理实体成员和独立端口归属，`LuminaStructures.java` 调用 Lumina 引擎验证紧凑实例。 `mixin/gravity/` 接入按控制器坐标的成型查询、重试、聚变外观更新和量子控制器频道余量。 `hub/network/` 与 `HubChannelNodeMixin` 负责贡献、冲突判定及原生频道中继。
 
+中枢适配层待修问题见 [AE2LpT 自身派工单](../Minecraft%20Forge%20Workspace/tasks/ae2lpt-0.1.5-internal-blockers.md)。
+
+剩余真实阻断及实机结案条件见 [兼容性派工单](../Minecraft%20Forge%20Workspace/tasks/ae2lpt-0.1.5-upstream-blockers.md)。
+
+双代 HubWirelessBridgeCoreProbe 按有效容量显示和原生数值断言验收。1.21.1 额外验证物理 AE2 网络及万象构序与 AELIS 的触发条件。[复核矩阵](../Minecraft%20Forge%20Workspace/archive/20261202-170912-ae2lpt-compat-gate-triage/MATRIX.md)
+
+双代全功能矩阵的运行报告、证据和复跑编排记录在同级枢纽的 [兼容性归档](../Minecraft%20Forge%20Workspace/archive/20261202-160231-ae2lpt-full-matrix-rerun/README.md)。生产 PCL 制品由归档中的哈希清单标识。
+
+1.21.1 的 HubOmniExtras 按中枢成员索引适配星仪的原生环扫描、归属与视界奇点的静态原生检查。HubOmniSequence 将构序阵列的原生样板槽定位到 14 个实体水晶。三项的缺件和拆壳恢复见 [实机矩阵](../Minecraft%20Forge%20Workspace/archive/20261202-110503-ae2lpt-remaining-compat/MATRIX.md)。
+
+1.21.1 的 HubOmniSequence 负责万象构序功能件准入、物质构筑井原生服务定位与万物演算核心的成型输入。数据能源的 HubDataEnergistics 按实际 CPU 核心提供原生重复层计数。双代 HubEcoFunctionalProbe 通过实际机器节点提交并结算请求。[红灯复测矩阵](../Minecraft%20Forge%20Workspace/archive/20261202-104453-ae2lpt-compat-red-fixes/MATRIX.md)
+
+两代 HubMenu 对完整成员列表分组、分页并验证绑定票据。OptionalCompatMixinPlugin 检查可选目标与私有字段 ABI。万象构序的兼容基准与成型寻址诊断见 [双代实机记录](../Minecraft%20Forge%20Workspace/archive/20261202-021328-ae2lpt-hub-ui-coexist/README.md)。
+
+`tools/runtime-hub-visual-probe/` 提供双代按功能运行的 PCL 隔离探针。真实闪电过载控制器饱和测量、Applied Flux 与循环盘混合读写、Neo ECO 原生集群订单及数据能源交换库读写均由对应探针记录。矩阵及阶段结果见 [功能兼容验收](../Minecraft%20Forge%20Workspace/archive/20261202-013508-ae2lpt-functional-compat/README.md)。
+
 AE2 LoopTech（应用能源：循环科技，AE2LT）的双语项目主页位于 `README.md`。`versions.json` 记录公开简称、原注册域和两个构建目标。两代制品使用 `ae2lt-neoforge-mc` 前缀。
 
 `docs/loop-machine-performance.md` 说明聚合器白名单与全量扫描成本、超算无环调度、循环种子调度及环搜索的基准和边界。`docs/loop-machines.md` 收录两种机器的工作台布局与形态互换。
 
 两代 `integration/LoopTickerTarget.java` 执行朝向目标的追加 tick。部件通过 AE2 网格调度，方块通过现有服务器 tick 服务调用。六向方块模型、物品模型和工作台贴图由 `tools/verify_loop_machine_assets.py` 对照同代 AE2 校验。
+
+## 0.1.8 熵结晶器
+
+- 两代 `world/EntropyCrystallization.java` 定义催化残骸与消耗基材的矿石配方，按实际可用容量结算物品数量。`WorldSimulatorBlockEntity.java` 共用原生物品和流体能力、零频道节点、缓存补货、合成卡请求、每刻搬运与存档格式。
+- `WorldSimulatorMenu.java` 与 `client/WorldSimulatorScreen.java` 共用菜单交互和左侧栏。熵结晶器的独立菜单样式位于 `assets/ae2/screens/ae2lpt_entropy_crystallizer.json`。
+- `client/EntropyCrystallizerSprites.java` 从已安装的 AE2 读取分子装配室材质，保留固定白框并生成有明暗差的停机灰白与运行呼吸材质。`EntropyCrystallizerRenderer` 和 `EntropyCrystallizerParticle` 分别绘制悬浮输入和向中央收束的白色粒子。`EntropyCrystallizerJeiPlugin` 使用运行配方枚举生成三组 JEI 展示。模型和世界方块状态位于 `assets/ae2lpt/`。双语 GuideME 位于 `items-blocks-machines/entropy_crystallizer.md`。
 
 ## 0.1.7 循环水晶材质
 

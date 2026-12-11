@@ -1,5 +1,15 @@
 package com.example.ae2lightoptimizer.world;
 
+import appeng.api.AECapabilities;
+import appeng.api.upgrades.Upgrades;
+import appeng.blockentity.AEBaseBlockEntity;
+import appeng.core.definitions.AEItems;
+import net.minecraft.core.particles.ParticleType;
+import net.minecraft.core.particles.SimpleParticleType;
+import net.minecraft.core.registries.Registries;
+import net.minecraft.world.item.BlockItem;
+import net.minecraft.world.level.block.entity.BlockEntityType;
+import net.neoforged.neoforge.capabilities.RegisterCapabilitiesEvent;
 import com.example.ae2lightoptimizer.block.ModBlockEntities;
 import com.example.ae2lightoptimizer.block.ModBlocks;
 import com.example.ae2lightoptimizer.item.ModItems;
@@ -10,8 +20,15 @@ import net.neoforged.fml.event.config.ModConfigEvent;
 import net.neoforged.neoforge.capabilities.Capabilities;
 import net.neoforged.neoforge.common.ModConfigSpec;
 import net.neoforged.neoforge.common.NeoForge;
+import net.neoforged.neoforge.registries.DeferredHolder;
+import net.neoforged.neoforge.registries.DeferredRegister;
 
 public final class WorldSimulatorContent {
+    private static final DeferredRegister<ParticleType<?>> PARTICLES =
+            DeferredRegister.create(Registries.PARTICLE_TYPE, "ae2lpt");
+    public static final DeferredHolder<ParticleType<?>, SimpleParticleType> CRYSTALLIZATION_PARTICLE =
+            PARTICLES.register("crystallization", () -> new SimpleParticleType(false) {});
+
     private static final ModConfigSpec SPEC;
     private static final ModConfigSpec.BooleanValue AUTO;
     private static final ModConfigSpec.ConfigValue<java.util.List<? extends String>> ALLOW;
@@ -33,25 +50,17 @@ public final class WorldSimulatorContent {
 
     public static void register(IEventBus bus, ModContainer container) {
         WorldSimulatorMenu.MENUS.register(bus);
-        bus.addListener((net.neoforged.neoforge.capabilities.RegisterCapabilitiesEvent event) -> {
-            event.registerBlockEntity(appeng.api.AECapabilities.IN_WORLD_GRID_NODE_HOST,
-                    ModBlockEntities.WORLD_SIMULATOR.get(), (machine, side) -> machine);
-            event.registerBlockEntity(Capabilities.Item.BLOCK, ModBlockEntities.WORLD_SIMULATOR.get(),
-                    WorldSimulatorBlockEntity::getExposedItemHandler);
-            event.registerBlockEntity(Capabilities.Fluid.BLOCK, ModBlockEntities.WORLD_SIMULATOR.get(),
-                    WorldSimulatorBlockEntity::fluidPort);
+        PARTICLES.register(bus);
+        bus.addListener((RegisterCapabilitiesEvent event) -> {
+            registerCapabilities(event, ModBlockEntities.WORLD_SIMULATOR.get());
+            registerCapabilities(event, ModBlockEntities.ENTROPY_CRYSTALLIZER.get());
         });
         bus.addListener((net.neoforged.fml.event.lifecycle.FMLCommonSetupEvent event) -> event.enqueueWork(() -> {
-            var type = ModBlockEntities.WORLD_SIMULATOR.get();
-            ModBlocks.WORLD_SIMULATOR.get().setBlockEntity(
-                    WorldSimulatorBlockEntity.class, type, null, WorldSimulatorBlockEntity::tick);
-            appeng.api.upgrades.Upgrades.add(appeng.core.definitions.AEItems.SPEED_CARD,
-                    ModBlocks.WORLD_SIMULATOR.get(), WorldSimulatorBlockEntity.UPGRADE_SLOTS);
-            appeng.api.upgrades.Upgrades.add(appeng.core.definitions.AEItems.CAPACITY_CARD,
-                    ModBlocks.WORLD_SIMULATOR.get(), WorldSimulatorBlockEntity.UPGRADE_SLOTS);
-            appeng.api.upgrades.Upgrades.add(appeng.core.definitions.AEItems.CRAFTING_CARD,
-                    ModBlocks.WORLD_SIMULATOR.get(), 1);
-            appeng.blockentity.AEBaseBlockEntity.registerBlockEntityItem(type, ModItems.WORLD_SIMULATOR.get());
+            registerMachine(ModBlocks.WORLD_SIMULATOR.get(), ModBlockEntities.WORLD_SIMULATOR.get(),
+                    ModItems.WORLD_SIMULATOR.get());
+            registerMachine(ModBlocks.ENTROPY_CRYSTALLIZER.get(), ModBlockEntities.ENTROPY_CRYSTALLIZER.get(),
+                    ModItems.ENTROPY_CRYSTALLIZER.get());
+            Upgrades.add(AEItems.CAPACITY_CARD, ModBlocks.WORLD_SIMULATOR.get(), WorldSimulatorBlockEntity.UPGRADE_SLOTS);
         }));
         bus.addListener((ModConfigEvent.Loading event) -> configChanged(event));
         bus.addListener((ModConfigEvent.Reloading event) -> configChanged(event));
@@ -62,6 +71,21 @@ public final class WorldSimulatorContent {
             }
         });
         container.registerConfig(ModConfig.Type.SERVER, SPEC, "ae2lpt-world-simulator.toml");
+    }
+
+    private static void registerCapabilities(RegisterCapabilitiesEvent event,
+            BlockEntityType<WorldSimulatorBlockEntity> type) {
+        event.registerBlockEntity(AECapabilities.IN_WORLD_GRID_NODE_HOST, type, (machine, side) -> machine);
+        event.registerBlockEntity(Capabilities.Item.BLOCK, type, WorldSimulatorBlockEntity::getExposedItemHandler);
+        event.registerBlockEntity(Capabilities.Fluid.BLOCK, type, WorldSimulatorBlockEntity::fluidPort);
+    }
+
+    private static void registerMachine(WorldSimulatorBlock block, BlockEntityType<WorldSimulatorBlockEntity> type,
+            BlockItem item) {
+        block.setBlockEntity(WorldSimulatorBlockEntity.class, type, null, WorldSimulatorBlockEntity::tick);
+        Upgrades.add(AEItems.SPEED_CARD, block, WorldSimulatorBlockEntity.UPGRADE_SLOTS);
+        Upgrades.add(AEItems.CRAFTING_CARD, block, 1);
+        AEBaseBlockEntity.registerBlockEntityItem(type, item);
     }
 
     private static void configChanged(ModConfigEvent event) {

@@ -10,6 +10,7 @@
     "ae2lpt:crafting_ripper",
     "ae2lpt:omnidirectional_connector",
     "ae2lpt:loop_wireless_bridge_core",
-    "ae2lpt:loop_me_controller"
+    "ae2lpt:loop_me_controller",
+    "ae2lpt:entropy_crystallizer"
   ]
 }

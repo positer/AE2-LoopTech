@@ -31,6 +31,9 @@ public final class WorldSimulatorMenu extends AEBaseMenu implements IProgressPro
     public static final DeferredHolder<MenuType<?>, MenuType<WorldSimulatorMenu>> TYPE = MENUS.register(
             "loop_world_simulator", () -> MenuTypeBuilder.create(WorldSimulatorMenu::new, WorldSimulatorBlockEntity.class)
                     .buildUnregistered(Identifier.fromNamespaceAndPath(Ae2LightOptimizer.NAMESPACE, "loop_world_simulator")));
+    public static final DeferredHolder<MenuType<?>, MenuType<WorldSimulatorMenu>> CRYSTALLIZER_TYPE = MENUS.register(
+            "entropy_crystallizer", () -> MenuTypeBuilder.create(WorldSimulatorMenu::new, WorldSimulatorBlockEntity.class)
+                    .buildUnregistered(Identifier.fromNamespaceAndPath(Ae2LightOptimizer.NAMESPACE, "entropy_crystallizer")));
     public static final int TOGGLE_ACTIVE_OUTPUT = 6;
     public static final int FILL_INPUT = 7;
     public static final int DRAIN_OUTPUT = 8;
@@ -75,7 +78,7 @@ public final class WorldSimulatorMenu extends AEBaseMenu implements IProgressPro
         this.machine = machine;
         for (int slot = 0; slot < displayCounts.length; slot++) {
             int index = slot;
-            addSlot(new BulkSlot(slot), slot < WorldSimulatorBlockEntity.INPUT_SLOTS
+            addSlot(new BulkSlot(slot), slot < machine.inputSlots()
                     ? SlotSemantics.MACHINE_CRAFTING_GRID : SlotSemantics.MACHINE_OUTPUT);
             addDataSlot(new net.minecraft.world.inventory.DataSlot() {
                 @Override
@@ -94,6 +97,18 @@ public final class WorldSimulatorMenu extends AEBaseMenu implements IProgressPro
                     SlotSemantics.UPGRADE);
         }
         createPlayerInventorySlots(inventory);
+    }
+
+    public boolean isCrystallizer() {
+        return machine.isCrystallizer();
+    }
+
+    public GenericStack fluidTarget() {
+        return stockTarget(machine.inputSlots());
+    }
+
+    public ItemStack machineItem() {
+        return machine.getBlockState().getBlock().asItem().getDefaultInstance();
     }
 
     public GenericStack stockTarget(int slot) {
@@ -175,10 +190,10 @@ public final class WorldSimulatorMenu extends AEBaseMenu implements IProgressPro
             machine.toggleActiveOutput();
         } else if (id == TOGGLE_NETWORK) {
             machine.toggleNetworkInteraction();
-        } else if (id >= SET_ITEM_TARGET && id < SET_ITEM_TARGET + WorldSimulatorBlockEntity.INPUT_SLOTS) {
+        } else if (id >= SET_ITEM_TARGET && id < SET_ITEM_TARGET + machine.inputSlots()) {
             return machine.configureTarget(id - SET_ITEM_TARGET);
         } else if (id == SET_TANK_TARGET) {
-            return machine.configureTarget(WorldSimulatorBlockEntity.INPUT_SLOTS);
+            return machine.configureTarget(machine.inputSlots());
         } else if (id == CYCLE_REDSTONE) {
             machine.cycleRedstone();
         } else if (id == FILL_INPUT || id == DRAIN_OUTPUT) {
@@ -240,7 +255,7 @@ public final class WorldSimulatorMenu extends AEBaseMenu implements IProgressPro
         @Override
         public boolean mayPlace(ItemStack stack) {
             var current = machine.getInternalInventory().getStackInSlot(index);
-            return index < WorldSimulatorBlockEntity.INPUT_SLOTS && super.mayPlace(stack)
+            return index < machine.inputSlots() && super.mayPlace(stack)
                     && (current.getCount() <= current.getMaxStackSize() || ItemStack.isSameItemSameComponents(current, stack));
         }
 

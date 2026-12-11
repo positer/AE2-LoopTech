@@ -8,6 +8,9 @@
     },
     {
       "type": "ae2lpt:loop_controller"
+    },
+    {
+      "type": "ae2lpt:entropy_crystallizer"
     }
   ]
 }

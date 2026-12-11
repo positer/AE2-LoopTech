@@ -14,7 +14,6 @@ import appeng.client.gui.widgets.UpgradesPanel;
 import appeng.menu.SlotSemantics;
 import appeng.client.gui.Icon;
 import com.example.ae2lightoptimizer.world.WorldSimulatorMenu;
-import com.example.ae2lightoptimizer.world.WorldSimulatorBlockEntity;
 import java.text.NumberFormat;
 import java.util.ArrayList;
 import java.util.List;
@@ -43,6 +42,7 @@ final class WorldSimulatorScreen extends AEBaseScreen<WorldSimulatorMenu> {
         widgets.add("progressBar", new ProgressBar(menu, style.getImage("progressBar"), ProgressBar.Direction.VERTICAL) {
             @Override
             public void renderWidget(GuiGraphics graphics, int mouseX, int mouseY, float partialTick) {
+                if (menu.isCrystallizer() && isSideConfigurationOpen()) return;
                 progressTrack.dest(getX(), getY()).blit(graphics);
                 super.renderWidget(graphics, mouseX, mouseY, partialTick);
             }
@@ -82,7 +82,7 @@ final class WorldSimulatorScreen extends AEBaseScreen<WorldSimulatorMenu> {
                 () -> send(WorldSimulatorMenu.TOGGLE_NETWORK)));
 
         sides = new WorldSimulatorSidesScreen(this::backToSimulator, this::send,
-                () -> com.example.ae2lightoptimizer.block.ModBlocks.WORLD_SIMULATOR.get().asItem().getDefaultInstance());
+                menu::machineItem);
         sides.widgets.forEach((name, widget) -> widgets.add(name, widget));
     }
 
@@ -90,6 +90,7 @@ final class WorldSimulatorScreen extends AEBaseScreen<WorldSimulatorMenu> {
         if (isSideConfigurationOpen()) return;
         sides.setOpen(true);
         setSlotsHidden(SlotSemantics.MACHINE_CRAFTING_GRID, true);
+        if (menu.isCrystallizer()) setSlotsHidden(SlotSemantics.MACHINE_OUTPUT, true);
         setTextHidden("dialog_title", true);
     }
 
@@ -97,6 +98,7 @@ final class WorldSimulatorScreen extends AEBaseScreen<WorldSimulatorMenu> {
         if (!isSideConfigurationOpen()) return;
         sides.setOpen(false);
         setSlotsHidden(SlotSemantics.MACHINE_CRAFTING_GRID, false);
+        if (menu.isCrystallizer()) setSlotsHidden(SlotSemantics.MACHINE_OUTPUT, false);
         setTextHidden("dialog_title", false);
     }
 
@@ -202,7 +204,7 @@ final class WorldSimulatorScreen extends AEBaseScreen<WorldSimulatorMenu> {
         super.render(graphics, mouseX, mouseY, partialTick);
         int tank = tankAt(mouseX, mouseY);
         if (tank >= 0) {
-            var stock = tank == 0 ? menu.stockTarget(WorldSimulatorBlockEntity.INPUT_SLOTS) : null;
+            var stock = tank == 0 ? menu.fluidTarget() : null;
             var tooltip = tankTooltip(tank == 0 ? menu.fluidInput : menu.fluidOutput, menu.tankCapacity, stock);
             if (tank == 0) tooltip.add(tr("stock_target"));
             tooltip.add(tr("clear_tank_hint"));
@@ -238,19 +240,21 @@ final class WorldSimulatorScreen extends AEBaseScreen<WorldSimulatorMenu> {
         super.drawBG(graphics, x, y, mouseX, mouseY, partialTicks);
         // Match AE2's recessed slot frame, leaving the player and upgrades chrome native.
         var inputSlots = menu.getSlots(SlotSemantics.MACHINE_CRAFTING_GRID);
-        for (var slot : inputSlots) {
-            drawItemWell(graphics, x + slot.x - 1, y + slot.y - 1);
-        }
-        if (!inputSlots.isEmpty()) {
-            var topLeft = inputSlots.getFirst();
-            int left = x + topLeft.x - 2;
-            int top = y + topLeft.y - 1;
-            // A single quiet outer edge groups the three rows; the top/bottom line up with both tanks.
-            graphics.fill(left, top, left + 1, top + TANK_HEIGHT, RECESS_SHADOW);
-            graphics.fill(left + TANK_HEIGHT + 1, top, left + TANK_HEIGHT + 2, top + TANK_HEIGHT, RECESS_LIGHT);
-        }
-        for (var slot : menu.getSlots(SlotSemantics.MACHINE_OUTPUT)) {
-            drawItemWell(graphics, x + slot.x - 1, y + slot.y - 1);
+        if (!menu.isCrystallizer() || !isSideConfigurationOpen()) {
+            for (var slot : inputSlots) {
+                drawItemWell(graphics, x + slot.x - 1, y + slot.y - 1);
+            }
+            if (!menu.isCrystallizer() && !inputSlots.isEmpty()) {
+                var topLeft = inputSlots.getFirst();
+                int left = x + topLeft.x - 2;
+                int top = y + topLeft.y - 1;
+                // A single quiet outer edge groups the three rows; the top/bottom line up with both tanks.
+                graphics.fill(left, top, left + 1, top + TANK_HEIGHT, RECESS_SHADOW);
+                graphics.fill(left + TANK_HEIGHT + 1, top, left + TANK_HEIGHT + 2, top + TANK_HEIGHT, RECESS_LIGHT);
+            }
+            for (var slot : menu.getSlots(SlotSemantics.MACHINE_OUTPUT)) {
+                drawItemWell(graphics, x + slot.x - 1, y + slot.y - 1);
+            }
         }
         for (var semantic : List.of(SlotSemantics.PLAYER_INVENTORY, SlotSemantics.PLAYER_HOTBAR)) {
             for (var slot : menu.getSlots(semantic)) {
@@ -258,7 +262,7 @@ final class WorldSimulatorScreen extends AEBaseScreen<WorldSimulatorMenu> {
             }
         }
         if (!isSideConfigurationOpen()) {
-            var fluidTarget = menu.stockTarget(WorldSimulatorBlockEntity.INPUT_SLOTS);
+            var fluidTarget = menu.fluidTarget();
             if (menu.fluidInput == null && fluidTarget != null) {
                 drawTank(graphics, x + INPUT_X, y + TANK_Y, fluidTarget);
                 graphics.fill(x + INPUT_X + 1, y + TANK_Y + 1, x + INPUT_X + TANK_WIDTH - 1,

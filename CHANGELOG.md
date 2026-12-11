@@ -1,5 +1,17 @@
 # Changelog
 
+## 0.1.8
+
+### English
+
+- Added the Entropy Crystallizer. It uses Poincaré Recurrence Entropy to crystallize Ancient Debris from Netherite Scrap catalysts or turn Stone or Cobblestone into normal ores and Deepslate or Cobbled Deepslate into deepslate ores. JEI shows all three recipe groups.
+- Added nine output slots, separate input and output tanks, six-face automation, remembered input quantities, channel-free ME access and Crafting Card restock requests. The crystallizer and simulator refill before processing and attempt output on the completion tick.
+
+### 简体中文
+
+- 新增熵结晶器。它消耗庞加莱回归熵，以保留的下界合金碎片催化远古残骸，或消耗圆石或石头结晶出普通矿石，消耗深板岩或深板岩圆石结晶出深层矿石。三组配方可在 JEI 查看。
+- 支持九格输出、独立流体输入与输出、六面自动化、输入预设、无频道 ME 接入及合成卡补货。结晶器与世界合成模拟器在处理前补货，在完成当刻尝试输出。
+
 ## 0.1.7
 
 ### English

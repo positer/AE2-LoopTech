@@ -21,11 +21,14 @@ import appeng.util.inv.AppEngInternalInventory;
 import appeng.util.inv.FilteredInternalInventory;
 import appeng.util.inv.filter.IAEItemFilter;
 import com.example.ae2lightoptimizer.block.ModBlockEntities;
+import com.example.ae2lightoptimizer.block.ModBlocks;
+import com.example.ae2lightoptimizer.entropy.EntropyContent;
 import com.mojang.logging.LogUtils;
 import java.util.EnumMap;
 import java.util.List;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
+import net.minecraft.network.RegistryFriendlyByteBuf;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.Level;
@@ -47,6 +50,10 @@ public final class WorldSimulatorBlockEntity extends appeng.blockentity.grid.AEN
     private static final RelativeSide[] FACES = RelativeSide.values();
     private static final int ALL_FACES = (1 << Direction.values().length) - 1;
 
+    private final boolean crystallizer;
+    private EntropyCrystallization.Recipe crystalRecipe;
+    private ItemStack crystalDisplayInput = ItemStack.EMPTY;
+    private long lastParticleEmission = Long.MIN_VALUE;
     private final BulkInventory items = new BulkInventory();
     private final EnumMap<Direction, IItemHandler> sidedItems = new EnumMap<>(Direction.class);
     private final EnumMap<Direction, IFluidHandler> sidedFluids = new EnumMap<>(Direction.class);
@@ -54,9 +61,7 @@ public final class WorldSimulatorBlockEntity extends appeng.blockentity.grid.AEN
     private final IFluidHandler fluidPort = new FluidPort(null); // manual menu only
     public static final int UPGRADE_SLOTS = 4;
     private static final int[] CYCLE_LENGTH = {20, 10, 5, 3, 1};
-    private final IUpgradeInventory upgrades =
-            UpgradeInventories.forMachine(com.example.ae2lightoptimizer.block.ModBlocks.WORLD_SIMULATOR.get(),
-                    UPGRADE_SLOTS, this::upgradesChanged);
+    private final IUpgradeInventory upgrades;
     private final GenericStack[] targets = new GenericStack[INPUT_SLOTS + 1];
     private final MultiCraftingTracker[] orders = new MultiCraftingTracker[targets.length];
     private final IActionSource source = IActionSource.ofMachine(this);
@@ -104,9 +109,61 @@ public final class WorldSimulatorBlockEntity extends appeng.blockentity.grid.AEN
     }
 
     public WorldSimulatorBlockEntity(BlockPos pos, BlockState state) {
-        super(ModBlockEntities.WORLD_SIMULATOR.get(), pos, state);
+        this(pos, state, false);
+    }
+
+    public WorldSimulatorBlockEntity(BlockPos pos, BlockState state, boolean crystallizer) {
+        super(crystallizer ? ModBlockEntities.ENTROPY_CRYSTALLIZER.get() : ModBlockEntities.WORLD_SIMULATOR.get(), pos, state);
+        this.crystallizer = crystallizer;
+        var block = crystallizer ? ModBlocks.ENTROPY_CRYSTALLIZER.get() : ModBlocks.WORLD_SIMULATOR.get();
+        upgrades = UpgradeInventories.forMachine(block, UPGRADE_SLOTS, this::upgradesChanged);
         getMainNode().setIdlePowerUsage(0).addService(ICraftingRequester.class, this);
         for (int i = 0; i < orders.length; i++) orders[i] = new MultiCraftingTracker(this, 1);
+    }
+
+    public boolean isCrystallizer() {
+        return crystallizer;
+    }
+
+    public ItemStack crystallizerDisplayInput() {
+        return crystalDisplayInput;
+    }
+
+    public boolean claimCrystallizerParticleEmission() {
+        var level = getLevel();
+        if (level == null || !level.isClientSide()) return false;
+        long tick = level.getGameTime();
+        if (tick % 3 != 0 || tick == lastParticleEmission) return false;
+        lastParticleEmission = tick;
+        return true;
+    }
+
+    private void updateCrystalDisplay(ItemStack stack) {
+        if (!ItemStack.isSameItemSameComponents(crystalDisplayInput, stack)) {
+            crystalDisplayInput = stack.copyWithCount(1);
+            markForUpdate();
+        }
+    }
+
+    @Override
+    protected void writeToStream(RegistryFriendlyByteBuf buf) {
+        super.writeToStream(buf);
+        if (crystallizer) ItemStack.OPTIONAL_STREAM_CODEC.encode(buf, crystalDisplayInput);
+    }
+
+    @Override
+    protected boolean readFromStream(RegistryFriendlyByteBuf buf) {
+        boolean changed = super.readFromStream(buf);
+        if (crystallizer) crystalDisplayInput = ItemStack.OPTIONAL_STREAM_CODEC.decode(buf);
+        return changed;
+    }
+
+    public int inputSlots() {
+        return crystallizer ? 1 : INPUT_SLOTS;
+    }
+
+    private int targetSlots() {
+        return inputSlots() + 1;
     }
 
     @Override
@@ -119,10 +176,10 @@ public final class WorldSimulatorBlockEntity extends appeng.blockentity.grid.AEN
         if (side == null) return null;
         return sidedItems.computeIfAbsent(side, face -> new FilteredInternalInventory(items, new IAEItemFilter() {
             @Override public boolean allowInsert(InternalInventory inv, int slot, ItemStack stack) {
-                return slot < INPUT_SLOTS && !moving;
+                return slot < inputSlots() && !moving;
             }
             @Override public boolean allowExtract(InternalInventory inv, int slot, int amount) {
-                return slot == INPUT_SLOTS && !moving;
+                return slot >= inputSlots() && !moving;
             }
         }).toItemHandler());
     }
@@ -150,7 +207,7 @@ public final class WorldSimulatorBlockEntity extends appeng.blockentity.grid.AEN
     }
 
     public int capacityMultiplier() {
-        return 1 << upgrades.getInstalledUpgrades(AEItems.CAPACITY_CARD);
+        return crystallizer ? 1 : 1 << upgrades.getInstalledUpgrades(AEItems.CAPACITY_CARD);
     }
 
     public int tankCapacity() {
@@ -226,10 +283,10 @@ public final class WorldSimulatorBlockEntity extends appeng.blockentity.grid.AEN
     }
 
     public boolean configureTarget(int slot) {
-        if (slot < 0 || slot >= targets.length) return false;
+        if (slot < 0 || slot >= targetSlots()) return false;
         cancelOrder(slot);
-        targets[slot] = slot == INPUT_SLOTS ? tankContents(0)
-                : GenericStack.fromItemStack(items.getStackInSlot(slot));
+        var held = slot == inputSlots() ? tankContents(0) : GenericStack.fromItemStack(items.getStackInSlot(slot));
+        targets[slot] = crystallizer && java.util.Objects.equals(held, targets[slot]) ? null : held;
         setChanged();
         return true;
     }
@@ -252,13 +309,13 @@ public final class WorldSimulatorBlockEntity extends appeng.blockentity.grid.AEN
     private int requestedAmount(int slot, AEKey key, long limit) {
         var target = targets[slot];
         if (target == null || !target.what().equals(key)) return 0;
-        if (slot == INPUT_SLOTS && key instanceof AEFluidKey) {
+        if (slot == inputSlots() && key instanceof AEFluidKey) {
             var held = tankContents(0);
             if (held != null && !key.matches(held)) return 0;
             return (int) Math.max(0, Math.min(limit, Math.min(target.amount(), tankCapacity())
                     - GenericStack.getStackSizeOrZero(held)));
         }
-        if (!(key instanceof AEItemKey item) || slot == INPUT_SLOTS) return 0;
+        if (!(key instanceof AEItemKey item) || slot == inputSlots()) return 0;
         var held = items.getStackInSlot(slot);
         if (!held.isEmpty() && !item.equals(AEItemKey.of(held))) return 0;
         int capacity = item.toStack().getMaxStackSize() * capacityMultiplier();
@@ -266,7 +323,7 @@ public final class WorldSimulatorBlockEntity extends appeng.blockentity.grid.AEN
     }
 
     private void acceptStock(int slot, AEKey key, int amount) {
-        if (slot == INPUT_SLOTS) {
+        if (slot == inputSlots()) {
             setFluid(0, ((AEFluidKey) key).toStack(getFluid(0).getAmount() + amount));
         } else {
             items.setItemDirect(slot, ((AEItemKey) key).toStack(items.getStackInSlot(slot).getCount() + amount));
@@ -274,11 +331,12 @@ public final class WorldSimulatorBlockEntity extends appeng.blockentity.grid.AEN
     }
 
     private void exportToNetwork(MEStorage storage) {
-        var output = items.getStackInSlot(INPUT_SLOTS);
-        if (!output.isEmpty()) {
+        for (int slot = inputSlots(); slot < items.size(); slot++) {
+            var output = items.getStackInSlot(slot);
+            if (output.isEmpty()) continue;
             int accepted = (int) storage.insert(AEItemKey.of(output), output.getCount(), Actionable.MODULATE, source);
             if (accepted > 0) {
-                items.setItemDirect(INPUT_SLOTS, output.copyWithCount(output.getCount() - accepted));
+                items.setItemDirect(slot, output.copyWithCount(output.getCount() - accepted));
             }
         }
         var fluid = getFluid(1);
@@ -299,10 +357,9 @@ public final class WorldSimulatorBlockEntity extends appeng.blockentity.grid.AEN
             int missing = requestedAmount(slot, key, target.amount());
             if (missing == 0) continue;
             var tracker = orders[slot];
-            if (!tracker.getRequestedJobs().isEmpty()) continue;
             int extracted = (int) storage.extract(key, missing, Actionable.MODULATE, source);
             if (extracted > 0) acceptStock(slot, key, extracted);
-            if (crafting != null && missing > extracted && crafting.isCraftable(key)) {
+            if (crafting != null && missing > extracted && tracker.getRequestedJobs().isEmpty() && crafting.isCraftable(key)) {
                 tracker.handleCrafting(0, key, missing - extracted, level, crafting, source);
                 setChanged();
             }
@@ -354,15 +411,7 @@ public final class WorldSimulatorBlockEntity extends appeng.blockentity.grid.AEN
             // Make room for this tick's batch, including when an output slot was full.
             flushOutputs(level, storage);
 
-            refreshPlan(level);
-            if (plan != null && ++work >= cycleTicks()) {
-                boolean crafted = finish(plan);
-                work = 0;
-                if (crafted) {
-                    dirty = true;
-                    flushOutputs(level, storage);
-                }
-            }
+            if (process(level)) flushOutputs(level, storage);
         } finally {
             moving = false;
             if (ioChanged) {
@@ -370,9 +419,48 @@ public final class WorldSimulatorBlockEntity extends appeng.blockentity.grid.AEN
                 setChanged();
             }
         }
-        if (getBlockState().getValue(WorldSimulatorBlock.ACTIVE) != (plan != null)) {
-            level.setBlock(worldPosition, getBlockState().setValue(WorldSimulatorBlock.ACTIVE, plan != null), 3);
+        boolean running = crystallizer ? crystalRecipe != null : plan != null;
+        if (getBlockState().getValue(WorldSimulatorBlock.ACTIVE) != running) {
+            level.setBlock(worldPosition, getBlockState().setValue(WorldSimulatorBlock.ACTIVE, running), 3);
         }
+    }
+
+    private boolean process(ServerLevel level) {
+        if (crystallizer) return crystallize(level);
+
+        refreshPlan(level);
+        if (plan == null || ++work < cycleTicks()) return false;
+        work = 0;
+        boolean crafted = finish(plan);
+        if (crafted) dirty = true;
+        return crafted;
+    }
+
+    private boolean crystallize(ServerLevel level) {
+        var input = items.getStackInSlot(EntropyCrystallization.INPUT_SLOT);
+        var fluid = getFluid(0);
+        var recipe = EntropyCrystallization.Recipe.forInput(input);
+        int limit = recipe == null ? 0 : Math.min(input.getCount(), fluid.getAmount() / recipe.entropyPerUnit());
+        if (limit == 0 || !EntropyContent.key().matches(tankContents(0))) {
+            recipe = null;
+            limit = 0;
+        }
+        if (recipe != null) {
+            limit = Math.min(limit, recipe.capacity(items));
+            if (limit == 0) recipe = null;
+        }
+        if (recipe != crystalRecipe || recipe == null) work = 0;
+        crystalRecipe = recipe;
+        updateCrystalDisplay(recipe == null ? ItemStack.EMPTY : input);
+        if (recipe == null || ++work < cycleTicks()) return false;
+
+        work = 0;
+        recipe.produce(items, limit, level.getRandom());
+        setFluid(0, fluid.copyWithAmount(fluid.getAmount() - limit * recipe.entropyPerUnit()));
+        if (recipe.consumesItem()) {
+            items.setItemDirect(EntropyCrystallization.INPUT_SLOT, input.copyWithCount(input.getCount() - limit));
+        }
+        return true;
     }
 
     private void flushOutputs(ServerLevel level, MEStorage storage) {
@@ -382,7 +470,11 @@ public final class WorldSimulatorBlockEntity extends appeng.blockentity.grid.AEN
     }
 
     private boolean hasOutput() {
-        return !items.getStackInSlot(INPUT_SLOTS).isEmpty() || !getFluid(1).isEmpty();
+        if (!getFluid(1).isEmpty()) return true;
+        for (int slot = inputSlots(); slot < items.size(); slot++) {
+            if (!items.getStackInSlot(slot).isEmpty()) return true;
+        }
+        return false;
     }
 
     private void refreshPlan(ServerLevel level) {
@@ -498,32 +590,37 @@ public final class WorldSimulatorBlockEntity extends appeng.blockentity.grid.AEN
     }
 
     private void exportTo(NeighborPorts ports, Direction targetSide) {
-        var item = items.getStackInSlot(INPUT_SLOTS);
-        if (!item.isEmpty()) {
-            var storage = ports.items().getCapability();
-            if (storage != null && storage.getSlots() > 0) {
-                int remaining = item.getCount();
-                int slots = storage.getSlots(), face = targetSide.ordinal();
-                int start = Math.floorMod(pushCursor[face], slots);
-                for (int j = 0; j < slots && remaining > 0; j++) {
-                    int slot = (int) (((long) start + j) % slots);
-                    pushCursor[face] = (slot + 1) % slots;
-                    int offered = Math.min(remaining, item.getMaxStackSize());
-                    var leftover = storage.insertItem(slot, item.copyWithCount(offered), false);
-                    remaining -= offered - Math.clamp(leftover.getCount(), 0, offered);
-                }
-                if (remaining < item.getCount()) items.setItemDirect(INPUT_SLOTS, item.copyWithCount(remaining));
+        var storage = ports.items().getCapability();
+        if (storage != null && storage.getSlots() > 0) {
+            for (int slot = inputSlots(); slot < items.size(); slot++) {
+                pushItem(storage, targetSide, slot);
             }
         }
         var fluid = getFluid(1);
         if (!fluid.isEmpty()) {
-            var storage = ports.fluids().getCapability();
-            if (storage != null) {
-                int accepted = Math.clamp(storage.fill(fluid.copy(), IFluidHandler.FluidAction.EXECUTE),
+            var fluidStorage = ports.fluids().getCapability();
+            if (fluidStorage != null) {
+                int accepted = Math.clamp(fluidStorage.fill(fluid.copy(), IFluidHandler.FluidAction.EXECUTE),
                         0, fluid.getAmount());
                 if (accepted > 0) setFluid(1, fluid.copyWithAmount(fluid.getAmount() - accepted));
             }
         }
+    }
+
+    private void pushItem(IItemHandler storage, Direction targetSide, int outputSlot) {
+        var item = items.getStackInSlot(outputSlot);
+        if (item.isEmpty()) return;
+        int remaining = item.getCount();
+        int slots = storage.getSlots(), face = targetSide.ordinal();
+        int start = Math.floorMod(pushCursor[face], slots);
+        for (int j = 0; j < slots && remaining > 0; j++) {
+            int slot = (int) (((long) start + j) % slots);
+            pushCursor[face] = (slot + 1) % slots;
+            int offered = Math.min(remaining, item.getMaxStackSize());
+            var leftover = storage.insertItem(slot, item.copyWithCount(offered), false);
+            remaining -= offered - Math.clamp(leftover.getCount(), 0, offered);
+        }
+        if (remaining < item.getCount()) items.setItemDirect(outputSlot, item.copyWithCount(remaining));
     }
 
     @Override
