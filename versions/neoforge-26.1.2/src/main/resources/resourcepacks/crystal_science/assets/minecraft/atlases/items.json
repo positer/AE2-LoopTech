@@ -12,6 +12,9 @@
       "permutations": {
         "ae2lt_silver": "ae2lpt:palette/loop_silver"
       }
+    },
+    {
+      "type": "ae2lpt:purified_loop_crystal"
     }
   ]
 }

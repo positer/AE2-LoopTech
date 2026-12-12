@@ -14,7 +14,7 @@ With AE2 Gravity Tech on 1.21.1, a formed Loop Integration Hub can house a Twin-
 
 ### Loop Crystals and materials
 
-Loop Crystal items, fragments, powder, purified crystals, circuit boards and processors use an animated silver highlight.
+Loop Crystal items, fragments, powder, purified crystals, circuit boards and processors use an animated silver highlight. Purified crystals reference the texture supplied by the installed AE2 Crystal Science mod, and LoopTech adds the synchronized silver sweep at client resource load time; no copy of that texture is bundled.
 
 - Combine four Loop Crystal Fragments in any arrangement to make one Loop Crystal. Break down one crystal to recover four fragments. A second recipe alternates four Certus Quartz Crystals in the corners and four Loop Crystal Fragments on the edges of a crafting grid, with the center empty, to make four Loop Crystals.
 - Arrange four Loop Crystals in a 2×2 square to make a Loop Crystal Block. Process a crystal in an Inscriber to make Loop Crystal Powder. Create milling and Mekanism crushing also produce the powder when available.

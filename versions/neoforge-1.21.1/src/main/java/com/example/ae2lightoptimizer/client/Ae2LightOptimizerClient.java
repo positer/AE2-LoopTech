@@ -63,6 +63,7 @@ public final class Ae2LightOptimizerClient {
         modEventBus.addListener(HubControllerMeshSprite::register);
         modEventBus.addListener(LoopControllerSprite::register);
         modEventBus.addListener(RecurrenceEntropyRecrystallizerSprites::register);
+        modEventBus.addListener(PurifiedLoopCrystalSprite::register);
         modEventBus.addListener(RecurrenceEntropyRecrystallizerParticle::register);
         modEventBus.addListener(RecurrenceEntropyRecrystallizerRenderer::register);
         modEventBus.addListener(OmniPulseParticle::register);
