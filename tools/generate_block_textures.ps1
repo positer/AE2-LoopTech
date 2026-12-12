@@ -1,5 +1,6 @@
 param(
-    [string]$WorkspaceRoot = (Split-Path -Parent $PSScriptRoot)
+    [string]$WorkspaceRoot = (Split-Path -Parent $PSScriptRoot),
+    [switch]$IconOnly
 )
 
 $ErrorActionPreference = 'Stop'
@@ -106,60 +107,46 @@ function Assert-RotationalSymmetry {
     }
 }
 
-function New-PointArray {
-    param([object[]]$Coordinates)
-    $points = [System.Drawing.Point[]]::new($Coordinates.Count)
-    for ($index = 0; $index -lt $Coordinates.Count; $index++) {
-        $points[$index] = [System.Drawing.Point]::new(
-            [int]$Coordinates[$index][0], [int]$Coordinates[$index][1])
-    }
-    Write-Output -NoEnumerate $points
-}
+function New-LoopCrystalIcon {
+    param([string]$SpritePath)
 
-function New-RingBlockIcon {
-    param($FaceTexture)
-
-    $bitmap = [System.Drawing.Bitmap]::new(64, 64, [System.Drawing.Imaging.PixelFormat]::Format32bppArgb)
-    $graphics = [System.Drawing.Graphics]::FromImage($bitmap)
-    $graphics.Clear([System.Drawing.Color]::Transparent)
-    $graphics.CompositingMode = [System.Drawing.Drawing2D.CompositingMode]::SourceOver
-    $graphics.CompositingQuality = [System.Drawing.Drawing2D.CompositingQuality]::HighSpeed
-    $graphics.InterpolationMode = [System.Drawing.Drawing2D.InterpolationMode]::NearestNeighbor
-    $graphics.PixelOffsetMode = [System.Drawing.Drawing2D.PixelOffsetMode]::Half
-    $graphics.SmoothingMode = [System.Drawing.Drawing2D.SmoothingMode]::None
-
-    # DrawImage maps the square 16x16 source onto three contiguous isometric faces.
-    # The texture faces themselves form the silhouette, with no added cube outline.
-    [System.Drawing.Point[]]$topFace = New-PointArray @(@(32, 5), @(58, 19), @(6, 19))
-    [System.Drawing.Point[]]$leftFace = New-PointArray @(@(6, 19), @(32, 33), @(6, 45))
-    [System.Drawing.Point[]]$rightFace = New-PointArray @(@(32, 33), @(58, 19), @(32, 59))
-    $sourceRectangle = [System.Drawing.Rectangle]::new(0, 0, 16, 16)
-    $graphics.DrawImage($FaceTexture, $topFace, $sourceRectangle, [System.Drawing.GraphicsUnit]::Pixel)
-    $graphics.DrawImage($FaceTexture, $leftFace, $sourceRectangle, [System.Drawing.GraphicsUnit]::Pixel)
-    $graphics.DrawImage($FaceTexture, $rightFace, $sourceRectangle, [System.Drawing.GraphicsUnit]::Pixel)
-
-    $topLight = [System.Drawing.SolidBrush]::new([System.Drawing.Color]::FromArgb(38, 210, 245, 255))
-    $leftShade = [System.Drawing.SolidBrush]::new([System.Drawing.Color]::FromArgb(62, 0, 12, 18))
-    $graphics.FillPolygon($topLight, (New-PointArray @(@(32, 5), @(58, 19), @(32, 33), @(6, 19))))
-    $graphics.FillPolygon($leftShade, (New-PointArray @(@(6, 19), @(32, 33), @(32, 59), @(6, 45))))
-
-    $leftShade.Dispose()
-    $topLight.Dispose()
-    $graphics.Dispose()
-
-    # The icon border belongs to the square PNG viewport, not the cube silhouette.
-    # Shrink the cube into a safe area, then draw a continuous four-sided frame.
     $framed = [System.Drawing.Bitmap]::new(64, 64, [System.Drawing.Imaging.PixelFormat]::Format32bppArgb)
-    $frameGraphics = [System.Drawing.Graphics]::FromImage($framed)
-    $frameGraphics.Clear([System.Drawing.Color]::Transparent)
-    $frameGraphics.InterpolationMode = [System.Drawing.Drawing2D.InterpolationMode]::NearestNeighbor
-    $frameGraphics.PixelOffsetMode = [System.Drawing.Drawing2D.PixelOffsetMode]::Half
-    $frameGraphics.SmoothingMode = [System.Drawing.Drawing2D.SmoothingMode]::None
-    $frameGraphics.DrawImage(
-        $bitmap,
-        [System.Drawing.Rectangle]::new(6, 6, 52, 52),
-        [System.Drawing.Rectangle]::new(0, 0, 64, 64),
-        [System.Drawing.GraphicsUnit]::Pixel)
+    $background = [System.Drawing.ColorTranslator]::FromHtml('#0B1119')
+    for ($y = 0; $y -lt 64; $y++) {
+        for ($x = 0; $x -lt 64; $x++) { $framed.SetPixel($x, $y, $background) }
+    }
+
+    # Copy the fourth 16x16 animation frame verbatim at 3x, without interpolation.
+    $sheet = [System.Drawing.Bitmap]::new($SpritePath)
+    try {
+        if ($sheet.Width -ne 16 -or $sheet.Height -lt 64) { throw "Unexpected Loop Crystal sheet: $SpritePath" }
+        for ($y = 0; $y -lt 48; $y++) {
+            for ($x = 0; $x -lt 48; $x++) {
+                $pixel = $sheet.GetPixel([Math]::Floor($x / 3), 48 + [Math]::Floor($y / 3))
+                if ($pixel.A -gt 0) { $framed.SetPixel(7 + $x, 6 + $y, $pixel) }
+            }
+        }
+    } finally { $sheet.Dispose() }
+
+    # The gap between AE2 and LPT clears the lowest three pixels of the crystal.
+    $letters = @(
+        '011110/110011/110011/111111/110011/110011',
+        '111111/110000/110000/111110/110000/111111',
+        '111110/000011/000011/011110/110000/111111',
+        '110000/110000/110000/110000/110000/111111',
+        '111110/110011/110011/111110/110000/110000',
+        '111111/001100/001100/001100/001100/001100'
+    )
+    for ($i = 0; $i -lt $letters.Count; $i++) {
+        $rows = $letters[$i].Split('/')
+        $left = if ($i -lt 3) { 7 + 8 * $i } else { 35 + 8 * ($i - 3) }
+        $ink = if ($i -lt 3) { '#F4F8FF' } else { '#62F5DF' }
+        for ($y = 0; $y -lt $rows.Count; $y++) {
+            for ($x = 0; $x -lt 6; $x++) {
+                if ($rows[$y][$x] -eq '1') { Set-Pixel $framed ($left + $x) (52 + $y) $ink }
+            }
+        }
+    }
 
     $viewportLayers = @(
         @{ Inset = 0; Color = '#11181e' },
@@ -179,10 +166,18 @@ function New-RingBlockIcon {
         }
     }
 
-    $frameGraphics.Dispose()
-    $bitmap.Dispose()
     return $framed
 }
+
+foreach ($version in @('neoforge-1.21.1', 'neoforge-26.1.2')) {
+    $resources = Join-Path $WorkspaceRoot "versions\$version\src\main\resources"
+    $icon = New-LoopCrystalIcon (Join-Path $resources 'assets/ae2lpt/textures/item/loop_crystal.png')
+    try {
+        $icon.Save((Join-Path $resources 'ae2lightoptimizer.png'), [System.Drawing.Imaging.ImageFormat]::Png)
+    } finally { $icon.Dispose() }
+}
+Write-Output 'Assembled both 64x64 AE2LPT icons from the original Loop Crystal sprite.'
+if ($IconOnly) { return }
 
 $textures = @{
     'recipe_ring_solver_terminal.png' = (New-RingTexture $false)
@@ -194,22 +189,16 @@ $textures = @{
 Assert-RotationalSymmetry $textures['supercomputing_crafting_optimizer_interface.png'] 'Offline supercomputer texture'
 Assert-RotationalSymmetry $textures['supercomputing_crafting_optimizer_interface_connected.png'] 'Connected supercomputer texture'
 
-$modIcon = New-RingBlockIcon $textures['recipe_ring_solver_terminal_connected.png']
-
 foreach ($version in @('neoforge-1.21.1', 'neoforge-26.1.2')) {
     $target = Join-Path $WorkspaceRoot "versions\$version\src\main\resources\assets\ae2lpt\textures\block"
     New-Item -ItemType Directory -Force -Path $target | Out-Null
     foreach ($entry in $textures.GetEnumerator()) {
         $entry.Value.Save((Join-Path $target $entry.Key), [System.Drawing.Imaging.ImageFormat]::Png)
     }
-    $modIcon.Save(
-        (Join-Path $WorkspaceRoot "versions\$version\src\main\resources\ae2lightoptimizer.png"),
-        [System.Drawing.Imaging.ImageFormat]::Png)
 }
 
-$modIcon.Dispose()
 foreach ($bitmap in $textures.Values) {
     $bitmap.Dispose()
 }
 
-Write-Output 'Generated four opaque 16x16 block textures and one bordered 64x64 isometric mod icon for both maintained versions.'
+Write-Output 'Generated four opaque 16x16 block textures for both maintained versions.'

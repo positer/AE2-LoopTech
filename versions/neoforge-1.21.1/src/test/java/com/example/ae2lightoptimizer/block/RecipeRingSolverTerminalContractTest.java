@@ -67,13 +67,20 @@ class RecipeRingSolverTerminalContractTest {
     }
 
     @Test
-    void usesTheBorderedIsometricRingTerminalAsTheModIcon() throws IOException {
+    void usesTheOriginalLoopCrystalFrameAsTheModIcon() throws IOException {
         String metadata = Files.readString(Path.of("src/main/resources/META-INF/neoforge.mods.toml"));
         assertTrue(metadata.contains("logoFile=\"ae2lightoptimizer.png\""));
         var icon = ImageIO.read(Path.of("src/main/resources/ae2lightoptimizer.png").toFile());
         assertNotNull(icon);
         assertEquals(64, icon.getWidth());
         assertEquals(64, icon.getHeight());
+        var sheet = ImageIO.read(Path.of("src/main/resources/assets/ae2lpt/textures/item/loop_crystal.png").toFile());
+        for (int y = 0; y < 48; y++) {
+            for (int x = 0; x < 48; x++) {
+                int pixel = sheet.getRGB(x / 3, 48 + y / 3);
+                if ((pixel >>> 24) != 0) assertEquals(pixel, icon.getRGB(7 + x, 6 + y));
+            }
+        }
         for (int offset = 0; offset < 64; offset++) {
             assertTrue((icon.getRGB(offset, 0) >>> 24) != 0);
             assertTrue((icon.getRGB(offset, 63) >>> 24) != 0);

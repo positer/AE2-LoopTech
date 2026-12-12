@@ -1,5 +1,7 @@
 # AE2 LoopTech (AE2LpT) · 应用能源：循环科技
 
+![AE2LPT · 循环水晶](versions/neoforge-1.21.1/src/main/resources/ae2lightoptimizer.png)
+
 ## English
 
 AE2 LoopTech adds programmable factories, cross-dimensional ME connections, shared storage cells and cyclic crafting to Applied Energistics 2. Start with a powered ME network and attach a terminal to request crafting or inspect storage. A small network can run on an Energy Acceptor and cables. Machines that need a channel still follow AE2’s allocation rules.

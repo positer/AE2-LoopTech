@@ -507,7 +507,7 @@ Each version contains block states keyed by `connected=false/true`, offline and 
 - `supercomputing_crafting_optimizer_interface`
 - `crafting_ripper`
 
-Each version also packages the same root-level `ae2lightoptimizer.png`: a transparent 64x64 isometric three-face render of the connected ring terminal, inset within a fully closed square PNG viewport frame. The four-layer frame uses dark steel, metal-grey, cyan signal, and a dark inner edge; all four outer image edges are pixel-opaque while the interior retains transparency. `META-INF/neoforge.mods.toml` binds it as the NeoForge `logoFile`.
+两代 NeoForge 的 `META-INF/neoforge.mods.toml` 均用 `logoFile` 指向包根目录的 `ae2lightoptimizer.png`。64×64 简介图取自 `assets/ae2lpt/textures/item/loop_crystal.png` 的第 4 帧，逐像素放大 3 倍，沿用青色方框并在底部标注 AE2LPT。
 
 Each version contains 76 recipe JSON files: three machine recipes, the Loop Card recipe, eight Loop Crystal recipes, and 64 Loop Storage recipes/declarations. The Loop Storage set contains the original 32 stationary recipes, two shapeless portable recipes for each of ten finite tiers, one cell-based infinite portable recipe, and eleven native disassembly declarations. The infinite portable tier intentionally has no housing-plus-core recipe because no infinite core exists. The 1.21.1 adapter uses object-form ingredients and `ae2:chest`, while 26.1.2 uses string-form ingredients and `ae2:me_chest`; structured tests lock both layouts and ingredient IDs.
 
@@ -541,7 +541,7 @@ English pages are canonical and Chinese pages mirror the same path under `_zh_cn
 - `shared/src/main/.../storage/PortableEnergyMath.java`: API-free immutable FE debit and conversion arithmetic used by both adapters.
 - `shared/src/test/.../crafting/CraftingRipperResourceTest.java`: exact shaped/shapeless inputs, native-card shell/alpha preservation and two-state grid geometry.
 
-- `tools/generate_block_textures.ps1`: deterministic generator for both blocks' offline and connected textures plus the 64x64 isometric ring-terminal mod icon and its pixel-exact square viewport frame. The icon's three contiguous material faces have lighting only and no added cube outline or seam strokes. The generator also enforces strict 90-degree pixel-rotation symmetry for the optimizer faces.
+- `tools/generate_block_textures.ps1` 生成两类机器的离线和联网材质，并校验优化器的四向旋转对称性。加 `-IconOnly` 时只从两版各自的循环水晶原图组装模组图标。
 - `tools/generate_loop_storage_assets.ps1`: verifies the ten supplied core hashes, copies those PNG bytes unchanged into both adapters, performs only the requested strict RGB LUT substitutions against pinned AE2 cell PNGs, writes item resources, and copies the matching native AE2 drive models unchanged.
 - `tools/StrictPngRecolor.java`: decodes a source PNG from the pinned AE2 JAR, preserves alpha and coordinates, applies only an explicit source-RGB-to-target-RGB table, and rejects any required opaque source color that lacks a mapping.
 - `tools/generate_loop_storage_recipes.ps1`: emits each generation's native ingredient shape, 53 acquisition recipes, eleven portable disassembly declarations, and the data-driven 64-core explosion transform.
