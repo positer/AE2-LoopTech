@@ -63,9 +63,9 @@ public final class WorldRecipeCatalog {
             return total;
         }
 
-        Plan plan(ItemStack[] inputs, ItemStack output, FluidStack incoming, FluidStack outgoing, int multiplier) {
+        Plan plan(ItemStack[] inputs, ItemStack output, FluidStack incoming, FluidStack outgoing, int multiplier, boolean direct) {
             int limit = MAX_INPUT_ITEMS;
-            if (!result.isEmpty()) {
+            if (!direct && !result.isEmpty()) {
                 if (!output.isEmpty() && (prepareResult != null || !ItemStack.isSameItemSameComponents(output, result))) {
                     return null;
                 }
@@ -81,11 +81,11 @@ public final class WorldRecipeCatalog {
                 }
                 fluid = returnFluid ? incoming.copyWithAmount(1000)
                         : fluidOutput == null ? FluidStack.EMPTY : new FluidStack(fluidOutput, 1000);
-                if (!fluid.isEmpty() && !outgoing.isEmpty() && !FluidStack.isSameFluidSameComponents(fluid, outgoing)) {
+                if (!direct && !fluid.isEmpty() && !outgoing.isEmpty() && !FluidStack.isSameFluidSameComponents(fluid, outgoing)) {
                     return null;
                 }
                 limit = Math.min(limit, incoming.getAmount() / 1000);
-                if (!fluid.isEmpty()) {
+                if (!direct && !fluid.isEmpty()) {
                     limit = Math.min(limit,
                             (WorldSimulatorBlockEntity.TANK_CAPACITY * multiplier - outgoing.getAmount()) / 1000);
                 }
@@ -125,6 +125,17 @@ public final class WorldRecipeCatalog {
             var allocation = BatchAllocation.maximum(stock, demands, limit);
             return allocation == null ? null : new Plan(this, allocation, fluid);
         }
+    }
+
+    // AE2's native counter wraps every 100 pairs within a millisecond. Keep pairs distinct
+    // even when a bulk operation or a loop ticker completes more than that on the server thread.
+    private static long lastPairFrequency;
+
+    private static void assignPairFrequency(ItemStack pair) {
+        QuantumBridgeBlockEntity.assignFrequency(pair);
+        var component = appeng.api.ids.AEComponents.ENTANGLED_SINGULARITY_ID;
+        lastPairFrequency = Math.max(lastPairFrequency + 1, pair.getOrDefault(component, 0L));
+        pair.set(component, lastPairFrequency);
     }
 
     static void invalidate(OnDatapackSyncEvent event) {
@@ -264,7 +275,7 @@ public final class WorldRecipeCatalog {
             requirements.add(new Requirement(stack -> stack.is(EXPLOSIVES), true));
             return new Entry(id, 0, requirements, null, null, false, output,
                     AEItems.QUANTUM_ENTANGLED_SINGULARITY.is(output) && output.getCount() > 1
-                            ? QuantumBridgeBlockEntity::assignFrequency : null);
+                            ? WorldRecipeCatalog::assignPairFrequency : null);
         }
         return circumstance.isFluid() ? new Entry(id, 0, requirements,
                 fluid -> circumstance.isFluid(fluid.defaultFluidState()), null, true, output, null) : null;

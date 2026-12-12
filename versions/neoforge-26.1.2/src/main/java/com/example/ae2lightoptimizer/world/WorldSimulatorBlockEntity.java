@@ -25,6 +25,7 @@ import com.example.ae2lightoptimizer.block.ModBlocks;
 import com.example.ae2lightoptimizer.entropy.EntropyContent;
 import com.mojang.logging.LogUtils;
 import java.util.EnumMap;
+import java.util.LinkedList;
 import java.util.List;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
@@ -85,6 +86,8 @@ public final class WorldSimulatorBlockEntity extends appeng.blockentity.grid.AEN
     private final GenericStack[] targets = new GenericStack[INPUT_SLOTS + 1];
     private final MultiCraftingTracker[] orders = new MultiCraftingTracker[targets.length];
     private final IActionSource source = IActionSource.ofMachine(this);
+    // One committed batch at most. Retain actual keys (including frequencies) across retries.
+    private final List<GenericStack> pendingOutputs = new LinkedList<>();
     private boolean networkInteraction;
     private int work;
     private int exportFaces = ALL_FACES;
@@ -94,15 +97,15 @@ public final class WorldSimulatorBlockEntity extends appeng.blockentity.grid.AEN
     private PlanInputs planInputs;
 
     private record PlanInputs(ItemStack[] items, ItemStack output, FluidStack fluidIn, FluidStack fluidOut,
-            int multiplier) {
+            int multiplier, boolean direct) {
         PlanInputs snapshot() {
             var copies = new ItemStack[items.length];
             for (int i = 0; i < items.length; i++) copies[i] = items[i].copy();
-            return new PlanInputs(copies, output.copy(), fluidIn.copy(), fluidOut.copy(), multiplier);
+            return new PlanInputs(copies, output.copy(), fluidIn.copy(), fluidOut.copy(), multiplier, direct);
         }
 
         boolean sameAs(PlanInputs other) {
-            if (other == null || multiplier != other.multiplier || !ItemStack.matches(output, other.output)
+            if (other == null || direct != other.direct || multiplier != other.multiplier || !ItemStack.matches(output, other.output)
                     || !sameFluid(fluidIn, other.fluidIn) || !sameFluid(fluidOut, other.fluidOut)) {
                 return false;
             }
@@ -408,8 +411,10 @@ public final class WorldSimulatorBlockEntity extends appeng.blockentity.grid.AEN
             if (enabled) {
                 if (storage != null) refillFromNetwork(level, grid, storage);
                 // Pulling ingredients may have freed storage space for a previously rejected batch.
-                if (!networkInteraction || storage != null && hasOutput()) flushOutputs(level, storage);
-                if (process(level)) flushOutputs(level, storage);
+                if (!networkInteraction || storage != null && (hasOutput() || !pendingOutputs.isEmpty())) {
+                    flushOutputs(level, storage);
+                }
+                if (pendingOutputs.isEmpty() && process(level, storage != null)) flushOutputs(level, storage);
             }
         } finally {
             transferring = false;
@@ -418,16 +423,16 @@ public final class WorldSimulatorBlockEntity extends appeng.blockentity.grid.AEN
                 setChanged();
             }
         }
-        boolean running = enabled && (crystallizer ? crystalRecipe != null : plan != null);
+        boolean running = enabled && pendingOutputs.isEmpty() && (crystallizer ? crystalRecipe != null : plan != null);
         if (getBlockState().getValue(WorldSimulatorBlock.ACTIVE) != running) {
             level.setBlock(worldPosition, getBlockState().setValue(WorldSimulatorBlock.ACTIVE, running), 3);
         }
     }
 
-    private boolean process(ServerLevel level) {
-        if (crystallizer) return crystallize(level);
+    private boolean process(ServerLevel level, boolean direct) {
+        if (crystallizer) return crystallize(level, direct);
 
-        refreshPlan(level);
+        refreshPlan(level, direct);
         if (plan == null || ++work < cycleTicks()) return false;
         work = 0;
         boolean crafted = finish(plan);
@@ -435,7 +440,7 @@ public final class WorldSimulatorBlockEntity extends appeng.blockentity.grid.AEN
         return crafted;
     }
 
-    private boolean crystallize(ServerLevel level) {
+    private boolean crystallize(ServerLevel level, boolean direct) {
         var input = items.getStackInSlot(EntropyCrystallization.INPUT_SLOT);
         var fluid = getFluid(0);
         var recipe = EntropyCrystallization.Recipe.forInput(input);
@@ -444,7 +449,7 @@ public final class WorldSimulatorBlockEntity extends appeng.blockentity.grid.AEN
             recipe = null;
             limit = 0;
         }
-        if (recipe != null) {
+        if (!direct && recipe != null) {
             limit = Math.min(limit, recipe.capacity(items));
             if (limit == 0) recipe = null;
         }
@@ -454,7 +459,8 @@ public final class WorldSimulatorBlockEntity extends appeng.blockentity.grid.AEN
         if (recipe == null || ++work < cycleTicks()) return false;
 
         work = 0;
-        recipe.produce(items, limit, level.getRandom());
+        if (direct) recipe.rollBatch(pendingOutputs, limit, level.getRandom());
+        else recipe.produce(items, limit, level.getRandom());
         setFluid(0, fluid.copyWithAmount(fluid.getAmount() - limit * recipe.entropyPerUnit()));
         if (recipe.consumesItem()) {
             items.setItemDirect(EntropyCrystallization.INPUT_SLOT, input.copyWithCount(input.getCount() - limit));
@@ -463,6 +469,57 @@ public final class WorldSimulatorBlockEntity extends appeng.blockentity.grid.AEN
     }
 
     private void flushOutputs(ServerLevel level, MEStorage storage) {
+        flushTray(level, storage);
+        if (pendingOutputs.isEmpty()) return;
+
+        // Evaluate every key even when another type was refused. No simulation of shared ME capacity.
+        var iterator = pendingOutputs.listIterator();
+        while (iterator.hasNext()) {
+            var output = iterator.next();
+            long left = output.amount();
+            if (activeOutput && exportFaces != 0) {
+                // Reuse the visible slots as often as needed for attached inventories.
+                while (left > 0) {
+                    long staged = stageOutput(output.what(), left);
+                    if (staged == 0) break;
+                    left -= staged;
+                    flushTray(level, storage);
+                }
+            }
+            if (left > 0 && storage != null) {
+                left -= storage.insert(output.what(), left, Actionable.MODULATE, source);
+            }
+            if (left > 0) left -= stageOutput(output.what(), left);
+            if (left == output.amount()) continue;
+            if (left == 0) iterator.remove();
+            else iterator.set(new GenericStack(output.what(), left));
+            changed();
+        }
+    }
+
+    private long stageOutput(AEKey key, long amount) {
+        if (key instanceof AEFluidKey fluid) {
+            var held = getFluid(1);
+            if (!held.isEmpty() && !fluid.equals(AEFluidKey.of(held))) return 0;
+            int moved = (int) Math.min(amount, Math.max(0, tankCapacity() - held.getAmount()));
+            if (moved > 0) setFluid(1, fluid.toStack(held.getAmount() + moved));
+            return moved;
+        }
+        var product = ((AEItemKey) key).toStack();
+        long left = amount;
+        int max = product.getMaxStackSize() * capacityMultiplier();
+        for (int slot = inputSlots(); slot < items.size() && left > 0; slot++) {
+            var held = items.getStackInSlot(slot);
+            if (!held.isEmpty() && !ItemStack.isSameItemSameComponents(product, held)) continue;
+            int moved = (int) Math.min(left, max - held.getCount());
+            if (moved <= 0) continue;
+            items.setItemDirect(slot, product.copyWithCount(held.getCount() + moved));
+            left -= moved;
+        }
+        return amount - left;
+    }
+
+    private void flushTray(ServerLevel level, MEStorage storage) {
         if (!hasOutput()) return;
         if (activeOutput && exportFaces != 0) transferNeighbors(level);
         if (storage != null && hasOutput()) exportToNetwork(storage);
@@ -476,10 +533,10 @@ public final class WorldSimulatorBlockEntity extends appeng.blockentity.grid.AEN
         return false;
     }
 
-    private void refreshPlan(ServerLevel level) {
+    private void refreshPlan(ServerLevel level, boolean direct) {
         var entries = WorldRecipeCatalog.entries(level.getServer());
         boolean reloaded = catalog != entries;
-        if (!reloaded && !dirty) return;
+        if (!reloaded && !dirty && (planInputs == null || direct == planInputs.direct())) return;
 
         var inputs = new ItemStack[INPUT_SLOTS];
         boolean any = false;
@@ -488,7 +545,7 @@ public final class WorldSimulatorBlockEntity extends appeng.blockentity.grid.AEN
             any |= !inputs[slot].isEmpty();
         }
         var current = any ? new PlanInputs(inputs, items.getStackInSlot(INPUT_SLOTS),
-                getFluid(0), getFluid(1), capacityMultiplier()) : null;
+                getFluid(0), getFluid(1), capacityMultiplier(), direct) : null;
         dirty = false;
         // Continuous refill often restores the exact inventory used by the preceding batch.
         if (!reloaded && current != null && current.sameAs(planInputs)) return;
@@ -503,7 +560,7 @@ public final class WorldSimulatorBlockEntity extends appeng.blockentity.grid.AEN
     private static WorldRecipeCatalog.Plan findPlan(List<WorldRecipeCatalog.Entry> entries, PlanInputs stock) {
         for (var entry : entries) {
             var candidate = entry.plan(stock.items(), stock.output(), stock.fluidIn(), stock.fluidOut(),
-                    stock.multiplier());
+                    stock.multiplier(), stock.direct());
             if (candidate != null) return candidate;
         }
         return null;
@@ -512,18 +569,24 @@ public final class WorldSimulatorBlockEntity extends appeng.blockentity.grid.AEN
     private boolean finish(WorldRecipeCatalog.Plan batch) {
         var recipe = batch.recipe();
         int count = batch.items().batches();
-        var product = recipe.result().copy();
-        if (!product.isEmpty()) {
+        var result = recipe.result();
+        if (!result.isEmpty()) {
             var prepare = recipe.prepareResult();
-            if (prepare != null) {
+            if (prepare == null) {
+                pendingOutputs.add(new GenericStack(AEItemKey.of(result), (long) result.getCount() * count));
+            } else {
                 try {
-                    prepare.accept(product);
+                    for (int i = 0; i < count; i++) {
+                        var product = result.copy();
+                        prepare.accept(product);
+                        pendingOutputs.add(new GenericStack(AEItemKey.of(product), product.getCount()));
+                    }
                 } catch (RuntimeException ex) {
+                    pendingOutputs.clear();
                     LogUtils.getLogger().error("Cannot produce world simulator result for {}", recipe.id(), ex);
                     return false;
                 }
             }
-            product.setCount(product.getCount() * count + items.getStackInSlot(INPUT_SLOTS).getCount());
         }
         for (int slot = 0; slot < INPUT_SLOTS; slot++) {
             int consumed = batch.items().consumed()[slot];
@@ -532,15 +595,12 @@ public final class WorldSimulatorBlockEntity extends appeng.blockentity.grid.AEN
                 items.setItemDirect(slot, stack.copyWithCount(stack.getCount() - consumed));
             }
         }
-        if (!product.isEmpty()) {
-            items.setItemDirect(INPUT_SLOTS, product);
-        }
         if (recipe.fluidInput() != null) {
             int amount = 1000 * count;
             var input = getFluid(0);
             setFluid(0, input.copyWithAmount(input.getAmount() - amount));
             if (!batch.fluid().isEmpty()) {
-                setFluid(1, batch.fluid().copyWithAmount(getFluid(1).getAmount() + amount));
+                pendingOutputs.add(new GenericStack(AEFluidKey.of(batch.fluid()), amount));
             }
         }
         return true;
@@ -600,6 +660,7 @@ public final class WorldSimulatorBlockEntity extends appeng.blockentity.grid.AEN
             }
         }
         upgrades.forEach(drops::add);
+        for (var output : pendingOutputs) output.what().addDrops(output.amount(), drops, level, pos);
         for (int tank = 0; tank < 2; tank++) {
             var contents = tankContents(tank);
             if (contents != null) {
@@ -611,6 +672,7 @@ public final class WorldSimulatorBlockEntity extends appeng.blockentity.grid.AEN
     @Override
     public void clearContent() {
         super.clearContent();
+        pendingOutputs.clear();
         upgrades.clear();
         setFluid(0, FluidStack.EMPTY);
         setFluid(1, FluidStack.EMPTY);
@@ -666,6 +728,8 @@ public final class WorldSimulatorBlockEntity extends appeng.blockentity.grid.AEN
     @Override
     public void loadTag(ValueInput data) {
         super.loadTag(data);
+        pendingOutputs.clear();
+        pendingOutputs.addAll(data.read("pendingOutputs", GenericStack.CODEC.listOf()).orElse(List.of()));
         networkInteraction = data.getBooleanOr("networkInteraction", false);
         for (int i = 0; i < targets.length; i++) {
             var slot = data.childOrEmpty("networkInput" + i);
@@ -706,6 +770,7 @@ public final class WorldSimulatorBlockEntity extends appeng.blockentity.grid.AEN
         data.putInt("redstoneMode", redstoneMode);
         upgrades.writeToNBT(data, "upgrades");
         data.putInt("exportFaces", exportFaces);
+        if (!pendingOutputs.isEmpty()) data.store("pendingOutputs", GenericStack.CODEC.listOf(), pendingOutputs);
         data.putBoolean("networkInteraction", networkInteraction);
         for (int i = 0; i < targets.length; i++) {
             var slot = data.child("networkInput" + i);

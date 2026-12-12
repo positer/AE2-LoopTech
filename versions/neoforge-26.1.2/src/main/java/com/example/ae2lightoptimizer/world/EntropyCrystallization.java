@@ -1,5 +1,7 @@
 package com.example.ae2lightoptimizer.world;
 
+import appeng.api.stacks.AEItemKey;
+import appeng.api.stacks.GenericStack;
 import appeng.util.inv.AppEngInternalInventory;
 import java.util.List;
 import net.minecraft.util.RandomSource;
@@ -61,6 +63,18 @@ public final class EntropyCrystallization {
                 }
             }
             return space / yield;
+        }
+
+        void rollBatch(List<GenericStack> output, int units, RandomSource random) {
+            int[] amounts = new int[products.size()];
+            if (products.size() == 1) {
+                amounts[0] = units * yield;
+            } else {
+                for (int i = 0; i < units; i++) amounts[random.nextInt(products.size())] += yield;
+            }
+            for (int i = 0; i < amounts.length; i++) {
+                if (amounts[i] > 0) output.add(new GenericStack(AEItemKey.of(products.get(i)), amounts[i]));
+            }
         }
 
         void produce(AppEngInternalInventory inventory, int units, RandomSource random) {

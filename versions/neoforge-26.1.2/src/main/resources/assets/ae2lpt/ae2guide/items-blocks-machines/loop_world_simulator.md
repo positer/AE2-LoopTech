@@ -26,3 +26,5 @@ The simulator can run offline and joins ME without a channel. With Direct ME Net
 1. Turn on **Direct ME Network Access** in the left toolbar. Place items in an input slot, or right-click the machine with a filled container to add fluid.
 2. Hold **Shift** and right-click a filled item input slot or the input tank on the left. The simulator saves the resource and current quantity as that slot's restock target. It replenishes consumed resources from ME storage. To request crafting for a shortage when a pattern is available, install one **Crafting Card** in the upgrade slots on the right.
 3. When the slot is empty, its ghost icon and number show the configured resource and target quantity. **Shift-right-click** the empty slot or tank to clear the target.
+
+With Direct ME Network Access online, inputs determine batch size. Output slots and stack limits do not cap the batch. One batch can produce multiple pairs of Quantum Entangled Singularities, each pair with its own frequency. Rejected products fill the output slots. Any excess is saved and retried before another batch starts.

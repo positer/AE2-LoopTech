@@ -75,6 +75,8 @@ In a crafting table, put iron ingots in the corners, a Loop Crystal at top cente
 
 Craft it around a Molecular Assembler with a Formation Core on the left and an Annihilation Core on the right. Add iron ingots at the corners and Loop Processors above and below. It batches Netherite Scrap into Ancient Debris while keeping the scrap as a catalyst, or consumes Stone, Cobblestone, Deepslate or Cobbled Deepslate to produce matching ore blocks. JEI lists the three processing entries. Both processes consume Poincaré Recurrence Entropy. The crystallizer joins ME without a channel and supports the simulator's active outputs, restock targets and acceleration.
 
+With Direct ME Network Access online, the simulator and crystallizer can send an entire batch to ME even when it contains more stacks or distinct resources than the output slots can hold. Each pair of Quantum Entangled Singularities gets its own frequency. Unaccepted products fill the visible slots first. Any excess is saved and retried before the next batch.
+
 ### Poincaré Recurrence Entropy
 
 A Loop Tick Accelerator deposits 1 mB per extra tick. A Crafting Ripper deposits 1 mB per recipe operation. Give the ME network fluid storage to keep both running. A source block flows upward and imbues immersed mobs with five seconds of Levitation. Immerse one Singularity in a source to make 64 Singularities. The World Crafting Simulator also supports this recipe.
@@ -218,6 +220,8 @@ With a Forge Energy storage key registered, the lightning button enables refill 
 ### 熵结晶器
 
 工作台中央放分子装配室，左放合成核心，右放破坏核心，四角放铁锭，上下放循环处理器。以碎片为催化剂，每块下界合金碎片消耗 10 mB 庞加莱回归熵并产生 4 块远古残骸。圆石或石头产普通矿石，深板岩或深板岩圆石产深层矿石。每块消耗自身和 1 mB 回归熵，随机产出一块对应矿石。JEI 可查看三组配方。每轮尽量处理最大批量，支持无频道 ME 接入、主动输出、输入预设补货和加速。
+
+世界合成模拟器和熵结晶器开启网络交互且 ME 在线时，同批输出的组数和种类可以超过界面槽数。每对量子缠绕奇点独立分配频率。未送出的产物优先保存在输出槽，溢出部分随机器保存，在下一批加工前重试。
 
 ### 庞加莱回归熵
 
