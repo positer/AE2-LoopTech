@@ -49,8 +49,8 @@ public final class ModBlocks {
             "loop_world_simulator", WorldSimulatorBlock::new,
             () -> BlockBehaviour.Properties.of().strength(3.5F).sound(SoundType.METAL).noOcclusion());
 
-    public static final DeferredBlock<WorldSimulatorBlock> ENTROPY_CRYSTALLIZER = BLOCKS.registerBlock(
-            "entropy_crystallizer", WorldSimulatorBlock::new,
+    public static final DeferredBlock<WorldSimulatorBlock> RECURRENCE_ENTROPY_RECRYSTALLIZER = BLOCKS.registerBlock(
+            "recurrence_entropy_recrystallizer", WorldSimulatorBlock::new,
             () -> BlockBehaviour.Properties.of().strength(3.5F).sound(SoundType.METAL).noOcclusion());
 
     public static final DeferredBlock<HubBlock> HUB_FRAME = BLOCKS.registerBlock("loop_integration_hub_frame", p -> new HubBlock(p,HubBlock.Kind.FRAME), () -> BlockBehaviour.Properties.of().strength(3.5F).sound(SoundType.METAL));

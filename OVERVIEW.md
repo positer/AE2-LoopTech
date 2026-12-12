@@ -26,11 +26,11 @@ AE2 LoopTech（应用能源：循环科技，AE2LT）的双语项目主页位于
 
 两代 `integration/LoopTickerTarget.java` 执行朝向目标的追加 tick。部件通过 AE2 网格调度，方块通过现有服务器 tick 服务调用。六向方块模型、物品模型和工作台贴图由 `tools/verify_loop_machine_assets.py` 对照同代 AE2 校验。
 
-## 0.1.8 熵结晶器
+## 0.1.8 回归熵重结晶器
 
-- 两代 `world/EntropyCrystallization.java` 定义催化残骸与消耗基材的矿石配方，按实际可用容量结算物品数量。`WorldSimulatorBlockEntity.java` 共用原生物品和流体能力、零频道节点、缓存补货、合成卡请求、每刻搬运与存档格式。
-- `WorldSimulatorMenu.java` 与 `client/WorldSimulatorScreen.java` 共用菜单交互和左侧栏。熵结晶器的独立菜单样式位于 `assets/ae2/screens/ae2lpt_entropy_crystallizer.json`。
-- `client/EntropyCrystallizerSprites.java` 从已安装的 AE2 读取分子装配室材质，保留固定白框并生成有明暗差的停机灰白与运行呼吸材质。`EntropyCrystallizerRenderer` 和 `EntropyCrystallizerParticle` 分别绘制悬浮输入和向中央收束的白色粒子。`EntropyCrystallizerJeiPlugin` 使用运行配方枚举生成三组 JEI 展示。模型和世界方块状态位于 `assets/ae2lpt/`。双语 GuideME 位于 `items-blocks-machines/entropy_crystallizer.md`。
+- 两代 `world/RecurrenceEntropyRecrystallization.java` 定义催化残骸与消耗基材的矿石配方，按实际可用容量结算物品数量。`WorldSimulatorBlockEntity.java` 共用原生物品和流体能力、零频道节点、缓存补货、合成卡请求、每刻搬运与存档格式。
+- `WorldSimulatorMenu.java` 与 `client/WorldSimulatorScreen.java` 共用菜单交互和左侧栏。回归熵重结晶器的独立菜单样式位于 `assets/ae2/screens/ae2lpt_recurrence_entropy_recrystallizer.json`。
+- `client/RecurrenceEntropyRecrystallizerSprites.java` 从已安装的 AE2 读取分子装配室材质，保留固定白框并生成有明暗差的停机灰白与运行呼吸材质。`RecurrenceEntropyRecrystallizerRenderer` 和 `RecurrenceEntropyRecrystallizerParticle` 分别绘制悬浮输入和向中央收束的白色粒子。`RecurrenceEntropyRecrystallizerJeiPlugin` 使用运行配方枚举生成三组 JEI 展示。模型和世界方块状态位于 `assets/ae2lpt/`。双语 GuideME 位于 `items-blocks-machines/recurrence_entropy_recrystallizer.md`。
 
 ## 0.1.7 循环水晶材质
 

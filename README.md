@@ -71,11 +71,11 @@ Use TNT or Tiny TNT for ordinary explosions. Fluix Crystal recipes move 1,000 mB
 
 In a crafting table, put iron ingots in the corners, a Loop Crystal at top center, a Formation Plane and Annihilation Plane on the middle sides, a 4k Loop Storage Core in the center, and a Cell Workbench at bottom center. Server owners can select imported recipes in the [simulator configuration](docs/world-simulator.md).
 
-### Entropy Crystallizer
+### Recurrence Entropy Recrystallizer
 
-Craft it around a Molecular Assembler with a Formation Core on the left and an Annihilation Core on the right. Add iron ingots at the corners and Loop Processors above and below. It batches Netherite Scrap into Ancient Debris while keeping the scrap as a catalyst, or consumes Stone, Cobblestone, Deepslate or Cobbled Deepslate to produce matching ore blocks. JEI lists the three processing entries. Both processes consume Poincaré Recurrence Entropy. The crystallizer joins ME without a channel and supports the simulator's active outputs, restock targets and acceleration.
+Craft it around a Molecular Assembler with a Formation Core on the left and an Annihilation Core on the right. Add iron ingots at the corners and Loop Processors above and below. It batches Netherite Scrap into Ancient Debris while keeping the scrap as a catalyst, or consumes Stone, Cobblestone, Deepslate or Cobbled Deepslate to produce matching ore blocks. JEI lists the three processing entries. Both processes consume Poincaré Recurrence Entropy. The recrystallizer joins ME without a channel and supports the simulator's active outputs, restock targets and acceleration.
 
-With Direct ME Network Access online, the simulator and crystallizer can send an entire batch to ME even when it contains more stacks or distinct resources than the output slots can hold. Each pair of Quantum Entangled Singularities gets its own frequency. Unaccepted products fill the visible slots first. Any excess is saved and retried before the next batch.
+With Direct ME Network Access online, the simulator and recrystallizer can send an entire batch to ME even when it contains more stacks or distinct resources than the output slots can hold. Each pair of Quantum Entangled Singularities gets its own frequency. Unaccepted products fill the visible slots first. Any excess is saved and retried before the next batch.
 
 ### Poincaré Recurrence Entropy
 
@@ -83,7 +83,7 @@ A Loop Tick Accelerator deposits 1 mB per extra tick. A Crafting Ripper deposits
 
 Entropy Recovery Generators come in ten tiers from 1k to 256M. They consume 2 mB per tick and generate four times the matching Loop Storage Core's nominal tier size in FE. Each of four Acceleration Cards doubles output. The 8,000 mB tank accepts fluid containers held in hand or passive input on all six faces. Those faces also allow passive extraction from the FE buffer. The leftmost vertical gauge shows the energy reserve. Hover over it for the exact reserve and capacity, which is 8,000 times the configured FE/t. Turn on Direct ME Network Access to draw fuel from ME and send remaining power to ME after face output. The generator first converts that power to AE for the ME network, stores overflow as Applied Flux FE when available, and holds the unaccepted balance in its FE buffer.
 
-A single Loop Card occupies one of the four slots. Each cycle returns the 2 mB it uses and produces one eighth of the FE for the same Acceleration Card count. With Direct ME Network Access, the generator sends recovered entropy back to ME. It can reuse any unaccepted amount locally. The generator, World Simulator and Entropy Crystallizer continue exporting buffered products during a redstone pause when network access is enabled.
+A single Loop Card occupies one of the four slots. Each cycle returns the 2 mB it uses and produces one eighth of the FE for the same Acceleration Card count. With Direct ME Network Access, the generator sends recovered entropy back to ME. It can reuse any unaccepted amount locally. The generator, World Simulator and Recurrence Entropy Recrystallizer continue exporting buffered products during a redstone pause when network access is enabled.
 
 ### Programmable Loop Factory
 
@@ -217,11 +217,11 @@ With a Forge Energy storage key registered, the lightning button enables refill 
 
 工作台四角放铁锭，上中放循环水晶，中排从左到右放放置面板、4k 循环存储核心、破坏面板，下中放元件工作台。服务端可用[模拟器配置](docs/world-simulator.md)筛选导入的配方。
 
-### 熵结晶器
+### 回归熵重结晶器
 
 工作台中央放分子装配室，左放合成核心，右放破坏核心，四角放铁锭，上下放循环处理器。以碎片为催化剂，每块下界合金碎片消耗 10 mB 庞加莱回归熵并产生 4 块远古残骸。圆石或石头产普通矿石，深板岩或深板岩圆石产深层矿石。每块消耗自身和 1 mB 回归熵，随机产出一块对应矿石。JEI 可查看三组配方。每轮尽量处理最大批量，支持无频道 ME 接入、主动输出、输入预设补货和加速。
 
-世界合成模拟器和熵结晶器开启网络交互且 ME 在线时，同批输出的组数和种类可以超过界面槽数。每对量子缠绕奇点独立分配频率。未送出的产物优先保存在输出槽，溢出部分随机器保存，在下一批加工前重试。
+世界合成模拟器和回归熵重结晶器开启网络交互且 ME 在线时，同批输出的组数和种类可以超过界面槽数。每对量子缠绕奇点独立分配频率。未送出的产物优先保存在输出槽，溢出部分随机器保存，在下一批加工前重试。
 
 ### 庞加莱回归熵
 
@@ -229,7 +229,7 @@ With a Forge Energy storage key registered, the lightning button enables refill 
 
 回归熵能回收发电机有 1k、4k、16k、64k、256k 及 1M、4M、16M、64M、256M 十档，每 tick 消耗 2 mB，用对应档循环存储核心合成，产出为该核心标称档位的四倍。最多装四张加速卡，每张使产出翻倍。可手持装有回归熵的容器直接右键灌入 8,000 mB 燃料罐。六面均可被动插入流体和抽取 FE。面板显示实时 FE/t。最左侧的竖条与流体槽等高，悬停可查看储量和上限，上限为额定每 tick 发电量的 8,000 倍。开启直接入网后可自动抽取燃料，并在相邻面主动输出后优先将余电转为 AE 给 ME 网络供电。超出 AE 接收能力的部分作为 Applied Flux 的 FE Key 入库，其余留在本机缓存。
 
-四个升级槽中可装一张循环卡。每次发电需要 2 mB 庞加莱回归熵，完成后返还 2 mB，发电量降至相同加速卡数量下的 1/8。开启网络交互后，返还的熵送回 ME，未接收的部分可在本机继续循环。世界合成模拟器、熵结晶器和发电机开启网络交互后，即使红石暂停生产，也会继续向外输出积压的产物。
+四个升级槽中可装一张循环卡。每次发电需要 2 mB 庞加莱回归熵，完成后返还 2 mB，发电量降至相同加速卡数量下的 1/8。开启网络交互后，返还的熵送回 ME，未接收的部分可在本机继续循环。世界合成模拟器、回归熵重结晶器和发电机开启网络交互后，即使红石暂停生产，也会继续向外输出积压的产物。
 
 ### 可编程循环工厂
 

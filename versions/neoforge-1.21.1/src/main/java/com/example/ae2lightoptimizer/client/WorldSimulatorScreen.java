@@ -42,7 +42,7 @@ final class WorldSimulatorScreen extends AEBaseScreen<WorldSimulatorMenu> {
         widgets.add("progressBar", new ProgressBar(menu, style.getImage("progressBar"), ProgressBar.Direction.VERTICAL) {
             @Override
             public void renderWidget(GuiGraphics graphics, int mouseX, int mouseY, float partialTick) {
-                if (menu.isCrystallizer() && isSideConfigurationOpen()) return;
+                if (menu.isRecrystallizer() && isSideConfigurationOpen()) return;
                 progressTrack.dest(getX(), getY()).blit(graphics);
                 super.renderWidget(graphics, mouseX, mouseY, partialTick);
             }
@@ -90,7 +90,7 @@ final class WorldSimulatorScreen extends AEBaseScreen<WorldSimulatorMenu> {
         if (isSideConfigurationOpen()) return;
         sides.setOpen(true);
         setSlotsHidden(SlotSemantics.MACHINE_CRAFTING_GRID, true);
-        if (menu.isCrystallizer()) setSlotsHidden(SlotSemantics.MACHINE_OUTPUT, true);
+        if (menu.isRecrystallizer()) setSlotsHidden(SlotSemantics.MACHINE_OUTPUT, true);
         setTextHidden("dialog_title", true);
     }
 
@@ -98,7 +98,7 @@ final class WorldSimulatorScreen extends AEBaseScreen<WorldSimulatorMenu> {
         if (!isSideConfigurationOpen()) return;
         sides.setOpen(false);
         setSlotsHidden(SlotSemantics.MACHINE_CRAFTING_GRID, false);
-        if (menu.isCrystallizer()) setSlotsHidden(SlotSemantics.MACHINE_OUTPUT, false);
+        if (menu.isRecrystallizer()) setSlotsHidden(SlotSemantics.MACHINE_OUTPUT, false);
         setTextHidden("dialog_title", false);
     }
 
@@ -240,11 +240,11 @@ final class WorldSimulatorScreen extends AEBaseScreen<WorldSimulatorMenu> {
         super.drawBG(graphics, x, y, mouseX, mouseY, partialTicks);
         // Match AE2's recessed slot frame, leaving the player and upgrades chrome native.
         var inputSlots = menu.getSlots(SlotSemantics.MACHINE_CRAFTING_GRID);
-        if (!menu.isCrystallizer() || !isSideConfigurationOpen()) {
+        if (!menu.isRecrystallizer() || !isSideConfigurationOpen()) {
             for (var slot : inputSlots) {
                 drawItemWell(graphics, x + slot.x - 1, y + slot.y - 1);
             }
-            if (!menu.isCrystallizer() && !inputSlots.isEmpty()) {
+            if (!menu.isRecrystallizer() && !inputSlots.isEmpty()) {
                 var topLeft = inputSlots.getFirst();
                 int left = x + topLeft.x - 2;
                 int top = y + topLeft.y - 1;

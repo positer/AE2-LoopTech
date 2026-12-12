@@ -29,8 +29,8 @@ public final class Ae2LightOptimizerClient {
                 EntropyGeneratorScreen::new, "/screens/ae2lpt_entropy_generator.json");
         appeng.init.client.InitScreens.register(event, com.example.ae2lightoptimizer.world.WorldSimulatorMenu.TYPE.get(),
                 WorldSimulatorScreen::new, "/screens/ae2lpt_loop_world_simulator.json");
-        appeng.init.client.InitScreens.register(event, com.example.ae2lightoptimizer.world.WorldSimulatorMenu.CRYSTALLIZER_TYPE.get(),
-                WorldSimulatorScreen::new, "/screens/ae2lpt_entropy_crystallizer.json");
+        appeng.init.client.InitScreens.register(event, com.example.ae2lightoptimizer.world.WorldSimulatorMenu.RECRYSTALLIZER_TYPE.get(),
+                WorldSimulatorScreen::new, "/screens/ae2lpt_recurrence_entropy_recrystallizer.json");
         appeng.init.client.InitScreens.register(event,
                 com.example.ae2lightoptimizer.menu.LoopIntegratedCpuMenu.TYPE.get(),
                 LoopIntegratedCpuScreen::new, "/screens/ae2lpt_loop_integrated_cpu.json");
@@ -62,9 +62,9 @@ public final class Ae2LightOptimizerClient {
         modEventBus.addListener(OmniWhiteSprite::register);
         modEventBus.addListener(HubControllerMeshSprite::register);
         modEventBus.addListener(LoopControllerSprite::register);
-        modEventBus.addListener(EntropyCrystallizerSprites::register);
-        modEventBus.addListener(EntropyCrystallizerParticle::register);
-        modEventBus.addListener(EntropyCrystallizerRenderer::register);
+        modEventBus.addListener(RecurrenceEntropyRecrystallizerSprites::register);
+        modEventBus.addListener(RecurrenceEntropyRecrystallizerParticle::register);
+        modEventBus.addListener(RecurrenceEntropyRecrystallizerRenderer::register);
         modEventBus.addListener(OmniPulseParticle::register);
         modEventBus.addListener(OmniOrbitParticle::register);
         net.neoforged.neoforge.common.NeoForge.EVENT_BUS.addListener(FactoryEncoderClient::scroll);

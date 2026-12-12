@@ -26,8 +26,8 @@ import net.neoforged.neoforge.registries.DeferredRegister;
 public final class WorldSimulatorContent {
     private static final DeferredRegister<ParticleType<?>> PARTICLES =
             DeferredRegister.create(Registries.PARTICLE_TYPE, "ae2lpt");
-    public static final DeferredHolder<ParticleType<?>, SimpleParticleType> CRYSTALLIZATION_PARTICLE =
-            PARTICLES.register("crystallization", () -> new SimpleParticleType(false) {});
+    public static final DeferredHolder<ParticleType<?>, SimpleParticleType> RECRYSTALLIZATION_PARTICLE =
+            PARTICLES.register("recrystallization", () -> new SimpleParticleType(false) {});
 
     private static final ModConfigSpec SPEC;
     private static final ModConfigSpec.BooleanValue AUTO;
@@ -53,13 +53,13 @@ public final class WorldSimulatorContent {
         PARTICLES.register(bus);
         bus.addListener((RegisterCapabilitiesEvent event) -> {
             registerCapabilities(event, ModBlockEntities.WORLD_SIMULATOR.get());
-            registerCapabilities(event, ModBlockEntities.ENTROPY_CRYSTALLIZER.get());
+            registerCapabilities(event, ModBlockEntities.RECURRENCE_ENTROPY_RECRYSTALLIZER.get());
         });
         bus.addListener((net.neoforged.fml.event.lifecycle.FMLCommonSetupEvent event) -> event.enqueueWork(() -> {
             registerMachine(ModBlocks.WORLD_SIMULATOR.get(), ModBlockEntities.WORLD_SIMULATOR.get(),
                     ModItems.WORLD_SIMULATOR.get());
-            registerMachine(ModBlocks.ENTROPY_CRYSTALLIZER.get(), ModBlockEntities.ENTROPY_CRYSTALLIZER.get(),
-                    ModItems.ENTROPY_CRYSTALLIZER.get());
+            registerMachine(ModBlocks.RECURRENCE_ENTROPY_RECRYSTALLIZER.get(), ModBlockEntities.RECURRENCE_ENTROPY_RECRYSTALLIZER.get(),
+                    ModItems.RECURRENCE_ENTROPY_RECRYSTALLIZER.get());
             Upgrades.add(AEItems.CAPACITY_CARD, ModBlocks.WORLD_SIMULATOR.get(), WorldSimulatorBlockEntity.UPGRADE_SLOTS);
         }));
         bus.addListener((ModConfigEvent.Loading event) -> configChanged(event));

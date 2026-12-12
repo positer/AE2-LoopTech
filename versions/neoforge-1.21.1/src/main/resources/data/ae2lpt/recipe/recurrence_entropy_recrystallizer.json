@@ -1,0 +1,30 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "result": {
+    "id": "ae2lpt:recurrence_entropy_recrystallizer",
+    "count": 1
+  },
+  "pattern": [
+    "IPI",
+    "FAD",
+    "IPI"
+  ],
+  "key": {
+    "I": {
+      "item": "minecraft:iron_ingot"
+    },
+    "P": {
+      "item": "ae2lpt:loop_processor"
+    },
+    "F": {
+      "item": "ae2:formation_core"
+    },
+    "A": {
+      "item": "ae2:molecular_assembler"
+    },
+    "D": {
+      "item": "ae2:annihilation_core"
+    }
+  }
+}

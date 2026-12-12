@@ -1,0 +1,7 @@
+{
+  "parent": "ae2:block/molecular_assembler",
+  "textures": {
+    "base": "ae2lpt:block/recurrence_entropy_recrystallizer/frame_active",
+    "particle": "ae2lpt:block/recurrence_entropy_recrystallizer/frame_active"
+  }
+}

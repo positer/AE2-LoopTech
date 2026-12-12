@@ -1,0 +1,6 @@
+{
+  "parent": "ae2:block/molecular_assembler_lights",
+  "textures": {
+    "all": "ae2lpt:block/recurrence_entropy_recrystallizer/core_idle"
+  }
+}

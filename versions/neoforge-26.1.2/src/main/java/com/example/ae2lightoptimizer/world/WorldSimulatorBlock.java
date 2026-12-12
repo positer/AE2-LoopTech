@@ -64,7 +64,7 @@ public final class WorldSimulatorBlock extends AEBaseEntityBlock<WorldSimulatorB
             net.minecraft.world.phys.BlockHitResult hit) {
         if (getBlockEntity(level, pos) instanceof WorldSimulatorBlockEntity machine) {
             if (!level.isClientSide()) {
-                var menu = machine.isCrystallizer() ? WorldSimulatorMenu.CRYSTALLIZER_TYPE : WorldSimulatorMenu.TYPE;
+                var menu = machine.isRecrystallizer() ? WorldSimulatorMenu.RECRYSTALLIZER_TYPE : WorldSimulatorMenu.TYPE;
                 MenuOpener.open(menu.get(), player, MenuLocators.forBlockEntity(machine));
             }
             return InteractionResult.SUCCESS;

@@ -29,9 +29,9 @@ public final class WorldSimulatorMenu extends AEBaseMenu implements IProgressPro
     public static final DeferredHolder<MenuType<?>, MenuType<WorldSimulatorMenu>> TYPE = MENUS.register(
             "loop_world_simulator", () -> MenuTypeBuilder.create(WorldSimulatorMenu::new, WorldSimulatorBlockEntity.class)
                     .buildUnregistered(ResourceLocation.fromNamespaceAndPath(Ae2LightOptimizer.NAMESPACE, "loop_world_simulator")));
-    public static final DeferredHolder<MenuType<?>, MenuType<WorldSimulatorMenu>> CRYSTALLIZER_TYPE = MENUS.register(
-            "entropy_crystallizer", () -> MenuTypeBuilder.create(WorldSimulatorMenu::new, WorldSimulatorBlockEntity.class)
-                    .buildUnregistered(ResourceLocation.fromNamespaceAndPath(Ae2LightOptimizer.NAMESPACE, "entropy_crystallizer")));
+    public static final DeferredHolder<MenuType<?>, MenuType<WorldSimulatorMenu>> RECRYSTALLIZER_TYPE = MENUS.register(
+            "recurrence_entropy_recrystallizer", () -> MenuTypeBuilder.create(WorldSimulatorMenu::new, WorldSimulatorBlockEntity.class)
+                    .buildUnregistered(ResourceLocation.fromNamespaceAndPath(Ae2LightOptimizer.NAMESPACE, "recurrence_entropy_recrystallizer")));
     public static final int TOGGLE_ACTIVE_OUTPUT = 6;
     public static final int FILL_INPUT = 7;
     public static final int DRAIN_OUTPUT = 8;
@@ -97,8 +97,8 @@ public final class WorldSimulatorMenu extends AEBaseMenu implements IProgressPro
         createPlayerInventorySlots(inventory);
     }
 
-    public boolean isCrystallizer() {
-        return machine.isCrystallizer();
+    public boolean isRecrystallizer() {
+        return machine.isRecrystallizer();
     }
 
     public GenericStack fluidTarget() {

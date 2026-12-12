@@ -11,6 +11,6 @@
     "ae2lpt:omnidirectional_connector",
     "ae2lpt:loop_wireless_bridge_core",
     "ae2lpt:loop_me_controller",
-    "ae2lpt:entropy_crystallizer"
+    "ae2lpt:recurrence_entropy_recrystallizer"
   ]
 }

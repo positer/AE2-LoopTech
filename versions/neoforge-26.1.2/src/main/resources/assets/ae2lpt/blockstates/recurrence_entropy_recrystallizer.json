@@ -1,0 +1,36 @@
+{
+  "multipart": [
+    {
+      "when": {
+        "active": "false"
+      },
+      "apply": {
+        "model": "ae2lpt:block/recurrence_entropy_recrystallizer"
+      }
+    },
+    {
+      "when": {
+        "active": "false"
+      },
+      "apply": {
+        "model": "ae2lpt:block/recurrence_entropy_recrystallizer_core_idle"
+      }
+    },
+    {
+      "when": {
+        "active": "true"
+      },
+      "apply": {
+        "model": "ae2lpt:block/recurrence_entropy_recrystallizer_on"
+      }
+    },
+    {
+      "when": {
+        "active": "true"
+      },
+      "apply": {
+        "model": "ae2lpt:block/recurrence_entropy_recrystallizer_core_active"
+      }
+    }
+  ]
+}

@@ -51,9 +51,9 @@ public final class WorldSimulatorBlockEntity extends appeng.blockentity.grid.AEN
     private static final RelativeSide[] FACES = RelativeSide.values();
     private static final int ALL_FACES = (1 << Direction.values().length) - 1;
 
-    private final boolean crystallizer;
-    private EntropyCrystallization.Recipe crystalRecipe;
-    private ItemStack crystalDisplayInput = ItemStack.EMPTY;
+    private final boolean recrystallizer;
+    private RecurrenceEntropyRecrystallization.Recipe recrystallizationRecipe;
+    private ItemStack recrystallizerInput = ItemStack.EMPTY;
     private long lastParticleEmission = Long.MIN_VALUE;
     private final BulkInventory items = new BulkInventory();
     private final EnumMap<Direction, IItemHandler> sidedItems = new EnumMap<>(Direction.class);
@@ -115,24 +115,24 @@ public final class WorldSimulatorBlockEntity extends appeng.blockentity.grid.AEN
         this(pos, state, false);
     }
 
-    public WorldSimulatorBlockEntity(BlockPos pos, BlockState state, boolean crystallizer) {
-        super(crystallizer ? ModBlockEntities.ENTROPY_CRYSTALLIZER.get() : ModBlockEntities.WORLD_SIMULATOR.get(), pos, state);
-        this.crystallizer = crystallizer;
-        var block = crystallizer ? ModBlocks.ENTROPY_CRYSTALLIZER.get() : ModBlocks.WORLD_SIMULATOR.get();
+    public WorldSimulatorBlockEntity(BlockPos pos, BlockState state, boolean recrystallizer) {
+        super(recrystallizer ? ModBlockEntities.RECURRENCE_ENTROPY_RECRYSTALLIZER.get() : ModBlockEntities.WORLD_SIMULATOR.get(), pos, state);
+        this.recrystallizer = recrystallizer;
+        var block = recrystallizer ? ModBlocks.RECURRENCE_ENTROPY_RECRYSTALLIZER.get() : ModBlocks.WORLD_SIMULATOR.get();
         upgrades = UpgradeInventories.forMachine(block, UPGRADE_SLOTS, this::upgradesChanged);
         getMainNode().setIdlePowerUsage(0).addService(ICraftingRequester.class, this);
         for (int i = 0; i < orders.length; i++) orders[i] = new MultiCraftingTracker(this, 1);
     }
 
-    public boolean isCrystallizer() {
-        return crystallizer;
+    public boolean isRecrystallizer() {
+        return recrystallizer;
     }
 
-    public ItemStack crystallizerDisplayInput() {
-        return crystalDisplayInput;
+    public ItemStack recrystallizerDisplayInput() {
+        return recrystallizerInput;
     }
 
-    public boolean claimCrystallizerParticleEmission() {
+    public boolean claimRecrystallizerParticleEmission() {
         var level = getLevel();
         if (level == null || !level.isClientSide()) return false;
         long tick = level.getGameTime();
@@ -141,9 +141,9 @@ public final class WorldSimulatorBlockEntity extends appeng.blockentity.grid.AEN
         return true;
     }
 
-    private void updateCrystalDisplay(ItemStack stack) {
-        if (!ItemStack.isSameItemSameComponents(crystalDisplayInput, stack)) {
-            crystalDisplayInput = stack.copyWithCount(1);
+    private void updateRecrystallizerDisplay(ItemStack stack) {
+        if (!ItemStack.isSameItemSameComponents(recrystallizerInput, stack)) {
+            recrystallizerInput = stack.copyWithCount(1);
             markForUpdate();
         }
     }
@@ -151,18 +151,18 @@ public final class WorldSimulatorBlockEntity extends appeng.blockentity.grid.AEN
     @Override
     protected void writeToStream(RegistryFriendlyByteBuf buf) {
         super.writeToStream(buf);
-        if (crystallizer) ItemStack.OPTIONAL_STREAM_CODEC.encode(buf, crystalDisplayInput);
+        if (recrystallizer) ItemStack.OPTIONAL_STREAM_CODEC.encode(buf, recrystallizerInput);
     }
 
     @Override
     protected boolean readFromStream(RegistryFriendlyByteBuf buf) {
         boolean changed = super.readFromStream(buf);
-        if (crystallizer) crystalDisplayInput = ItemStack.OPTIONAL_STREAM_CODEC.decode(buf);
+        if (recrystallizer) recrystallizerInput = ItemStack.OPTIONAL_STREAM_CODEC.decode(buf);
         return changed;
     }
 
     public int inputSlots() {
-        return crystallizer ? 1 : INPUT_SLOTS;
+        return recrystallizer ? 1 : INPUT_SLOTS;
     }
 
     private int targetSlots() {
@@ -210,7 +210,7 @@ public final class WorldSimulatorBlockEntity extends appeng.blockentity.grid.AEN
     }
 
     public int capacityMultiplier() {
-        return crystallizer ? 1 : 1 << upgrades.getInstalledUpgrades(AEItems.CAPACITY_CARD);
+        return recrystallizer ? 1 : 1 << upgrades.getInstalledUpgrades(AEItems.CAPACITY_CARD);
     }
 
     public int tankCapacity() {
@@ -289,7 +289,7 @@ public final class WorldSimulatorBlockEntity extends appeng.blockentity.grid.AEN
         if (slot < 0 || slot >= targetSlots()) return false;
         cancelOrder(slot);
         var held = slot == inputSlots() ? tankContents(0) : GenericStack.fromItemStack(items.getStackInSlot(slot));
-        targets[slot] = crystallizer && java.util.Objects.equals(held, targets[slot]) ? null : held;
+        targets[slot] = recrystallizer && java.util.Objects.equals(held, targets[slot]) ? null : held;
         setChanged();
         return true;
     }
@@ -422,14 +422,14 @@ public final class WorldSimulatorBlockEntity extends appeng.blockentity.grid.AEN
                 setChanged();
             }
         }
-        boolean running = enabled && pendingOutputs.isEmpty() && (crystallizer ? crystalRecipe != null : plan != null);
+        boolean running = enabled && pendingOutputs.isEmpty() && (recrystallizer ? recrystallizationRecipe != null : plan != null);
         if (getBlockState().getValue(WorldSimulatorBlock.ACTIVE) != running) {
             level.setBlock(worldPosition, getBlockState().setValue(WorldSimulatorBlock.ACTIVE, running), 3);
         }
     }
 
     private boolean process(ServerLevel level, boolean direct) {
-        if (crystallizer) return crystallize(level, direct);
+        if (recrystallizer) return recrystallize(level, direct);
 
         refreshPlan(level, direct);
         if (plan == null || ++work < cycleTicks()) return false;
@@ -439,10 +439,10 @@ public final class WorldSimulatorBlockEntity extends appeng.blockentity.grid.AEN
         return crafted;
     }
 
-    private boolean crystallize(ServerLevel level, boolean direct) {
-        var input = items.getStackInSlot(EntropyCrystallization.INPUT_SLOT);
+    private boolean recrystallize(ServerLevel level, boolean direct) {
+        var input = items.getStackInSlot(RecurrenceEntropyRecrystallization.INPUT_SLOT);
         var fluid = getFluid(0);
-        var recipe = EntropyCrystallization.Recipe.forInput(input);
+        var recipe = RecurrenceEntropyRecrystallization.Recipe.forInput(input);
         int limit = recipe == null ? 0 : Math.min(input.getCount(), fluid.getAmount() / recipe.entropyPerUnit());
         if (limit == 0 || !EntropyContent.key().matches(tankContents(0))) {
             recipe = null;
@@ -452,9 +452,9 @@ public final class WorldSimulatorBlockEntity extends appeng.blockentity.grid.AEN
             limit = Math.min(limit, recipe.capacity(items));
             if (limit == 0) recipe = null;
         }
-        if (recipe != crystalRecipe || recipe == null) work = 0;
-        crystalRecipe = recipe;
-        updateCrystalDisplay(recipe == null ? ItemStack.EMPTY : input);
+        if (recipe != recrystallizationRecipe || recipe == null) work = 0;
+        recrystallizationRecipe = recipe;
+        updateRecrystallizerDisplay(recipe == null ? ItemStack.EMPTY : input);
         if (recipe == null || ++work < cycleTicks()) return false;
 
         work = 0;
@@ -462,7 +462,7 @@ public final class WorldSimulatorBlockEntity extends appeng.blockentity.grid.AEN
         else recipe.produce(items, limit, level.getRandom());
         setFluid(0, fluid.copyWithAmount(fluid.getAmount() - limit * recipe.entropyPerUnit()));
         if (recipe.consumesItem()) {
-            items.setItemDirect(EntropyCrystallization.INPUT_SLOT, input.copyWithCount(input.getCount() - limit));
+            items.setItemDirect(RecurrenceEntropyRecrystallization.INPUT_SLOT, input.copyWithCount(input.getCount() - limit));
         }
         return true;
     }

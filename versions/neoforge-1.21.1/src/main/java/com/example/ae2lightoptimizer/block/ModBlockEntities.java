@@ -48,7 +48,7 @@ public final class ModBlockEntities {
             WORLD_SIMULATOR = BLOCK_ENTITIES.register("loop_world_simulator", () -> BlockEntityType.Builder.of(WorldSimulatorBlockEntity::new, ModBlocks.WORLD_SIMULATOR.get()).build(null));
 
     public static final DeferredHolder<BlockEntityType<?>, BlockEntityType<WorldSimulatorBlockEntity>>
-            ENTROPY_CRYSTALLIZER = BLOCK_ENTITIES.register("entropy_crystallizer", () -> BlockEntityType.Builder.of((pos, state) -> new WorldSimulatorBlockEntity(pos, state, true), ModBlocks.ENTROPY_CRYSTALLIZER.get()).build(null));
+            RECURRENCE_ENTROPY_RECRYSTALLIZER = BLOCK_ENTITIES.register("recurrence_entropy_recrystallizer", () -> BlockEntityType.Builder.of((pos, state) -> new WorldSimulatorBlockEntity(pos, state, true), ModBlocks.RECURRENCE_ENTROPY_RECRYSTALLIZER.get()).build(null));
 
     public static final DeferredHolder<BlockEntityType<?>, BlockEntityType<HubBlockEntity>> INTEGRATION_HUB = BLOCK_ENTITIES.register("loop_integration_hub", () -> BlockEntityType.Builder.of(HubBlockEntity::new,ModBlocks.HUB_FRAME.get(), ModBlocks.HUB_GLASS.get(), ModBlocks.HUB_PLACEHOLDER.get()).build(null));
 

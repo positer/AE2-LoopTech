@@ -35,8 +35,8 @@ public final class ModItems {
 
     public static final DeferredItem<BlockItem> WORLD_SIMULATOR =
             ITEMS.registerSimpleBlockItem("loop_world_simulator", ModBlocks.WORLD_SIMULATOR);
-    public static final DeferredItem<BlockItem> ENTROPY_CRYSTALLIZER =
-            ITEMS.registerSimpleBlockItem("entropy_crystallizer", ModBlocks.ENTROPY_CRYSTALLIZER);
+    public static final DeferredItem<BlockItem> RECURRENCE_ENTROPY_RECRYSTALLIZER =
+            ITEMS.registerSimpleBlockItem("recurrence_entropy_recrystallizer", ModBlocks.RECURRENCE_ENTROPY_RECRYSTALLIZER);
 
     public static final DeferredItem<BlockItem> LOOP_INTEGRATED_CPU =
             ITEMS.register("loop_integrated_cpu",

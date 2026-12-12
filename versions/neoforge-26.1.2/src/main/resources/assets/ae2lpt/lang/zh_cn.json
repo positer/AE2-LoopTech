@@ -1,7 +1,7 @@
 {
-  "gui.ae2lpt.entropy_crystallizer.random": "每块基材随机结晶一块矿石",
-  "gui.ae2lpt.entropy_crystallizer.catalyst": "保留下界合金碎片",
-  "block.ae2lpt.entropy_crystallizer": "熵结晶器",
+  "gui.ae2lpt.recurrence_entropy_recrystallizer.random": "每块基材随机结晶一块矿石",
+  "gui.ae2lpt.recurrence_entropy_recrystallizer.catalyst": "保留下界合金碎片",
+  "block.ae2lpt.recurrence_entropy_recrystallizer": "回归熵重结晶器",
   "gui.ae2lpt.integration_hub": "循环集成中枢",
   "block.ae2lpt.loop_integration_hub_frame": "循环集成中枢框架",
   "block.ae2lpt.loop_integration_hub_glass": "循环集成中枢结构玻璃",
