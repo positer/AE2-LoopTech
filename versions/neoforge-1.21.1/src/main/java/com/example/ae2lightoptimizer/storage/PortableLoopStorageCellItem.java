@@ -2,6 +2,7 @@ package com.example.ae2lightoptimizer.storage;
 
 import java.util.List;
 import java.util.Objects;
+import java.util.Optional;
 
 import appeng.api.config.Actionable;
 import appeng.api.config.FuzzyMode;
@@ -17,6 +18,7 @@ import appeng.util.ConfigInventory;
 import net.minecraft.ChatFormatting;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
+import net.minecraft.world.inventory.tooltip.TooltipComponent;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.TooltipFlag;
 
@@ -79,6 +81,11 @@ public final class PortableLoopStorageCellItem extends AbstractPortableCell impl
         ItemStack full = new ItemStack(this);
         injectAEPower(full, getAEMaxPower(full), Actionable.MODULATE);
         return List.of(empty, full);
+    }
+
+    @Override
+    public Optional<TooltipComponent> getTooltipImage(ItemStack stack) {
+        return LoopStorageCellHandler.INSTANCE.getTooltipImage(stack);
     }
 
     @Override

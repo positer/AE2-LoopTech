@@ -25,6 +25,8 @@ See the [compatibility matrix](docs/compatibility-matrix.md) for supported addon
 
 Insert a Loop Storage Cell in an ME Drive or compatible ME Chest. A cell shares its byte budget among registered AE2 resources. Items and fluids can coexist, as can FE, mana, source or other resources supplied by compatible addons. Each resource uses its registered amount-per-byte scale.
 
+Hover over a regular or portable Loop Storage Cell of any tier to see stored resources and amounts in AE2’s native preview. AE2’s client settings control the content limit and whether resources and upgrades are shown.
+
 | Tiers | Capacity rule |
 | --- | --- |
 | 1k, 4k, 16k, 64k, 256k | The same nominal byte capacity as the matching AE2 item cell, with up to 63 distinct types across all resources |
@@ -164,6 +166,8 @@ With a Forge Energy storage key registered, the lightning button enables refill 
 ### 共享存储与便携磁盘
 
 将循环存储磁盘放进 ME 驱动器或支持它的 ME 箱子。单个磁盘的字节预算由 AE2 已注册资源共用，可以同时存物品、流体，以及由附属提供的 FE、魔力、源质等资源。各资源按自己的每字节容量换算。
+
+悬停任意档位的普通或便携循环存储磁盘，即可在 AE2 原生预览中查看资源图标和数量。内容物、升级卡的显示开关和预览条数上限沿用 AE2 客户端设置。
 
 | 档位 | 容量规则 |
 | --- | --- |

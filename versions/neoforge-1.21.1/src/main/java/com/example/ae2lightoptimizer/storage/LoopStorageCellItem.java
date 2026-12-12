@@ -3,10 +3,12 @@ package com.example.ae2lightoptimizer.storage;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Objects;
+import java.util.Optional;
 
 import net.minecraft.ChatFormatting;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.item.Item;
+import net.minecraft.world.inventory.tooltip.TooltipComponent;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.TooltipFlag;
 import appeng.api.config.FuzzyMode;
@@ -49,6 +51,11 @@ public final class LoopStorageCellItem extends Item implements LoopStorageTierPr
     @Override
     public void setFuzzyMode(ItemStack stack, FuzzyMode mode) {
         stack.set(AEComponents.STORAGE_CELL_FUZZY_MODE, mode);
+    }
+
+    @Override
+    public Optional<TooltipComponent> getTooltipImage(ItemStack stack) {
+        return LoopStorageCellHandler.INSTANCE.getTooltipImage(stack);
     }
 
     @Override
