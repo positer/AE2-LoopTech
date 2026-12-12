@@ -11,6 +11,7 @@ import appeng.api.upgrades.IUpgradeInventory;
 import appeng.api.upgrades.UpgradeInventories;
 import appeng.blockentity.grid.AENetworkedInvBlockEntity;
 import appeng.core.definitions.AEItems;
+import com.example.ae2lightoptimizer.item.ModItems;
 import appeng.util.inv.AppEngInternalInventory;
 import java.util.List;
 import net.minecraft.core.BlockPos;
@@ -40,6 +41,8 @@ public final class EntropyGeneratorEntity extends AENetworkedInvBlockEntity {
     private final AppEngInternalInventory tool = new AppEngInternalInventory(this, 1);
     private final IUpgradeInventory upgrades;
     private final int coreSize;
+    // Included in the fuel tank total. Only this portion may be sent back to ME.
+    private int recovered;
     private long storedFe;
     private double spentFraction;
     private long currentRate;
@@ -67,7 +70,8 @@ public final class EntropyGeneratorEntity extends AENetworkedInvBlockEntity {
     public long storedFe() { return storedFe; }
 
     private long ratedOutput() {
-        return (coreSize * 4L) << upgrades.getInstalledUpgrades(AEItems.SPEED_CARD);
+        long base = (coreSize * 4L) << upgrades.getInstalledUpgrades(AEItems.SPEED_CARD);
+        return upgrades.isInstalled(ModItems.LOOP_CARD.get()) ? base / 8 : base;
     }
 
     public long capacityFe() { return 8000L * ratedOutput(); }
@@ -93,6 +97,7 @@ public final class EntropyGeneratorEntity extends AENetworkedInvBlockEntity {
         super.clearContent();
         upgrades.clear();
         setFuel(0);
+        recovered = 0;
         storedFe = 0;
         spentFraction = 0;
     }
@@ -105,20 +110,37 @@ public final class EntropyGeneratorEntity extends AENetworkedInvBlockEntity {
         boolean enabled = redstoneMode == 0 || (redstoneMode == 1) == level.hasNeighborSignal(worldPosition);
         long rate = ratedOutput();
         currentRate = 0;
-        if (enabled) {
-            var grid = networkInteraction ? getMainNode().getGrid() : null;
-            if (grid != null && getMainNode().isActive() && fuelAmount() < TANK_CAPACITY
+        var grid = networkInteraction ? getMainNode().getGrid() : null;
+        boolean recycling = upgrades.isInstalled(ModItems.LOOP_CARD.get());
+        // A full buffer must be able to resume production on the same tick that an output opens.
+        boolean preFlushed = networkInteraction && storedFe > capacityFe() - rate;
+        if (preFlushed) distribute(level, grid, rate, enabled);
+
+        if (networkInteraction && recovered > 0) returnEntropy();
+        if (enabled && storedFe <= capacityFe() - rate) {
+            // With a Loop Card, request only the deficit for one cycle. Never prefetch the refund.
+            int target = recycling ? FLUID_PER_TICK : TANK_CAPACITY;
+            if (grid != null && getMainNode().isActive() && fuelAmount() < target
                     && (fuelAmount() < FLUID_PER_TICK || level.getGameTime() % 5 == 0)) {
                 int pulled = (int) grid.getStorageService().getInventory().extract(EntropyContent.key(),
-                        TANK_CAPACITY - fuelAmount(), Actionable.MODULATE, IActionSource.ofMachine(this));
+                        target - fuelAmount(), Actionable.MODULATE, IActionSource.ofMachine(this));
                 if (pulled > 0) setFuel(fuelAmount() + pulled);
             }
-            if (fuelAmount() >= FLUID_PER_TICK && storedFe <= capacityFe() - rate) {
-                setFuel(fuelAmount() - FLUID_PER_TICK);
+            if (fuelAmount() >= FLUID_PER_TICK) {
+                // Consume recovered fuel first. An equal refund fits even when the tank is full.
+                recovered = recycling ? FLUID_PER_TICK : 0;
+                if (recycling) {
+                    setChanged();
+                    if (networkInteraction) returnEntropy();
+                } else {
+                    setFuel(fuelAmount() - FLUID_PER_TICK);
+                }
                 storedFe += rate;
                 currentRate = rate;
             }
-            if (storedFe > 0) distribute(level, grid, rate);
+        }
+        if ((enabled || networkInteraction) && storedFe > 0 && (!preFlushed || currentRate > 0)) {
+            distribute(level, grid, rate, enabled && !preFlushed);
         }
         boolean active = currentRate > 0;
         if (getBlockState().getValue(EntropyGeneratorBlock.ACTIVE) != active) {
@@ -126,17 +148,25 @@ public final class EntropyGeneratorEntity extends AENetworkedInvBlockEntity {
         }
     }
 
-    private void distribute(ServerLevel level, appeng.api.networking.IGrid grid, long rate) {
+    private void returnEntropy() {
+        int accepted = (int) EntropyContent.insert(getMainNode(), recovered, Actionable.MODULATE);
+        if (accepted > 0) {
+            recovered -= accepted;
+            setFuel(fuelAmount() - accepted);
+        }
+    }
+
+    private void distribute(ServerLevel level, appeng.api.networking.IGrid grid, long rate, boolean chargeTool) {
         sending = true;
         try {
-            long budget = Math.min(rate, storedFe);
-            int toolCharge = chargeNativeTool((int) Math.min(budget, Integer.MAX_VALUE));
-            spend(toolCharge);
-            if (toolCharge == 0) {
-                toolCharge = chargeItem((int) Math.min(budget, Integer.MAX_VALUE));
-                spend(toolCharge);
+            long budget = networkInteraction ? storedFe : Math.min(rate, storedFe);
+            if (chargeTool) {
+                int offered = (int) Math.min(Math.min(rate, budget), Integer.MAX_VALUE);
+                int charged = chargeNativeTool(offered);
+                if (charged == 0) charged = chargeItem(offered);
+                spend(charged);
+                budget -= charged;
             }
-            budget -= toolCharge;
             if (activeOutput) {
                 var faces = RelativeSide.values();
                 int start = Math.floorMod(level.getGameTime(), faces.length);
@@ -283,6 +313,7 @@ public final class EntropyGeneratorEntity extends AENetworkedInvBlockEntity {
     @Override public void loadTag(ValueInput data) {
         super.loadTag(data);
         setFuel(Math.clamp(data.getIntOr("fuel", 0), 0, TANK_CAPACITY));
+        recovered = Math.clamp(data.getIntOr("recovered", 0), 0, Math.min(fuelAmount(), FLUID_PER_TICK));
         storedFe = Math.max(0, data.getLongOr("storedFe", 0));
         spentFraction = data.getDoubleOr("spentFraction", 0);
         redstoneMode = Math.clamp(data.getIntOr("redstoneMode", 0), 0, 2);
@@ -296,6 +327,7 @@ public final class EntropyGeneratorEntity extends AENetworkedInvBlockEntity {
         super.saveAdditional(data);
         upgrades.writeToNBT(data, "upgrades");
         data.putInt("fuel", fuelAmount());
+        data.putInt("recovered", recovered);
         data.putLong("storedFe", storedFe);
         data.putDouble("spentFraction", spentFraction);
         data.putInt("redstoneMode", redstoneMode);

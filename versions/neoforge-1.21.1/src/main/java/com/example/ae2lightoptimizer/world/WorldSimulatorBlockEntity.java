@@ -396,22 +396,20 @@ public final class WorldSimulatorBlockEntity extends appeng.blockentity.grid.AEN
     }
 
     private void tick(ServerLevel level) {
-        if (!enabled(level)) {
-            if (getBlockState().getValue(WorldSimulatorBlock.ACTIVE)) {
-                level.setBlock(worldPosition, getBlockState().setValue(WorldSimulatorBlock.ACTIVE, false), 3);
-            }
-            return;
-        }
+        boolean enabled = enabled(level);
         var grid = networkInteraction && getMainNode().isActive() ? getMainNode().getGrid() : null;
         var storage = grid == null ? null : grid.getStorageService().getInventory();
         moving = true;
         try {
-            restoreLegacyPull();
-            if (storage != null) refillFromNetwork(level, grid, storage);
-            // Make room for this tick's batch, including when an output slot was full.
-            flushOutputs(level, storage);
-
-            if (process(level)) flushOutputs(level, storage);
+            // A redstone pause stops production and stocking, but must not trap network-bound output.
+            if (networkInteraction) flushOutputs(level, storage);
+            if (enabled) {
+                restoreLegacyPull();
+                if (storage != null) refillFromNetwork(level, grid, storage);
+                // Pulling ingredients may have freed storage space for a previously rejected batch.
+                if (!networkInteraction || storage != null && hasOutput()) flushOutputs(level, storage);
+                if (process(level)) flushOutputs(level, storage);
+            }
         } finally {
             moving = false;
             if (ioChanged) {
@@ -419,7 +417,7 @@ public final class WorldSimulatorBlockEntity extends appeng.blockentity.grid.AEN
                 setChanged();
             }
         }
-        boolean running = crystallizer ? crystalRecipe != null : plan != null;
+        boolean running = enabled && (crystallizer ? crystalRecipe != null : plan != null);
         if (getBlockState().getValue(WorldSimulatorBlock.ACTIVE) != running) {
             level.setBlock(worldPosition, getBlockState().setValue(WorldSimulatorBlock.ACTIVE, running), 3);
         }

@@ -17,7 +17,7 @@ item_ids:
 <RecipeFor id="ae2lpt:loop_card" />
 
 Craft one Advanced Card and one Loop Crystal together in any arrangement.
-The Loop Card fits a [Crafting Ripper](crafting_ripper.md) or any
+The Loop Card fits a [Crafting Ripper](crafting_ripper.md), an [Entropy Recovery Generator](entropy_recovery_generator.md), or any
 [Portable Loop Storage Cell](loop_storage_cells.md). Only one is needed per device.
 
 ## Crafting Ripper
@@ -49,3 +49,7 @@ require a Loop Card; the card supplies automatic AE recharging.
 At zero AE charge the capacitor is unavailable until the cell is recharged.
 Legacy integer energy queries saturate at their API maximum while the real stored
 amount remains 64-bit; the newer energy interface reports long amounts directly.
+
+## Entropy recycling
+
+One Loop Card fits in the four upgrade slots. Each cycle requires 2 mB of Poincaré Recurrence Entropy and returns 2 mB at one eighth of the power output with the same number of Acceleration Cards. With Direct ME Network Access enabled, the generator sends the refund to ME. Any unaccepted entropy stays in the fuel tank for reuse.

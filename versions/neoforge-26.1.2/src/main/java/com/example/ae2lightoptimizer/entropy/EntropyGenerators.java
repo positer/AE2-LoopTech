@@ -56,6 +56,7 @@ public final class EntropyGenerators {
             for (var block : BLOCKS) {
                 block.get().setBlockEntity(EntropyGeneratorEntity.class, ENTITY.get(), null, EntropyGeneratorEntity::tick);
                 Upgrades.add(AEItems.SPEED_CARD, block.get(), EntropyGeneratorEntity.UPGRADE_SLOTS);
+                Upgrades.add(ModItems.LOOP_CARD.get(), block.get(), 1);
             }
             // A shared entity type uses its state to identify the individual tier in the menu.
             AEBaseBlockEntity.registerBlockEntityItem(ENTITY.get(), ITEMS.getFirst().get());

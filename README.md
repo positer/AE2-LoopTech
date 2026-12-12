@@ -81,6 +81,8 @@ A Loop Tick Accelerator deposits 1 mB per extra tick. A Crafting Ripper deposits
 
 Entropy Recovery Generators come in ten tiers from 1k to 256M. They consume 2 mB per tick and generate four times the matching Loop Storage Core's nominal tier size in FE. Each of four Acceleration Cards doubles output. The 8,000 mB tank accepts fluid containers held in hand or passive input on all six faces. Those faces also allow passive extraction from the FE buffer. The leftmost vertical gauge shows the energy reserve. Hover over it for the exact reserve and capacity, which is 8,000 times the configured FE/t. Turn on Direct ME Network Access to draw fuel from ME and send remaining power to ME after face output. The generator first converts that power to AE for the ME network, stores overflow as Applied Flux FE when available, and holds the unaccepted balance in its FE buffer.
 
+A single Loop Card occupies one of the four slots. Each cycle returns the 2 mB it uses and produces one eighth of the FE for the same Acceleration Card count. With Direct ME Network Access, the generator sends recovered entropy back to ME. It can reuse any unaccepted amount locally. The generator, World Simulator and Entropy Crystallizer continue exporting buffered products during a redstone pause when network access is enabled.
+
 ### Programmable Loop Factory
 
 Native factory code can right-click with `touch` or left-click with `hit`, using an item borrowed from a tagged container and a combination of held keys.
@@ -222,6 +224,8 @@ With a Forge Energy storage key registered, the lightning button enables refill 
 进刻器每追加 1 tick 向 ME 存储写入 1 mB 回归熵。合成撕裂者每执行 1 次配方产出 1 mB，网络容量不足时保留本次产出的余量，等待入库。回归熵向上流动，浸入其中的生物获得 5 秒漂浮效果。将一个奇点浸入一格回归熵源可获得 64 个奇点，模拟器同样支持该配方。
 
 回归熵能回收发电机有 1k、4k、16k、64k、256k 及 1M、4M、16M、64M、256M 十档，每 tick 消耗 2 mB，用对应档循环存储核心合成，产出为该核心标称档位的四倍。最多装四张加速卡，每张使产出翻倍。可手持装有回归熵的容器直接右键灌入 8,000 mB 燃料罐。六面均可被动插入流体和抽取 FE。面板显示实时 FE/t。最左侧的竖条与流体槽等高，悬停可查看储量和上限，上限为额定每 tick 发电量的 8,000 倍。开启直接入网后可自动抽取燃料，并在相邻面主动输出后优先将余电转为 AE 给 ME 网络供电。超出 AE 接收能力的部分作为 Applied Flux 的 FE Key 入库，其余留在本机缓存。
+
+四个升级槽中可装一张循环卡。每次发电需要 2 mB 庞加莱回归熵，完成后返还 2 mB，发电量降至相同加速卡数量下的 1/8。开启网络交互后，返还的熵送回 ME，未接收的部分可在本机继续循环。世界合成模拟器、熵结晶器和发电机开启网络交互后，即使红石暂停生产，也会继续向外输出积压的产物。
 
 ### 可编程循环工厂
 
