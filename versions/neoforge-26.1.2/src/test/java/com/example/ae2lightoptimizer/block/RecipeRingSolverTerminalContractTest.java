@@ -77,10 +77,11 @@ class RecipeRingSolverTerminalContractTest {
         assertEquals(64, icon.getWidth());
         assertEquals(64, icon.getHeight());
         var sheet = ImageIO.read(Path.of("src/main/resources/assets/ae2lpt/textures/item/loop_crystal.png").toFile());
-        for (int y = 0; y < 48; y++) {
-            for (int x = 0; x < 48; x++) {
-                int pixel = sheet.getRGB(x / 3, 48 + y / 3);
-                if ((pixel >>> 24) != 0) assertEquals(pixel, icon.getRGB(7 + x, 6 + y));
+        for (int y = 5; y < 59; y++) {
+            for (int x = 5; x < 59; x++) {
+                int pixel = x >= 8 && x < 56 && y >= 8 && y < 56
+                        ? sheet.getRGB((x - 8) / 3, 48 + (y - 8) / 3) : 0;
+                assertEquals((pixel >>> 24) == 0 ? 0xFF0B1119 : pixel, icon.getRGB(x, y));
             }
         }
         for (int offset = 0; offset < 64; offset++) {

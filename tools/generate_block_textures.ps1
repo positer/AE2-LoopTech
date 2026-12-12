@@ -123,30 +123,10 @@ function New-LoopCrystalIcon {
         for ($y = 0; $y -lt 48; $y++) {
             for ($x = 0; $x -lt 48; $x++) {
                 $pixel = $sheet.GetPixel([Math]::Floor($x / 3), 48 + [Math]::Floor($y / 3))
-                if ($pixel.A -gt 0) { $framed.SetPixel(7 + $x, 6 + $y, $pixel) }
+                if ($pixel.A -gt 0) { $framed.SetPixel(8 + $x, 8 + $y, $pixel) }
             }
         }
     } finally { $sheet.Dispose() }
-
-    # The gap between AE2 and LPT clears the lowest three pixels of the crystal.
-    $letters = @(
-        '011110/110011/110011/111111/110011/110011',
-        '111111/110000/110000/111110/110000/111111',
-        '111110/000011/000011/011110/110000/111111',
-        '110000/110000/110000/110000/110000/111111',
-        '111110/110011/110011/111110/110000/110000',
-        '111111/001100/001100/001100/001100/001100'
-    )
-    for ($i = 0; $i -lt $letters.Count; $i++) {
-        $rows = $letters[$i].Split('/')
-        $left = if ($i -lt 3) { 7 + 8 * $i } else { 35 + 8 * ($i - 3) }
-        $ink = if ($i -lt 3) { '#F4F8FF' } else { '#62F5DF' }
-        for ($y = 0; $y -lt $rows.Count; $y++) {
-            for ($x = 0; $x -lt 6; $x++) {
-                if ($rows[$y][$x] -eq '1') { Set-Pixel $framed ($left + $x) (52 + $y) $ink }
-            }
-        }
-    }
 
     $viewportLayers = @(
         @{ Inset = 0; Color = '#11181e' },

@@ -507,7 +507,7 @@ Each version contains block states keyed by `connected=false/true`, offline and 
 - `supercomputing_crafting_optimizer_interface`
 - `crafting_ripper`
 
-两代 NeoForge 的 `META-INF/neoforge.mods.toml` 均用 `logoFile` 指向包根目录的 `ae2lightoptimizer.png`。64×64 简介图取自 `assets/ae2lpt/textures/item/loop_crystal.png` 的第 4 帧，逐像素放大 3 倍，沿用青色方框并在底部标注 AE2LPT。
+两代 NeoForge 的 `META-INF/neoforge.mods.toml` 均用 `logoFile` 指向包根目录的 `ae2lightoptimizer.png`。64×64 简介图取自 `assets/ae2lpt/textures/item/loop_crystal.png` 的第 4 帧，逐像素放大 3 倍，居中置于青色方框内，图标不含文字。
 
 Each version contains 76 recipe JSON files: three machine recipes, the Loop Card recipe, eight Loop Crystal recipes, and 64 Loop Storage recipes/declarations. The Loop Storage set contains the original 32 stationary recipes, two shapeless portable recipes for each of ten finite tiers, one cell-based infinite portable recipe, and eleven native disassembly declarations. The infinite portable tier intentionally has no housing-plus-core recipe because no infinite core exists. The 1.21.1 adapter uses object-form ingredients and `ae2:chest`, while 26.1.2 uses string-form ingredients and `ae2:me_chest`; structured tests lock both layouts and ingredient IDs.
 
