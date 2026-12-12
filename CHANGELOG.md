@@ -4,13 +4,25 @@
 
 ### English
 
-- Added the Entropy Crystallizer. It uses Poincaré Recurrence Entropy to crystallize Ancient Debris from Netherite Scrap catalysts or turn Stone or Cobblestone into normal ores and Deepslate or Cobbled Deepslate into deepslate ores. JEI shows all three recipe groups.
-- Added nine output slots, separate input and output tanks, six-face automation, remembered input quantities, channel-free ME access and Crafting Card restock requests. The crystallizer and simulator refill before processing and attempt output on the completion tick.
+- Added the Recurrence Entropy Recrystallizer. Each Netherite Scrap acts as a reusable catalyst for four Ancient Debris at a cost of 10 mB of Poincaré Recurrence Entropy. A full stack of 64 scraps produces 256 Ancient Debris for 640 mB.
+- The recrystallizer also consumes 1 mB of entropy and one block per random ore. Stone and Cobblestone yield regular ores. Deepslate and Cobbled Deepslate yield deepslate ores. Both pools include diamond, emerald, iron, copper, redstone and lapis lazuli. JEI shows all three recipe groups.
+- The recrystallizer has nine item outputs, separate fluid tanks and six-sided automation. It joins ME without a channel. Shift-right-click an input to set a restock target. A Crafting Card can request missing supplies. With zero to four Acceleration Cards, a cycle takes 20, 10, 5, 3 or 1 tick.
+- With Direct ME Network Access online, the Loop World Crafting Simulator and recrystallizer can output more stacks and resource types per batch than their output slots hold. Each pair of Quantum Entangled Singularities gets a distinct frequency. Both machines save excess products and retry delivery before starting another batch.
+- All ten Entropy Recovery Generator tiers accept one Loop Card. Each cycle returns the 2 mB of entropy it uses and generates one eighth of the power for the same number of Acceleration Cards. With ME access enabled, recovered entropy goes back to the network. The generator can reuse any rejected amount.
+- With ME access enabled, generators offer their entire energy buffer for output. Generators, simulators and recrystallizers continue exporting stored products while redstone pauses production.
+- Added AE2's native content and upgrade previews to all regular and portable Loop Storage Cells, including infinite tiers. The previews follow AE2's tooltip settings.
+- Updated the mod icon to use the Loop Crystal.
 
 ### 简体中文
 
-- 新增熵结晶器。它消耗庞加莱回归熵，以保留的下界合金碎片催化远古残骸，或消耗圆石或石头结晶出普通矿石，消耗深板岩或深板岩圆石结晶出深层矿石。三组配方可在 JEI 查看。
-- 支持九格输出、独立流体输入与输出、六面自动化、输入预设、无频道 ME 接入及合成卡补货。结晶器与世界合成模拟器在处理前补货，在完成当刻尝试输出。
+- 新增回归熵重结晶器。每个下界合金碎片可作为催化剂反复使用，每次消耗 10 mB 庞加莱回归熵，产出 4 块远古残骸。放入 64 个碎片，一批可消耗 640 mB 回归熵，产出 256 块远古残骸。
+- 回归熵重结晶器还可消耗 1 mB 回归熵和一块基材，随机生成一块矿石。石头和圆石产出普通矿石，深板岩和深板岩圆石产出深层矿石。两组均包含钻石、绿宝石、铁、铜、红石和青金石。JEI 可查看全部三组配方。
+- 回归熵重结晶器提供九格物品输出、独立的流体输入输出槽和六面自动化，接入 ME 不占频道。按住 Shift 右键点击输入槽可设置补货目标，安装合成卡可请求合成缺料。安装零至四张加速卡时，每轮分别需要 20、10、5、3、1 tick。
+- 开启网络交互且 ME 在线时，循环世界合成模拟器和回归熵重结晶器的单批产物组数和种类可超过界面槽位限制。量子缠绕奇点每对同频、各对频率不同。两台机器会保存超出输出槽容量的余量，在下一批加工前重试输出。
+- 十档回归熵能回收发电机均可安装一张循环卡。每次发电消耗 2 mB 回归熵并等量返还，发电量为相同加速卡数量下的 1/8。开启网络交互后，返还的回归熵优先送回 ME，未接收的部分可在本机循环使用。
+- 开启网络交互后，发电机会尝试送出全部缓存电力。红石暂停生产时，发电机、模拟器和重结晶器仍会继续输出积压的产物。
+- 全系列普通和便携循环存储磁盘接入 AE2 原生内容物及升级卡预览，包含无限档。预览遵循 AE2 的悬浮提示设置。
+- 模组图标改用循环水晶。
 
 ## 0.1.7
 
