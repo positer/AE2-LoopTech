@@ -6,6 +6,7 @@ import appeng.menu.guisync.GuiSync;
 import appeng.menu.implementations.MenuTypeBuilder;
 import appeng.menu.slot.AppEngSlot;
 import com.example.ae2lightoptimizer.Ae2LightOptimizer;
+import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.entity.player.Inventory;
@@ -33,7 +34,12 @@ public final class FactoryEditorMenu extends AEBaseMenu {
     @GuiSync(26) public int providerPages=1;
     @GuiSync(27) public String runtimeError="";
     @GuiSync(28) public String runtimeWait="";
-    public String displayStatus(){return status.isEmpty()||status.equals("Saved")?(!runtimeError.isEmpty()?runtimeError:!runtimeWait.isEmpty()?runtimeWait:status):status;}
+    public String displayStatus() {
+        if (!status.isEmpty() && !status.startsWith("Saved")) return status;
+        if (!runtimeError.isEmpty()) return runtimeError;
+        if (status.startsWith("Saved warning ")) return status;
+        return runtimeWait.isEmpty() ? status : runtimeWait;
+    }
     @GuiSync(23) public String titleKey = "block.ae2lpt.loop_factory_network_terminal";
     @GuiSync(22) public String factoryName = "";
     public FactoryEditorMenu(MenuType<?> type, int id, Inventory inventory, FactoryEditorHost host) {
@@ -148,7 +154,9 @@ public final class FactoryEditorMenu extends AEBaseMenu {
                     owner == null ? old.factoryId() : owner.factoryId(), old.recipe()));
             host.factoryPatterns().setItemDirect(0, updated);
             if (owner != null) { owner.tags.reconcile(program.tags()); owner.setFactoryName(program.name()); owner.saveChanges(); }
-            status = "Saved";
+            status = program.saveStatus(
+                    id -> BuiltInRegistries.ITEM.containsKey(ResourceLocation.tryParse(id)),
+                    id -> BuiltInRegistries.FLUID.containsKey(ResourceLocation.tryParse(id)));
         } catch (IllegalArgumentException error) { status = error.getMessage(); }
         broadcastChanges();
     }

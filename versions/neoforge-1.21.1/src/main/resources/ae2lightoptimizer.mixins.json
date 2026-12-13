@@ -108,6 +108,7 @@
     "EntropyFluidTooltipMixin",
     "WidgetContainerAccessor",
     "MultiLineEditBoxAccess",
+    "MultilineSelectionAccess",
     "AbstractScrollWidgetAccess",
     "FactoryEditorHighlightMixin"
   ]

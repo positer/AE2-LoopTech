@@ -6,6 +6,11 @@ import net.minecraft.network.chat.Component;
 public final class FactoryMessages {
     public static Component status(String message) {
         if(message.isEmpty())return Component.empty();
+        if (message.startsWith("Saved warning ")) {
+            String[] warning = message.split(" ", 4);
+            if (warning.length == 4)
+                return Component.translatable("gui.ae2lpt.factory.saved_warning", warning[2], warning[3]);
+        }
         switch(message) {
             case "Saved": return Component.translatable("gui.ae2lpt.factory.saved");
             case "Uploaded": return Component.translatable("gui.ae2lpt.factory.uploaded");

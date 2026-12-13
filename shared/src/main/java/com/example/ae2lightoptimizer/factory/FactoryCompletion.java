@@ -11,10 +11,13 @@ public final class FactoryCompletion {
     private static final Pattern IMPORT = Pattern.compile("(?m)^\\h*import\\h+(.+?)\\h*$");
     private static final Pattern FUNCTION = Pattern.compile("(?m)^\\h*func\\h+([\\p{L}_][\\p{L}\\p{N}_]*)\\h*$");
 
-    public record Edit(String text, int cursor) {
+    public record Edit(String text, int cursor, int anchor) {
+        public Edit(String text, int cursor) { this(text, cursor, cursor); }
+
         public Edit {
             if (text == null) throw new IllegalArgumentException("Null text");
-            cursor = Math.max(0, Math.min(cursor, text.length()));
+            cursor = clamp(cursor, 0, text.length());
+            anchor = clamp(anchor, 0, text.length());
         }
     }
 
@@ -24,9 +27,9 @@ public final class FactoryCompletion {
         String text = source == null ? "" : source;
         int start = clamp(Math.min(selectionStart, selectionEnd), 0, text.length());
         int end = clamp(Math.max(selectionStart, selectionEnd), 0, text.length());
-        int lineStart = lineStart(text, end);
+        int lineStart = lineStart(text, start);
         int indentEnd = lineStart;
-        while (indentEnd < text.length() && text.charAt(indentEnd) == ' ') indentEnd++;
+        while (indentEnd < start && text.charAt(indentEnd) == ' ') indentEnd++;
         String inserted = "\n" + text.substring(lineStart, indentEnd);
         return new Edit(text.substring(0, start) + inserted + text.substring(end), start + inserted.length());
     }
@@ -69,15 +72,17 @@ public final class FactoryCompletion {
                 output.append(" ".repeat(INDENT_WIDTH)).append(content);
                 delta = INDENT_WIDTH;
             }
-            if (line <= start) startDelta += delta;
-            if (line < end) endDelta += delta;
+            if (line == firstLine) startDelta = Math.max(delta, line - start);
+            endDelta += Math.max(delta, line - end);
             copied = lineEnd;
             line = lineEnd < text.length() ? lineEnd + 1 : text.length();
         }
         output.append(text, copied, text.length());
         int newStart = clamp(start + startDelta, 0, output.length());
         int newEnd = clamp(end + endDelta, 0, output.length());
-        return new Edit(output.toString(), newEnd == start ? newStart : newEnd);
+        return selectionStart > selectionEnd
+                ? new Edit(output.toString(), newStart, newEnd)
+                : new Edit(output.toString(), newEnd, newStart);
     }
 
     public static List<String> tags(String source) {
@@ -103,7 +108,7 @@ public final class FactoryCompletion {
 
     private static int lineStart(String text, int cursor) {
         int position = clamp(cursor, 0, text.length());
-        return text.lastIndexOf('\n', Math.max(0, position - 1)) + 1;
+        return text.lastIndexOf('\n', position - 1) + 1;
     }
 
     private static int lineEnd(String text, int cursor) {

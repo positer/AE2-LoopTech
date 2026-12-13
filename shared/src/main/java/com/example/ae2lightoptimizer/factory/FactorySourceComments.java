@@ -1,8 +1,13 @@
 package com.example.ae2lightoptimizer.factory;
 
-/** Masks slash comments without changing source offsets, newlines, or quoted content. */
+/** Masks comments without changing source offsets, newlines, or quoted content. */
 final class FactorySourceComments {
     private FactorySourceComments() {}
+
+    static boolean hashComment(String text, int index, boolean first) {
+        return text.charAt(index) == '#' && (first || index + 1 == text.length()
+                || Character.isWhitespace(text.charAt(index + 1)));
+    }
 
     static String maskSlashComments(String source, boolean sfm) {
         var result = new StringBuilder(source);
@@ -18,10 +23,10 @@ final class FactorySourceComments {
                 continue;
             }
             boolean slash = source.startsWith("//", i);
-            boolean existing = sfm ? source.startsWith("--", i) : first && c == '#';
+            boolean existing = sfm ? source.startsWith("--", i) : hashComment(source, i, first);
             if (slash || existing) {
                 while (i < source.length() && source.charAt(i) != '\n' && source.charAt(i) != '\r') {
-                    if (slash) result.setCharAt(i, ' ');
+                    if (slash || !sfm) result.setCharAt(i, ' ');
                     i++;
                 }
                 i--; continue;

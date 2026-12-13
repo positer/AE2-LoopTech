@@ -4,6 +4,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
 import java.util.Set;
+import java.util.regex.Pattern;
 
 /** Tolerant source lexer; colors never alter compiler validation or editor text. */
 public final class FactorySyntaxHighlighter {
@@ -16,6 +17,10 @@ public final class FactorySyntaxHighlighter {
     private static final Set<String> LOGIC = Set.of("and", "or", "not");
     private static final Set<String> COMPARISONS = Set.of("gt", "lt", "ge", "le", "eq");
     private static final Set<String> FACES = Set.of("up", "down", "north", "south", "east", "west", "top", "bottom", "null");
+    private static final Pattern NUMBER = Pattern.compile("-?[0-9]+");
+    private static final Pattern GLOBAL_OFFSET = Pattern.compile("[0-9]+[gG]");
+    private static final Pattern REFERENCE = Pattern.compile("[PO][0-9]*");
+
     private FactorySyntaxHighlighter() {}
 
     public static List<Span> highlight(String source) {
@@ -51,7 +56,7 @@ public final class FactorySyntaxHighlighter {
                 } while(i<text.length() && Character.isWhitespace(text.codePointAt(i)));
                 spans.add(new Span(start,i,Kind.PLAIN));continue;
             }
-            if(text.startsWith("//",i) || (text.startsWith("--",i) && sfm) || (cp=='#' && !sfm && (first || i+1==text.length() || Character.isWhitespace(text.charAt(i+1))))) {
+            if(text.startsWith("//",i) || (text.startsWith("--",i) && sfm) || (!sfm && FactorySourceComments.hashComment(text,i,first))) {
                 while(i<text.length() && text.charAt(i)!='\n' && text.charAt(i)!='\r')i++;
                 spans.add(new Span(start,i,Kind.COMMENT));first=false;continue;
             }
@@ -73,11 +78,11 @@ public final class FactorySyntaxHighlighter {
                 Kind kind;
                 boolean qualified=resourceTag || word.indexOf(':')>=0 || word.indexOf('/')>=0 || word.indexOf('*')>=0 || word.indexOf('?')>=0;
                 if(qualified)kind=Kind.RESOURCE;
-                else if(word.matches("-?[0-9]+"))kind=Kind.NUMBER;
-                else if(sfm && word.matches("[0-9]+[gG]")) {
+                else if(NUMBER.matcher(word).matches())kind=Kind.NUMBER;
+                else if(sfm && GLOBAL_OFFSET.matcher(word).matches()) {
                     spans.add(new Span(start,i-1,Kind.NUMBER));spans.add(new Span(i-1,i,Kind.KEYWORD));first=false;previous=lower;continue;
                 }
-                else if(word.matches("[PO][0-9]*"))kind=Kind.REFERENCE;
+                else if(REFERENCE.matcher(word).matches())kind=Kind.REFERENCE;
                 else if(sfm) {
                     if(context==Context.CONDITION && (LOGIC.contains(lower) || COMPARISONS.contains(lower)))kind=Kind.OPERATOR;
                     else if(SFM.contains(lower))kind=Kind.KEYWORD;

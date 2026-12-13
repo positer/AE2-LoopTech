@@ -90,6 +90,7 @@
     "WidgetContainerAccessor",
     "GuideCodeLineWrapMixin",
     "MultiLineEditBoxAccess",
+    "MultilineSelectionAccess",
     "FactoryEditorHighlightMixin",
     "OversizedItemViewportMixin"
   ]

@@ -109,7 +109,9 @@ public final class FactoryCompiler {
         } else if (text.startsWith("if ") || text.startsWith("while ")) {
             boolean loop = text.startsWith("while ");
             if (!text.endsWith(" do")) throw error(line.number, "Expected do after condition");
-            String condition = text.substring(loop ? 6 : 3, text.length() - 3).strip();
+            int start = loop ? 6 : 3;
+            int end = text.length() - 3;
+            String condition = end <= start ? "" : text.substring(start, end).strip();
             if (condition.isEmpty()) throw error(line.number, "Missing condition");
             if (recipe && loop && FactoryExpression.alwaysTrue(condition))
                 throw error(line.number, "Recipe patterns cannot contain unconditional loops");
@@ -144,9 +146,9 @@ public final class FactoryCompiler {
             cursor++;
             emit(Op.RETURN, "", 0, 0, line.number);
             patch(skip, code.size());
-        } else if (text.startsWith("get ") || text.startsWith("put ")) {
-            boolean get = text.startsWith("get ");
-            String[] parts = text.substring(4).split(get ? " from " : " into ", -1);
+        } else if (text.equals("get") || text.equals("put") || text.startsWith("get ") || text.startsWith("put ")) {
+            boolean get = text.startsWith("get");
+            String[] parts = text.substring(3).stripLeading().split(get ? " from " : " into ", -1);
             if (parts.length != 2 || parts[0].isBlank()) throw error(line.number, "Expected resource " + (get ? "from" : "into") + " tag [on face]");
             String[] destination = parts[1].split(" on(?: +|$)", -1);
             if (destination.length > 2) throw error(line.number, "Invalid face clause");
@@ -158,15 +160,14 @@ public final class FactoryCompiler {
             String resource = parts[0].strip();
             boolean must=resource.startsWith("must ");
             if(must)resource=resource.substring(5).strip();
-            long amount = Long.MAX_VALUE;
+            long amount = DEFAULT_AMOUNT;
             var quantity = Pattern.compile("^([0-9]+)\\s+(.+)$").matcher(resource);
             if (quantity.matches()) {
                 amount = positive(quantity.group(1), line.number);
                 resource = quantity.group(2);
             }
             if(must&&amount==Long.MAX_VALUE&&!quantity.matches())throw error(line.number,"must requires a positive quantity");
-            // An unwritten quantity means one stack, not everything the selector can reach.
-            if(amount==Long.MAX_VALUE)amount=DEFAULT_AMOUNT;
+
             try {
                 var selector = FactorySelector.parse(resource);
                 selector.validateParameters(recipe, materialCount,outputCount);

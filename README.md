@@ -98,6 +98,8 @@ A Blank Pattern and one Loop Crystal Powder make a Loop Factory Pattern. One Qua
 3. **Tag the machines.** Declare names with `import`, then hold Tab and scroll with the bound encoder to choose a tag. Use the encoder on a machine to bind it. Ctrl-use also marks connected machines of the same block type. A tag can address multiple machines, and a transfer’s quantity applies across the entire group.
 4. **Save and run.** Put a recipe-free pattern in the Network Terminal, or put a recipe-bound pattern in the Pattern Provider. The panel can upload the physical pattern to a provider on the main network. Fix any editor error before replacing a saved program. A changed terminal program or a redstone rising edge restarts terminal execution. Waits and unfinished transfers can resume when chunks reload.
 
+Select several lines and use Tab or Shift+Tab to indent or outdent them. In native code, write a space after `#` for a trailing comment, as in `wait 1 tick # pause`. Keep the tag name next to the hash in `#minecraft:planks`. A syntax error leaves the previous pattern intact. An ID warning means the new code was saved. Check the ID on the indicated line against the installed resources.
+
 This recipe-free example transfers up to 64 iron ingots from machines tagged `Input` to machines tagged `Output`. Give each tag at least one reachable inventory before running it.
 
 ```text
@@ -243,6 +245,8 @@ With a Forge Energy storage key registered, the lightning button enables refill 
 2. **写入样板。** 循环工厂样板编码面板可以在配方页和代码页间切换，手持循环工厂编码器可编辑代码。对工厂线缆、控制器或终端使用手持编码器可绑定网络，对供应器使用则绑定箭头一侧的子网。潜行使用手持编码器解除绑定，潜行使用样板清除该样板的配方和代码。
 3. **给机器打标签。** 在代码中用 `import` 声明标签。手持已绑定的编码器，按住 Tab 滚动选择标签，再对机器使用。按住 Ctrl 使用可同时标记相连的同类机器。一个标签可以指向多台机器，一条语句的搬运数量由整组机器共用。
 4. **保存并执行。** 将无配方样板安装到网络终端，或将含配方样板装入样板供应器。也可从编码面板把实体样板上传给主网供应器。终端已安装代码发生变化，或工厂接收到红石上升沿时，程序会从头运行。等待和未完成的搬运可在区块重载后继续。
+
+选中多行后按 Tab 增加缩进，按 Shift+Tab 减少缩进。原生代码中，行尾注释在 `#` 后留一个空格，例如 `wait 1 tick # 等一刻`。资源标签要紧接井号，例如 `#minecraft:planks`。语法错误会保留样板上的原程序。看到「已保存」和 ID 核对提示时，新程序已经写入，请按提示行号检查拼写和当前环境的资源。
 
 下面的无配方程序把最多 64 个铁锭从「输入」搬至「输出」。运行前给两个标签分别绑定可访问的容器。
 

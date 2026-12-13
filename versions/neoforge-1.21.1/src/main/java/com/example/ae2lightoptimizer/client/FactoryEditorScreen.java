@@ -6,6 +6,7 @@ import com.example.ae2lightoptimizer.factory.FactoryCompletion;
 import com.example.ae2lightoptimizer.factory.FactoryCompiler;
 import com.example.ae2lightoptimizer.factory.FactoryEditorMenu;
 import com.example.ae2lightoptimizer.mixin.MultiLineEditBoxAccess;
+import com.example.ae2lightoptimizer.mixin.MultilineSelectionAccess;
 import net.minecraft.client.gui.components.MultiLineEditBox;
 import net.minecraft.client.gui.components.MultilineTextField;
 import net.minecraft.client.gui.components.Whence;
@@ -166,17 +167,29 @@ public final class FactoryEditorScreen extends AEBaseScreen<FactoryEditorMenu> {
 
     private void applyIndent(boolean outdent) {
         var field = textField();
-        int cursor = field.cursor();
-        var edit = FactoryCompletion.indent(field.value(), cursor, cursor, outdent);
-        field.setValue(edit.text());
-        field.seekCursor(Whence.ABSOLUTE, edit.cursor());
+        applyEdit(FactoryCompletion.indent(field.value(), anchor(field), field.cursor(), outdent));
     }
 
     private void insertIndentedNewline() {
         var field = textField();
-        int cursor = field.cursor();
-        var edit = FactoryCompletion.newline(field.value(), cursor, cursor);
+        applyEdit(FactoryCompletion.newline(field.value(), anchor(field), field.cursor()));
+    }
+
+    private int anchor(MultilineTextField field) {
+        return ((MultilineSelectionAccess) field).ae2lf$selectionAnchor();
+    }
+
+    private void applyEdit(FactoryCompletion.Edit edit) {
+        var field = textField();
+        // Never let the native field truncate the end of a full program.
+        if (edit.text().length() > field.characterLimit()) return;
+        field.setSelecting(false);
         field.setValue(edit.text());
-        field.seekCursor(Whence.ABSOLUTE, edit.cursor());
+        field.seekCursor(Whence.ABSOLUTE, edit.anchor());
+        if (edit.anchor() != edit.cursor()) {
+            field.setSelecting(true);
+            field.seekCursor(Whence.ABSOLUTE, edit.cursor());
+            field.setSelecting(false);
+        }
     }
 }

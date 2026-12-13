@@ -131,6 +131,25 @@ public final class BackgroundAudit {
                 p.level().setBlockAndUpdate(pos,net.minecraft.world.level.block.Blocks.AIR.defaultBlockState());
             minimalNetworkRan=false;
         }),"",()->true);
+        add("ui-code-empty-first",()->{
+            codeEditor().setFocused(true);
+            codeEditor().setValue("\ndone");
+            codeField().seekCursor(net.minecraft.client.gui.components.Whence.ABSOLUTE,0);
+            mc.screen.keyPressed(new net.minecraft.client.input.KeyEvent(org.lwjgl.glfw.GLFW.GLFW_KEY_TAB,0,0));
+        },"FactoryEditorScreen",()->codeEditor().getValue().equals("    \ndone") && codeField().cursor()==4);
+        add("ui-code-selection-tab",()->{
+            codeEditor().setValue("done\ndone");
+            var field=codeField();
+            field.seekCursor(net.minecraft.client.gui.components.Whence.ABSOLUTE,9);
+            field.setSelecting(true);
+            field.seekCursor(net.minecraft.client.gui.components.Whence.ABSOLUTE,0);
+            field.setSelecting(false);
+            mc.screen.keyPressed(new net.minecraft.client.input.KeyEvent(org.lwjgl.glfw.GLFW.GLFW_KEY_TAB,0,0));
+        },"FactoryEditorScreen",()->codeEditor().getValue().equals("    done\n    done") && codeField().hasSelection());
+        add("ui-code-selection-outdent",()->{ mc.screen.keyPressed(new net.minecraft.client.input.KeyEvent(org.lwjgl.glfw.GLFW.GLFW_KEY_TAB,0,1)); },"FactoryEditorScreen",
+            ()->codeEditor().getValue().equals("done\ndone") && codeField().getSelectedText().equals("done\ndone"));
+        add("ui-code-selection-enter",()->{ mc.screen.keyPressed(new net.minecraft.client.input.KeyEvent(org.lwjgl.glfw.GLFW.GLFW_KEY_ENTER,0,0)); },"FactoryEditorScreen",
+            ()->codeEditor().getValue().equals("\n") && codeField().cursor()==1);
         add("ui-code-tab-indent",()->{
             var editor=codeEditor();editor.setFocused(true);editor.setValue("get minecraft:item from A");
             codeField().seekCursor(net.minecraft.client.gui.components.Whence.ABSOLUTE,0);
@@ -162,7 +181,26 @@ public final class BackgroundAudit {
             p.level().removeBlock(pos,false);
         }),"FactoryEditorScreen",()->true);
         add("ui-factory-editor-saved",()->edit(VALID),"FactoryEditorScreen",()->((FactoryEditorMenu)mc.player.containerMenu).status.contains("Saved"));
-                add("ui-code-maximum-unicode",()->edit("#"+"中😀".repeat(21843)+"x\ndone"),"FactoryEditorScreen",()->((FactoryEditorMenu)mc.player.containerMenu).code().length()==65536 && ((FactoryEditorMenu)mc.player.containerMenu).status.equals("Saved"));
+        for (String keyword : java.util.List.of("if","while")) {
+            String invalid = "wait 1 tick\n" + keyword + " do";
+            add("ui-missing-condition-"+keyword,()->edit(invalid),"FactoryEditorScreen",()->{
+                var menu=(FactoryEditorMenu)mc.player.containerMenu;
+                return menu.code().equals(invalid) && menu.status.equals("Line 2: Missing condition")
+                        && FactoryPatternData.get(menu.getSlot(0).getItem()).code().equals(VALID);
+            });
+        }
+        String fixed = "import A # label\nget 1 minecraft:stone from A # note";
+        add("ui-code-hash-save",()->edit(fixed),"FactoryEditorScreen",()->{
+            var menu=(FactoryEditorMenu)mc.player.containerMenu;
+            return menu.status.equals("Saved") && FactoryPatternData.get(menu.getSlot(0).getItem()).code().equals(fixed);
+        });
+        String typo = "import A\nget 1 minecraft:stnoe from A";
+        add("ui-code-id-warning",()->edit(typo),"FactoryEditorScreen",()->{
+            var menu=(FactoryEditorMenu)mc.player.containerMenu;
+            return menu.status.equals("Saved warning 2 minecraft:stnoe")
+                    && FactoryPatternData.get(menu.getSlot(0).getItem()).code().equals(typo);
+        });
+        add("ui-code-maximum-unicode",()->edit("#"+"中😀".repeat(21843)+"x\ndone"),"FactoryEditorScreen",()->((FactoryEditorMenu)mc.player.containerMenu).code().length()==65536 && ((FactoryEditorMenu)mc.player.containerMenu).status.equals("Saved"));
         add("check-code-maximum-binary-nbt",()->server(p->{
             var menu=(FactoryEditorMenu)p.containerMenu;
             var pattern=menu.slots.stream().map(slot->slot.getItem()).filter(stack->stack.getItem() instanceof FactoryPatternItem).findFirst().orElseThrow();

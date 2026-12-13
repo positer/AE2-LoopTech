@@ -1,5 +1,7 @@
 # AE2-LoopFactory (AE2LF) Project Overview
 
+双代循环工厂编辑器使用共享 `factory/FactorySourceComments.java` 识别原生注释与资源标签，`FactoryCompletion.java` 计算选区和光标，`FactoryProgram.saveStatus` 在保存时检查单一资源 ID。两代 `mixin/MultilineSelectionAccess.java` 读取原生选区锚点，`FactoryEditorScreen.java` 恢复选择方向。共享 `FactoryEditorRegressionTest.java` 覆盖语法和编辑边界，`tools/runtime-factory-probe/<版本>/` 下的 `BackgroundAudit.java` 验证客户端按键和服务端样板回读。
+
 循环集成中枢以独立的 X、Y、Z 边长记录长方体。`HubStructures` 从框架棱定位边界，面上的受支持成员与内部成员使用同一索引，`HubNetwork` 只为框架和玻璃创建壳面节点。`hub/light/` 从每个区块的底角框架同步照明范围，CPU 和附属适配按三轴边界并纳入各自的面成员。
 
 0.1.6 的引力科技兼容位于 `versions/neoforge-1.21.1`。其中 `hub/addon/gravity/HubGravityStructures.java` 管理实体成员和独立端口归属，`LuminaStructures.java` 调用 Lumina 引擎验证紧凑实例。 `mixin/gravity/` 接入按控制器坐标的成型查询、重试、聚变外观更新和量子控制器频道余量。 `hub/network/` 与 `HubChannelNodeMixin` 负责贡献、冲突判定及原生频道中继。
