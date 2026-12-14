@@ -47,6 +47,7 @@ public final class LoopIntegratedCpuBlock extends AbstractCraftingUnitBlock<Loop
             return InteractionResult.PASS;
         }
         if (!level.isClientSide()) {
+            if (CompressionOrder.use(cpu, player)) return InteractionResult.SUCCESS;
             var locator = MenuLocators.forBlockEntity(cpu);
             if (player.isShiftKeyDown() && cpu.isFormed() && cpu.isActive()) {
                 MenuOpener.open(CraftingCPUMenu.TYPE, player, locator);

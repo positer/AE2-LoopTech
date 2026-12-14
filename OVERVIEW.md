@@ -1,5 +1,7 @@
 # AE2-LoopFactory (AE2LF) Project Overview
 
+双代 storage/CellExcess.java 注册无限盘的超额数量组件，LoopStorageCellInventory.java 管理可见数量、精确余额和同盘结算，LoopStorageCellHandler.java 补充精确提示。block/LoopIntegratedCpuBlock.java 接收改名纸订单，CompressionOrder.java 按当前九级工作台样板验算并结算。1.21.1 的 storage/TwinStarCells.java 把同一盘映射到引力科技的大数库存接口。验证见 ../Minecraft Forge Workspace/archive/20261215-000918-ae2lpt-long/。
+
 双代循环工厂编辑器使用共享 `factory/FactorySourceComments.java` 识别原生注释与资源标签，`FactoryCompletion.java` 计算选区和光标，`FactoryProgram.saveStatus` 在保存时检查单一资源 ID。两代 `mixin/MultilineSelectionAccess.java` 读取原生选区锚点，`FactoryEditorScreen.java` 恢复选择方向。共享 `FactoryEditorRegressionTest.java` 覆盖语法和编辑边界，`tools/runtime-factory-probe/<版本>/` 下的 `BackgroundAudit.java` 验证客户端按键和服务端样板回读。
 
 循环集成中枢以独立的 X、Y、Z 边长记录长方体。`HubStructures` 从框架棱定位边界，面上的受支持成员与内部成员使用同一索引，`HubNetwork` 只为框架和玻璃创建壳面节点。`hub/light/` 从每个区块的底角框架同步照明范围，CPU 和附属适配按三轴边界并纳入各自的面成员。

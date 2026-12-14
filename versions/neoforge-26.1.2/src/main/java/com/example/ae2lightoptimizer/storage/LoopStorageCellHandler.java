@@ -88,6 +88,10 @@ public final class LoopStorageCellHandler implements ICellHandler {
         var tier = inventory.tier();
         if (tier.infinite()) {
             lines.accept(Component.translatable("tooltip.ae2lpt.loop_storage_cell.capacity_infinite"));
+            stack.getOrDefault(CellExcess.TYPE.get(), List.<CellExcess>of()).stream().limit(4).forEach(entry -> {
+                var key = entry.identity().what();
+                lines.accept(Component.literal(inventory.exactAmount(key).toString() + " x ").append(key.getDisplayName()));
+            });
         } else {
             lines.accept(Component.translatable(
                     "tooltip.ae2lpt.loop_storage_cell.bytes",

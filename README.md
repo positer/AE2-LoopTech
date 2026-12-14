@@ -47,6 +47,8 @@ The AE2 LoopTech creative tab groups ME and hub equipment, crafting, factory too
 
 Use the 20 storage-cell slots to configure a native AE2 crafting CPU. Item cells add the same number of bytes as the matching AE2 crafting storage block. For example, a 1k item cell adds 1,024 bytes, equal to one 1k Crafting Storage. Fluid cells add one co-processor per 256 rated bytes. A 256k fluid cell adds 1,024 co-processors. Loop cells and Quantum Omni cells contribute to both totals using their rated tier. An Infinite Loop Storage Cell gives the CPU unlimited crafting storage and co-processor capacity. A disk's contents and partition do not change its contribution. Right-click to manage the cells. On an active CPU, use the top-right tab or sneak-right-click to open the native crafting status.
 
+**Nine-level bulk orders.** Put an Infinite Loop Storage Cell in the idle integrated CPU and another in slot 1 of an adjacent ME Drive. Place one Crafting Ripper next to the CPU on the same powered network. Encode exact 9-to-1 crafting patterns in slots 1–9 from base to tier 9, and the reverse 1-to-9 patterns in slots 10–18 from tier 9 down. Right-click the CPU with paper named `unpack 1E` or `pack 1E`. The number counts tier-9 items in either direction. This dedicated order uses the drive's first cell for inputs, outputs and entropy. Use a plain unpartitioned cell without a void card. Ordinary AE2 requests remain limited to long quantities. Back up your world before downgrading, as older builds cannot read the excess.
+
 In a crafting table, put iron ingots in the corners, Loop Crystals at top center, middle left and middle right, an AE2 Crafting Unit at the center and an ME Drive at bottom center.
 
 ### Crafting orders
@@ -194,6 +196,10 @@ With a Forge Energy storage key registered, the lightning button enables refill 
 「应用能源：循环科技」创造模式标签页依次排列 ME 与中枢、合成与规划、工厂与样板、机器与升级、存储、材料。循环集成 CPU 位于合成与规划组。每档便携盘的空电与满电条目相邻。
 
 右键打开两组共 20 个磁盘槽。物品磁盘按同档原版合成存储单元的字节数计入，例如 1k 物品盘与 1k 合成存储单元都提供 1,024 字节。流体磁盘每 256 字节提供一个协处理器，所以 256k 流体盘提供 1,024 个。循环磁盘和 Quantum Omni 量子盘按标称档位同时贡献两项数值。无限循环存储磁盘为 CPU 提供无限合成存储和协处理能力。磁盘内的资源和分区不影响贡献。在线时可点击右上角标签或潜行右键打开 AE2 原生合成状态。
+
+**九重整链订单。** 给空闲的循环集成 CPU 装一张无限循环盘，紧贴 CPU 放一台 ME 驱动器和一台合成撕裂者，确保同网在线。驱动器第一槽再放一张无限循环盘，建议不分区、不装销毁卡。撕裂者第 1–9 槽按从普通到九重的顺序放 9 合 1 工作台样板，第 10–18 槽从九重往普通放 1 拆 9 样板。使用精确物品，不允许替代和返还物。用铁砧把纸改名为 `unpack 1E`（解到普通）或 `pack 1E`（压到九重），主手持纸右键 CPU。两个方向的数量都按九重成品计，E 表示乘以 10¹⁸。
+
+原料、产物和回归熵在驱动器第一槽一次结算。专用订单支持超过 long 的总量，普通 AE2 终端仍按 long 显示和下单。非便携无限盘每种资源最多保存 64 位十进制数，悬浮提示最多列出四种超限资源的精确值。1.21.1 同装引力科技时接入 TwinStar 大数库存。旧版无法读取额外数量，降级前请备份存档并先将库存降至 long 范围。
 
 工作台四角放铁锭，上中、左中、右中放循环水晶，正中放 AE2 合成单元，下中放 ME 磁盘驱动器。
 

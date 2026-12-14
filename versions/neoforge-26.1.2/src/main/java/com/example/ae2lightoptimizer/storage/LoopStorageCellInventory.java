@@ -1,5 +1,6 @@
 package com.example.ae2lightoptimizer.storage;
 
+import java.math.BigInteger;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -59,7 +60,81 @@ public final class LoopStorageCellInventory implements StorageCell {
         load();
     }
 
+    private final java.util.Map<AEKey, BigInteger> excess = new java.util.LinkedHashMap<>();
+
+    public BigInteger exactAmount(AEKey key) {
+        refreshPortableContents();
+        return BigInteger.valueOf(amounts.getOrDefault(key, 0L)).add(excess.getOrDefault(key, BigInteger.ZERO));
+    }
+
+    private void setExact(AEKey key, BigInteger value) {
+        if (value.signum() == 0) amounts.remove(key);
+        else amounts.put(key, value.min(CellExcess.WINDOW).longValueExact());
+        if (value.compareTo(CellExcess.WINDOW) > 0) excess.put(key, value.subtract(CellExcess.WINDOW));
+        else excess.remove(key);
+    }
+
+    boolean supportsExact() {
+        return tier.infinite() && cellStack.getItem() instanceof LoopStorageCellItem;
+    }
+
+    private long grow(AEKey key, long amount, Actionable mode) {
+        var current = exactAmount(key);
+        long accepted = (supportsExact() ? CellExcess.LIMIT : CellExcess.WINDOW).subtract(current).max(BigInteger.ZERO)
+                .min(BigInteger.valueOf(amount)).longValueExact();
+        if (accepted > 0 && mode == Actionable.MODULATE) {
+            setExact(key, current.add(BigInteger.valueOf(accepted)));
+            changed();
+        }
+        return voidUpgrade ? amount : accepted;
+    }
+
+    /** Server thread only. Validate all balances before one persist and one drive notification. */
+    public boolean exchange(AEKey from, BigInteger cost, AEKey to, BigInteger result, BigInteger entropy) {
+        if (!supportsExact() || voidUpgrade || from.equals(to) || !(from instanceof AEItemKey)
+                || !(to instanceof AEItemKey) || cost.signum() <= 0 || result.signum() <= 0
+                || entropy.signum() <= 0) return false;
+        var fluid = com.example.ae2lightoptimizer.entropy.EntropyContent.key();
+        var source = IActionSource.empty();
+        if (insert(to, 1, Actionable.SIMULATE, source) != 1
+                || insert(fluid, 1, Actionable.SIMULATE, source) != 1) return false;
+        var left = exactAmount(from).subtract(cost);
+        var stock = exactAmount(to).add(result);
+        var byproduct = exactAmount(fluid).add(entropy);
+        if (left.signum() < 0 || stock.compareTo(CellExcess.LIMIT) > 0
+                || byproduct.compareTo(CellExcess.LIMIT) > 0) return false;
+        setExact(from, left);
+        setExact(to, stock);
+        setExact(fluid, byproduct);
+        changed();
+        return true;
+    }
+
+    void visitExact(java.util.function.BiConsumer<AEKey, BigInteger> visitor) {
+        refreshPortableContents();
+        for (var key : List.copyOf(amounts.keySet())) visitor.accept(key, exactAmount(key));
+    }
+
+    BigInteger transferBig(AEKey key, BigInteger amount, boolean simulate, boolean adding) {
+        if (!supportsExact() || amount.signum() <= 0) return BigInteger.ZERO;
+        if (adding && insert(key, 1, Actionable.SIMULATE, IActionSource.empty()) != 1) return BigInteger.ZERO;
+        var current = exactAmount(key);
+        var moved = amount.min(adding ? CellExcess.LIMIT.subtract(current).max(BigInteger.ZERO) : current);
+        if (!simulate && moved.signum() > 0) {
+            setExact(key, adding ? current.add(moved) : current.subtract(moved));
+            changed();
+        }
+        return moved;
+    }
+
+
     private void load() {
+        excess.clear();
+        if (tier.infinite()) {
+            for (var entry : cellStack.getOrDefault(CellExcess.TYPE.get(), List.<CellExcess>of())) {
+                excess.put(entry.identity().what(), new BigInteger(entry.digits()));
+            }
+        }
         loadedContents = cellStack.getOrDefault(AEComponents.STORAGE_CELL_INV, List.of());
         amounts.clear();
         for (var stored : loadedContents) {
@@ -143,6 +218,9 @@ public final class LoopStorageCellInventory implements StorageCell {
             });
             cellStack.set(AEComponents.STORAGE_CELL_INV, List.copyOf(stored));
         }
+        if (excess.isEmpty()) cellStack.remove(CellExcess.TYPE.get());
+        else cellStack.set(CellExcess.TYPE.get(), excess.entrySet().stream()
+                .map(e -> new CellExcess(new GenericStack(e.getKey(), 1), e.getValue().toString())).toList());
         loadedContents = cellStack.getOrDefault(AEComponents.STORAGE_CELL_INV, List.of());
         dirty = false;
     }
@@ -173,15 +251,7 @@ public final class LoopStorageCellInventory implements StorageCell {
                 return 0;
             }
         }
-        if (tier.infinite()) {
-            long accepted = Math.min(amount, Long.MAX_VALUE - current);
-            if (accepted > 0 && mode == Actionable.MODULATE) {
-                amounts.put(what, current + accepted);
-                changed();
-            }
-            return voidUpgrade ? amount : accepted;
-        }
-
+        if (tier.infinite()) return grow(what, amount, mode);
         long low = 0;
         long high = Math.min(amount, Long.MAX_VALUE - current);
         while (low < high) {
@@ -222,6 +292,11 @@ public final class LoopStorageCellInventory implements StorageCell {
         long current = amounts.getOrDefault(what, 0L);
         long extracted = Math.min(current, amount);
         if (extracted > 0 && mode == Actionable.MODULATE) {
+            if (excess.containsKey(what)) {
+                setExact(what, exactAmount(what).subtract(BigInteger.valueOf(extracted)));
+                changed();
+                return extracted;
+            }
             long remaining = current - extracted;
             if (remaining == 0) {
                 amounts.remove(what);
@@ -236,7 +311,7 @@ public final class LoopStorageCellInventory implements StorageCell {
     @Override
     public void getAvailableStacks(KeyCounter out) {
         refreshPortableContents();
-        amounts.forEach(out::add);
+        amounts.forEach((key, n) -> out.add(key, Math.min(n, Long.MAX_VALUE - Math.max(0, out.get(key)))));
     }
 
     @Override

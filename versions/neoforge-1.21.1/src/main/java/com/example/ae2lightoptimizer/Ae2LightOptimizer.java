@@ -107,6 +107,7 @@ public final class Ae2LightOptimizer {
         net.neoforged.neoforge.common.NeoForge.EVENT_BUS.addListener(com.example.ae2lightoptimizer.factory.FactoryServer::tick);
         com.example.ae2lightoptimizer.LegacyNamespace.bind(ModItems.ITEMS, modEventBus);
         if (net.neoforged.fml.ModList.get().isLoaded("ae2cs")) com.example.ae2lightoptimizer.compat.CrystalScienceCompat.register(modEventBus);
+        com.example.ae2lightoptimizer.storage.CellExcess.bootstrap();
         com.example.ae2lightoptimizer.LegacyNamespace.bind(com.example.ae2lightoptimizer.factory.FactoryPatternData.COMPONENTS, modEventBus);
         com.example.ae2lightoptimizer.LegacyNamespace.bind(CREATIVE_TABS, modEventBus);
         com.example.ae2lightoptimizer.LegacyNamespace.bind(com.example.ae2lightoptimizer.menu.CraftingRipperMenu.MENUS, modEventBus);
@@ -166,6 +167,7 @@ public final class Ae2LightOptimizer {
         // AE2 installs its own handlers during enqueued setup work. Our mod orders after AE2,
         // so this registration observes the completed AE key-type and storage registries.
         event.enqueueWork(() -> {
+            com.example.ae2lightoptimizer.storage.TwinStarCells.register();
             com.example.ae2lightoptimizer.factory.FactoryContent.setup();
             com.example.ae2lightoptimizer.omni.OmniContent.setup();
             ModBlocks.CRAFTING_RIPPER.get().setBlockEntity(
