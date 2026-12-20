@@ -20,6 +20,8 @@ public final class FactoryEditorScreen extends AEBaseScreen<FactoryEditorMenu> {
     private FactoryIconButton saveButton, uploadButton;
     private String synced = "";
     private int resourceClickButton = -1;
+    private PrototypeBlocks blocks;
+    private boolean blocksMode = true;
 
     public FactoryEditorScreen(FactoryEditorMenu menu, Inventory inventory, Component title, ScreenStyle style) {
         super(menu, inventory, title, style);
@@ -29,13 +31,38 @@ public final class FactoryEditorScreen extends AEBaseScreen<FactoryEditorMenu> {
             recipeTab.setStyle(appeng.client.gui.widgets.TabButton.Style.HORIZONTAL);
             widgets.add("recipePage", recipeTab);
             widgets.add("upload", uploadButton = new FactoryIconButton(appeng.util.Icon.ARROW_UP, "gui.ae2lpt.factory.upload", () -> {
-                if(editor!=null) menu.saveCode(editor.getValue());
+                saveCurrentCode();
                 minecraft.setScreen(new FactoryUploadScreen(this,menu));
             }));
         }
-        widgets.add("save", saveButton = new FactoryIconButton(appeng.util.Icon.ENTER, "gui.ae2lpt.factory.save", () -> {
-            if (editor != null) menu.saveCode(editor.getValue());
-        }));
+        widgets.add("save", saveButton = new FactoryIconButton(appeng.util.Icon.ENTER, "gui.ae2lpt.factory.save", this::saveCurrentCode));
+        // Configuration-bar settings button toggles native code and the pixel-matched preferred light block page.
+        widgets.add("visualPage", new FactoryIconButton(appeng.util.Icon.COG, "gui.ae2lpt.factory.visual.open", this::toggleBlocksMode));
+    }
+
+    /** Current code-page text; the visual editor starts from this exact value without trimming or newline conversion. */
+    public String currentEditorSource() {
+        return editor == null ? menu.code() : editor.getValue();
+    }
+
+    /** Write visual edits back into the native code editor so returning or saving keeps them. */
+    public boolean setEditorSource(String source) {
+        if (editor == null || source == null || source.length() > FactoryCompiler.MAX_SOURCE_LENGTH) return false;
+        editor.setValue(source);
+        if (blocks != null) { blocks.loadFromSource(source); blocks.clearDirty(); }
+        // Treat the visual write-back as local typing: never let a stale server snapshot overwrite it.
+        synced = menu.code();
+        return true;
+    }
+    @Override public boolean mouseScrolled(double mouseX, double mouseY, double scrollX, double scrollY) {
+        if (blocksMode && blocks != null) { blocks.scroll(scrollY); return true; }
+        return super.mouseScrolled(mouseX, mouseY, scrollX, scrollY);
+    }
+
+    /** Trigger the existing chunked save path with the code-page text (which the visual page updated first). */
+    public void requestSave() {
+        syncPrototypeToEditor();
+        if (editor != null) menu.saveCode(editor.getValue());
     }
 
     @Override protected void init() {
@@ -47,6 +74,9 @@ public final class FactoryEditorScreen extends AEBaseScreen<FactoryEditorMenu> {
         editor.setCharacterLimit(FactoryCompiler.MAX_SOURCE_LENGTH);
         editor.setValue(previous);
         addRenderableWidget(editor);
+        if (blocks == null) { blocks = new PrototypeBlocks(); blocks.loadFromSource(previous); }
+        else if (!blocks.isDirty() && !blocks.source().equals(previous)) blocks.loadFromSource(previous);
+        applyEditorMode();
         statusHover=new net.minecraft.client.gui.components.AbstractWidget(leftPos+8,topPos+128,344,14,Component.empty()) {
             @Override protected void extractWidgetRenderState(net.minecraft.client.gui.GuiGraphicsExtractor graphics,int mouseX,int mouseY,float delta) {}
             @Override protected void updateWidgetNarration(net.minecraft.client.gui.narration.NarrationElementOutput output){defaultButtonNarrationText(output);}
@@ -59,11 +89,12 @@ public final class FactoryEditorScreen extends AEBaseScreen<FactoryEditorMenu> {
         if (editor != null && !synced.equals(menu.code())) {
             // Server synchronisation may seed an untouched editor but must never overwrite local typing.
             if (editor.getValue().equals(synced)) editor.setValue(menu.code());
+            if (blocks != null && !blocks.isDirty()) blocks.loadFromSource(editor.getValue());
             synced = menu.code();
         }
         saveButton.active = menu.hasFactoryPattern();
         if(uploadButton!=null) uploadButton.active = menu.hasRecipePattern();
-        setTextContent("dialog_title", Component.translatable(menu.titleKey));
+        setTextContent("dialog_title", Component.translatable("item.ae2lpt.loop_factory_pattern_encoding_panel"));
         var fullStatus=FactoryMessages.status(menu.displayStatus());
         int statusWidth = 344 - font.width(FactoryCompiler.MAX_SOURCE_LENGTH + "/" + FactoryCompiler.MAX_SOURCE_LENGTH) - 12;
         String text=fullStatus.getString();String shown=font.plainSubstrByWidth(text,statusWidth);
@@ -72,7 +103,66 @@ public final class FactoryEditorScreen extends AEBaseScreen<FactoryEditorMenu> {
         if(statusHover!=null){statusHover.setWidth(statusWidth);statusHover.setMessage(fullStatus);statusHover.setTooltip(text.isEmpty()?null:net.minecraft.client.gui.components.Tooltip.create(fullStatus));}
     }
 
+    /** Reachable full visual editor (JEI resource drops, logic/condition builder, complete DSL editing) via right-click on the settings gear. */
+    public boolean openVisualEditor() {
+        if (minecraft == null) return false;
+        syncPrototypeToEditor();
+        minecraft.setScreen(new FactoryVisualScreen(this, menu, currentEditorSource()));
+        return true;
+    }
+    public void toggleBlocksMode() { setBlocksMode(!blocksMode); }
+    public void setBlocksMode(boolean on) {
+        if (blocksMode == on) return;
+        if (!on) syncPrototypeToEditor();
+        blocksMode = on;
+        if (on && blocks != null) {
+            blocks.loadFromSource(editor != null ? editor.getValue() : menu.code());
+            blocks.clearDirty();
+        }
+        applyEditorMode();
+    }
+    public boolean blocksMode() { return blocksMode; }
+    public java.util.List<PrototypeBlocks.SlotBox> prototypeSlots() { return blocksMode && blocks != null ? blocks.slotBoxes(leftPos, topPos) : java.util.List.of(); }
+    public boolean dropPrototypeItem(String key, String itemId) {
+        if (!blocksMode || blocks == null) return false;
+        boolean ok = blocks.dropItemToSlot(key, itemId);
+        if (ok) syncPrototypeToEditor();
+        return ok;
+    }
+    private void applyEditorMode() {
+        if (editor != null) {
+            editor.visible = !blocksMode;
+            if (blocksMode) editor.setFocused(false);
+        }
+    }
+    private void syncPrototypeToEditor() {
+        if (blocks != null && blocks.isDirty() && editor != null) {
+            editor.setValue(blocks.source());
+            synced = menu.code();
+            blocks.clearDirty();
+        }
+    }
+    private void saveCurrentCode() {
+        syncPrototypeToEditor();
+        if (editor != null) menu.saveCode(editor.getValue());
+    }
+
+    @Override public void extractRenderState(net.minecraft.client.gui.GuiGraphicsExtractor graphics, int mouseX, int mouseY, float partialTick) {
+        super.extractRenderState(graphics, mouseX, mouseY, partialTick);
+        if (blocksMode && blocks != null) {
+            blocks.render(graphics, leftPos, topPos, font, mouseX, mouseY);
+            // Active mode accent underline inside the settings gear button (256, 5, 20, 20).
+            graphics.fill(leftPos + 258, topPos + 22, leftPos + 274, topPos + 24,
+                    com.example.ae2lightoptimizer.client.visual.VisualUiTheme.FOCUS_ACCENT);
+        }
+    }
+
     @Override public boolean keyPressed(net.minecraft.client.input.KeyEvent event) {
+        if (blocksMode && blocks != null) {
+            if (blocks.isTextEditing() && (event.modifiers() & GLFW.GLFW_MOD_CONTROL) != 0 && event.key() == GLFW.GLFW_KEY_V) { if (blocks.pasteText(minecraft.keyboardHandler.getClipboard())) return true; }
+            if (event.key() == GLFW.GLFW_KEY_ESCAPE && blocks.escape()) return true;
+            if (blocks.keyPressed(event.key(), event.modifiers())) return true;
+        }
         if (editor != null && editor.isFocused()) {
             int keyCode = event.key();
             boolean shift = (event.modifiers() & GLFW.GLFW_MOD_SHIFT) != 0;
@@ -148,7 +238,20 @@ public final class FactoryEditorScreen extends AEBaseScreen<FactoryEditorMenu> {
         return true;
     }
 
+    @Override public boolean charTyped(net.minecraft.client.input.CharacterEvent event) {
+        if (blocksMode && blocks != null && blocks.charTypedChar((char) event.codepoint())) return true;
+        return super.charTyped(event);
+    }
+
     @Override public boolean mouseClicked(net.minecraft.client.input.MouseButtonEvent event, boolean doubleClick) {
+        if (blocksMode && event.button() == GLFW.GLFW_MOUSE_BUTTON_RIGHT && event.x() >= leftPos + 256 && event.x() < leftPos + 276 && event.y() >= topPos + 5 && event.y() < topPos + 25) return openVisualEditor();
+        if (blocksMode && blocks != null) {
+            int lx = (int) Math.floor(event.x() - leftPos), ly = (int) Math.floor(event.y() - topPos);
+            if (lx >= 8 && lx <= 354 && ly >= 30 && ly <= 125) {
+                if (event.button() == 0) blocks.click(lx, ly);
+                return true;
+            }
+        }
         if (insertCarriedResource(event.x(), event.y(), event.button())) return true;
         return super.mouseClicked(event, doubleClick);
     }

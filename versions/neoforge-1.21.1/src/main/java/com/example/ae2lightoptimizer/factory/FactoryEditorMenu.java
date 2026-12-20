@@ -34,6 +34,12 @@ public final class FactoryEditorMenu extends AEBaseMenu {
     @GuiSync(26) public int providerPages=1;
     @GuiSync(27) public String runtimeError="";
     @GuiSync(28) public String runtimeWait="";
+    /** Recipe context for the visual page's local validation; appended ids leave earlier sync fields untouched. */
+    @GuiSync(29) public boolean recipeBound;
+    @GuiSync(30) public int materialCount;
+    @GuiSync(31) public int outputCount;
+    /** Incremented for every server saveCode attempt so the visual page can show the truthful result. */
+    @GuiSync(32) public int saveRevision;
     public String displayStatus() {
         if (!status.isEmpty() && !status.startsWith("Saved")) return status;
         if (!runtimeError.isEmpty()) return runtimeError;
@@ -134,6 +140,7 @@ public final class FactoryEditorMenu extends AEBaseMenu {
             return;
         }
         if (!stillValid(getPlayer()) || source == null || source.length() > FactoryCompiler.MAX_SOURCE_LENGTH) return;
+        saveRevision++;
         var stack = host.factoryPatterns().getStackInSlot(0);
         host.setFactoryDraft(source);
         code = source;
@@ -175,6 +182,18 @@ public final class FactoryEditorMenu extends AEBaseMenu {
             runtimeWait=owner==null?"":owner.isProvider()?owner.getLogic().waitingStatus():owner.waitingStatus();
             if(runtimeError.length()>512)runtimeError=runtimeError.substring(0,509)+"...";
             factoryName = owner == null ? "Unbound" : owner.factoryName().substring(0,Math.min(128,owner.factoryName().length()));
+            boolean bound = false; int materials = 0, outputs = 0;
+            var patternStack = host.factoryPatterns().getStackInSlot(0);
+            if (patternStack.getItem() instanceof FactoryPatternItem) {
+                var pattern = FactoryPatternData.get(patternStack);
+                if (pattern.hasRecipe()) {
+                    try {
+                        var recipe = appeng.api.crafting.PatternDetailsHelper.decodePattern(pattern.recipe(), getPlayer().level());
+                        if (recipe != null) { bound = true; materials = recipe.getInputs().length; outputs = recipe.getOutputs().size(); }
+                    } catch (RuntimeException ignored) { }
+                }
+            }
+            recipeBound = bound; materialCount = materials; outputCount = outputs;
         }
         super.broadcastChanges();
     }

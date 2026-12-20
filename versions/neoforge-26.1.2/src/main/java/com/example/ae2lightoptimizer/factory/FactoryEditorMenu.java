@@ -38,6 +38,28 @@ public final class FactoryEditorMenu extends AEBaseMenu {
     @GuiSync(26) public int providerPages=1;
     @GuiSync(27) public String runtimeError="";
     @GuiSync(28) public String runtimeWait="";
+    /** Recipe context for local client validation; appended after all existing sync ids. */
+    @GuiSync(29) public boolean recipeBound;
+    @GuiSync(30) public int materialCount;
+    @GuiSync(31) public int outputCount;
+    private ItemStack lastRecipeStack=ItemStack.EMPTY;
+    private boolean cachedRecipeBound;
+    private int cachedMaterialCount,cachedOutputCount;
+    private void refreshRecipeContext() {
+        if(!isServerSide())return;
+        boolean bound=false;int materials=0,outputs=0;
+        var stack=host.factoryPatterns().getStackInSlot(0);
+        var data=stack.getItem() instanceof FactoryPatternItem?FactoryPatternData.get(stack):null;
+        var recipe=data!=null&&data.hasRecipe()?data.recipe():ItemStack.EMPTY;
+        if(!ItemStack.matches(recipe,lastRecipeStack)) {
+            lastRecipeStack=recipe.copy();cachedRecipeBound=false;cachedMaterialCount=0;cachedOutputCount=0;
+            if(!recipe.isEmpty())try {
+                var decoded=appeng.api.crafting.PatternDetailsHelper.decodePattern(recipe,getPlayer().level());
+                if(decoded!=null){cachedRecipeBound=true;cachedMaterialCount=decoded.getInputs().length;cachedOutputCount=decoded.getOutputs().size();}
+            }catch(RuntimeException ignored){}
+        }
+        recipeBound=cachedRecipeBound;materialCount=cachedMaterialCount;outputCount=cachedOutputCount;
+    }
     public String displayStatus() {
         if (!status.isEmpty() && !status.startsWith("Saved")) return status;
         if (!runtimeError.isEmpty()) return runtimeError;
@@ -72,7 +94,7 @@ public final class FactoryEditorMenu extends AEBaseMenu {
         registerClientAction(NEXT_PROVIDERS,this::nextProviders);
         registerClientAction(UPLOAD, net.minecraft.network.codec.ByteBufCodecs.stringUtf8(128), this::upload);
         registerClientAction(CHUNK,net.minecraft.network.codec.StreamCodec.composite(net.minecraft.network.codec.ByteBufCodecs.VAR_INT,CodeChunk::index,net.minecraft.network.codec.ByteBufCodecs.VAR_INT,CodeChunk::total,net.minecraft.network.codec.ByteBufCodecs.stringUtf8(4096),CodeChunk::text,CodeChunk::new),this::acceptCodeChunk);
-        if (isServerSide()) code = host.factoryDraft();
+        if (isServerSide()) { code = host.factoryDraft(); refreshRecipeContext(); }
     }
     public void nextProviders() {
         if(isClientSide()){sendClientAction(NEXT_PROVIDERS);return;}
@@ -179,6 +201,7 @@ public final class FactoryEditorMenu extends AEBaseMenu {
             runtimeWait=owner==null?"":owner.isProvider()?owner.getLogic().waitingStatus():owner.waitingStatus();
             if(runtimeError.length()>512)runtimeError=runtimeError.substring(0,509)+"...";
             factoryName = owner == null ? "Unbound" : owner.factoryName().substring(0,Math.min(128,owner.factoryName().length()));
+            refreshRecipeContext();
         }
         super.broadcastChanges();
     }

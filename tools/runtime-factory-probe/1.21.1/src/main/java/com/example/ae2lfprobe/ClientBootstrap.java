@@ -63,11 +63,16 @@ public final class ClientBootstrap {
             if (org.lwjgl.glfw.GLFW.glfwGetWindowAttrib(mc.getWindow().getWindow(), org.lwjgl.glfw.GLFW.GLFW_VISIBLE) != 0)
                 throw new IllegalStateException("Background probe window became visible");
         }
-        if (Boolean.getBoolean("ae2lf.probe.fullAudit") && RestartState.visualReady) {
+        if (Boolean.getBoolean("ae2lf.probe.visualEditor") && started) {
+            VisualEditorAudit.tick(mc);
+            // Once finish() requests exit, fall through to the graceful shutdown branches below.
+            if (!RestartState.exitRequested && !disconnectRequested) return;
+        }
+        if (!RestartState.exitRequested && !disconnectRequested && Boolean.getBoolean("ae2lf.probe.fullAudit") && RestartState.visualReady) {
             BackgroundAudit.tick(mc);
             return;
         }
-        if (RestartState.visualReady && mc.player != null && mc.screen == null) {
+        if (!RestartState.exitRequested && !disconnectRequested && RestartState.visualReady && mc.player != null && mc.screen == null) {
             ++visualTicks;
             if (visualTicks < 35) {
                 mc.player.getAbilities().flying=true;
@@ -149,7 +154,13 @@ public final class ClientBootstrap {
         mc.getTutorial().stop();
         var settings = new LevelSettings(name, GameType.CREATIVE, false, Difficulty.PEACEFUL, true, new net.minecraft.world.level.GameRules(),
                 WorldDataConfiguration.DEFAULT);
-        mc.createWorldOpenFlows().createFreshLevel(name, settings, new WorldOptions(0xAE210005L, false, false),
-                WorldPresets::createNormalWorldDimensions, mc.screen);
+        var worldOptions = new WorldOptions(0xAE210005L, false, false);
+        if (Boolean.getBoolean("ae2lf.probe.flat")) {
+            mc.createWorldOpenFlows().createFreshLevel(name, settings, worldOptions,
+                    registryAccess -> registryAccess.registryOrThrow(net.minecraft.core.registries.Registries.WORLD_PRESET)
+                            .getOrThrow(WorldPresets.FLAT).createWorldDimensions(), mc.screen);
+        } else {
+            mc.createWorldOpenFlows().createFreshLevel(name, settings, worldOptions, WorldPresets::createNormalWorldDimensions, mc.screen);
+        }
     }
 }

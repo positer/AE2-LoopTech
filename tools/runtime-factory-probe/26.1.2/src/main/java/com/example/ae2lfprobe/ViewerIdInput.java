@@ -32,6 +32,12 @@ final class ViewerIdInput {
             return null;
         }catch(ReflectiveOperationException e){throw new IllegalStateException("actual EMI sidebar inspection",e);}
     }
+    /** Locate a real viewer item entry by full registry id. Never synthesizes a drag stack. */
+    static double[] findItem(Minecraft mc,String viewer,Rect2i area,String id) {
+        if(viewer.equals("jei"))return IdInsertionJeiObserver.findItem(mc,area,id);
+        if(id.equals("minecraft:stone")||id.equals("minecraft:water"))return find(mc,viewer,area,id);
+        return null;
+    }
     static Map<String,Object> dragState(String viewer) {
         if(viewer.equals("jei"))return Map.of("observedAt","actual JEI input route","directGhostAcceptCalled",false);
         try {

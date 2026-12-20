@@ -49,6 +49,12 @@
       "top": 5,
       "width": 20,
       "height": 20
+    },
+    "visualPage": {
+      "left": 256,
+      "top": 5,
+      "width": 20,
+      "height": 20
     }
   }
 }
