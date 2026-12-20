@@ -2,6 +2,16 @@
 
 双代 storage/CellExcess.java 注册无限盘的超额数量组件，LoopStorageCellInventory.java 管理可见数量、精确余额和同盘结算，LoopStorageCellHandler.java 补充精确提示。block/LoopIntegratedCpuBlock.java 接收改名纸订单，CompressionOrder.java 按当前九级工作台样板验算并结算。1.21.1 的 storage/TwinStarCells.java 把同一盘映射到引力科技的大数库存接口。验证见 ../Minecraft Forge Workspace/archive/20261215-000918-ae2lpt-long/。
 
+## 循环工厂的积木编辑器
+
+两个版本分别维护在 `versions/neoforge-1.21.1/` 和 `versions/neoforge-26.1.2/` 里。以下路径相对于各自 `src/main/java/com/example/ae2lightoptimizer/`。
+
+- `client/FactoryEditorScreen.java` 接入原生样板面板的代码页、积木页和齿轮入口。`client/PrototypeBlocks.java` 负责快捷模板、通用语句、行内输入、拖动落点与撤销。`client/FactoryVisualScreen.java` 处理完整工作区、结构编辑、条件编辑和保存回读。
+- `client/visual/VisualUiTheme.java` 统一材质、图符与不同槽形。`client/FactoryEditorJeiPlugin.java` 向 JEI 提供面板尺寸快照和可接收物品的槽。`factory/FactoryEditorMenu.java` 同步配方上下文和保存结果。
+- 两代的 `client/visual/` 均由 `VisualAst`、`VisualParser`、`VisualDocument`、`VisualEmitter` 维护语法树、解析、编辑与输出。1.21.1 用 `VisualExpression`、`VisualExpressionLayout` 排列条件，用 `client/VisualItemIndex`、`VisualFamilies`、`VisualSelector`、`VisualDropRules` 处理资源族和投放。26.1.2 用 `ConditionExpr`、`ConditionEditor`、`VisualGeometry` 处理表达式和几何，用 `VisualResourceIndex` 查询物品。
+- 界面锚点位于 `src/main/resources/assets/ae2/screens/ae2lightoptimizer_factory_editor.json`，文案在 `assets/ae2lpt/lang/{zh_cn,en_us}.json`。`src/test/java/com/example/ae2lightoptimizer/client/visual/` 与 `src/test/resources/` 保存模型、布局和逻辑用例。
+- 仓库根 `tools/runtime-factory-probe/<版本>/` 的 `VisualEditorAudit` 驱动客户端，`IdInsertionJeiObserver` 和 `ViewerIdInput` 读取真实 JEI 投放位置。探针独立打包。
+
 双代循环工厂编辑器使用共享 `factory/FactorySourceComments.java` 识别原生注释与资源标签，`FactoryCompletion.java` 计算选区和光标，`FactoryProgram.saveStatus` 在保存时检查单一资源 ID。两代 `mixin/MultilineSelectionAccess.java` 读取原生选区锚点，`FactoryEditorScreen.java` 恢复选择方向。共享 `FactoryEditorRegressionTest.java` 覆盖语法和编辑边界，`tools/runtime-factory-probe/<版本>/` 下的 `BackgroundAudit.java` 验证客户端按键和服务端样板回读。
 
 循环集成中枢以独立的 X、Y、Z 边长记录长方体。`HubStructures` 从框架棱定位边界，面上的受支持成员与内部成员使用同一索引，`HubNetwork` 只为框架和玻璃创建壳面节点。`hub/light/` 从每个区块的底角框架同步照明范围，CPU 和附属适配按三轴边界并纳入各自的面成员。

@@ -22,6 +22,15 @@ public final class FactoryEditorJeiPlugin implements IModPlugin {
         return Identifier.fromNamespaceAndPath(Ae2LightOptimizer.NAMESPACE, "factory_editor_identifiers");
     }
 
+    // JEI retains the previous IGuiProperties for comparison. Reading the live window there would
+    // change the old dimensions as well, leaving the ingredient overlay at its pre-resize position.
+    private record VisualBounds(int guiLeft, int guiTop, int guiXSize, int guiYSize,
+            int screenWidth, int screenHeight) implements IGuiProperties {
+        @Override public Class<? extends net.minecraft.client.gui.screens.Screen> screenClass() {
+            return FactoryVisualScreen.class;
+        }
+    }
+
     @Override public void registerGuiHandlers(IGuiHandlerRegistration registration) {
         var fluids = registration.getJeiHelpers().getPlatformFluidHelper();
         registration.addGhostIngredientHandler(FactoryEditorScreen.class, new IGhostIngredientHandler<FactoryEditorScreen>() {
@@ -51,22 +60,11 @@ public final class FactoryEditorJeiPlugin implements IModPlugin {
         });
         // Tell JEI the actual drawn panel bounds so it reserves its ingredient area beside the visual page.
         registration.addGuiScreenHandler(FactoryVisualScreen.class, screen -> {
-            final Rect2i panel = screen.visualPanelArea();
-            return new IGuiProperties() {
-                @Override public Class<? extends net.minecraft.client.gui.screens.Screen> screenClass() { return FactoryVisualScreen.class; }
-                @Override public int guiLeft() { return panel.getX(); }
-                @Override public int guiTop() { return panel.getY(); }
-                @Override public int guiXSize() { return panel.getWidth(); }
-                @Override public int guiYSize() { return panel.getHeight(); }
-                @Override public int screenWidth() {
-                    var window = net.minecraft.client.Minecraft.getInstance().getWindow();
-                    return window == null ? screen.width : window.getGuiScaledWidth();
-                }
-                @Override public int screenHeight() {
-                    var window = net.minecraft.client.Minecraft.getInstance().getWindow();
-                    return window == null ? screen.height : window.getGuiScaledHeight();
-                }
-            };
+            Rect2i panel = screen.visualPanelArea();
+            var window = net.minecraft.client.Minecraft.getInstance().getWindow();
+            return new VisualBounds(panel.getX(), panel.getY(), panel.getWidth(), panel.getHeight(),
+                    window == null ? screen.width : window.getGuiScaledWidth(),
+                    window == null ? screen.height : window.getGuiScaledHeight());
         });
         // The visual page exposes only legal resource fields. Accept uses its real replacement path.
         registration.addGhostIngredientHandler(FactoryVisualScreen.class, new IGhostIngredientHandler<FactoryVisualScreen>() {

@@ -110,11 +110,10 @@ public final class FactoryVisualScreen extends Screen {
     }
 
     private static final class Card {
-        String nodeId, previousId; int x, y, w, h, color, depth; boolean container;
+        String nodeId, glyph; int x, y, w, h, color, depth; boolean container;
         VisualUiTheme.BlockTone tone = VisualUiTheme.TONE_NEUTRAL;
         final List<int[]> rails = new ArrayList<>();
     }
-    private String layoutPrevSibling;
 
     private static final class Chrome {
         boolean bar; int x, y, w, h, color, textColor; String text; boolean centered, shadow;
@@ -195,6 +194,7 @@ public final class FactoryVisualScreen extends Screen {
     private final List<Hit> exprPaletteHits = new ArrayList<>();
     private final List<Hit> exprTreeHits = new ArrayList<>();
     private final List<ExprRow> exprRows = new ArrayList<>();
+    private final Map<String, VisualGeometry.Rect> exprBounds = new LinkedHashMap<>();
     private final List<Chrome> exprChrome = new ArrayList<>();
     private final Map<String, SlotMeta> exprSlots = new LinkedHashMap<>();
     private int exprX, exprY, exprW, exprH, exprTreeX, exprTreeY, exprTreeW, exprTreeH;
@@ -782,7 +782,8 @@ public final class FactoryVisualScreen extends Screen {
             scale = Math.min(1f, Math.min(width / 330f, height / (float) VH));
             if (scale <= 0f) scale = 1f;
             boolean liftForJei = ModList.get().isLoaded("jei");
-            originX = 3f;
+            float free = width - 330f * scale;
+            originX = liftForJei ? Math.max(3f, (float) Math.floor(Math.min(free / 2, free - 93f))) : 3f;
             originY = Math.max(0f, (height - VH * scale) / 2f - (liftForJei ? 16f : 0f));
         } else {
             panelWidth = 423;
@@ -793,7 +794,7 @@ public final class FactoryVisualScreen extends Screen {
         topHits.clear(); paletteHits.clear(); paletteHeaders.clear(); paletteNotes.clear(); fieldHits.clear(); blockSelectHits.clear();
         inspectorHits.clear(); inspectorChrome.clear(); workspaceChrome.clear(); contextHits.clear(); modalHits.clear();
         cards.clear(); slotMetas.clear();
-        exprTopHits.clear(); exprPaletteHits.clear(); exprTreeHits.clear(); exprRows.clear(); exprChrome.clear(); exprSlots.clear();
+        exprTopHits.clear(); exprPaletteHits.clear(); exprTreeHits.clear(); exprRows.clear(); exprBounds.clear(); exprChrome.clear(); exprSlots.clear();
         if (selectedId != null && document.findNode(selectedId) == null) selectedId = null;
         if (context != null && document.findNode(context.nodeId) == null) context = null;
 
@@ -814,7 +815,7 @@ public final class FactoryVisualScreen extends Screen {
     private void layoutTopBar() {
         String[] actions = { "refresh", "redo", "undo", "save", "back" };
         String[] labels = { ts("refresh_index"), ts("redo"), ts("undo"), ts("save"), ts("back_to_code") };
-        int x = panelWidth;
+        int x = panelWidth - 2;
         for (int i = 0; i < actions.length; i++) {
             int w = Math.max(20, font.width(labels[i]) + 8);
             x -= w;
@@ -823,7 +824,7 @@ public final class FactoryVisualScreen extends Screen {
                 case "redo" -> document.canRedo();
                 default -> true;
             };
-            var hit = addButton(topHits, "top", actions[i], x, 3, w, 16, labels[i], enabled);
+            var hit = addButton(topHits, "top", actions[i], x, 4, w, 16, labels[i], enabled);
             if (actions[i].equals("save")) hit.color = 1;
             if (actions[i].equals("back")) hit.color = 2;
             x -= 2;
@@ -855,7 +856,7 @@ public final class FactoryVisualScreen extends Screen {
             int col = i % 2, row = i / 2;
             int bx = PALETTE_X + 4 + col * 49, by = paletteY + row * 15;
             String label = ts("block." + types[i]);
-            var hit = new Hit("palette", bx, by, 48, 14); hit.arg = types[i]; hit.label = label; hit.color = color; hit.tooltip = tr("palette_hint." + types[i]);
+            var hit = new Hit("palette", bx, by, 48, 14); hit.arg = types[i]; hit.label = label; hit.color = VisualUiTheme.commandInk(types[i], color); hit.tooltip = tr("palette_hint." + types[i]);
             paletteHits.add(hit);
         }
         paletteY += ((types.length + 1) / 2) * 15 + 3;
@@ -889,7 +890,7 @@ public final class FactoryVisualScreen extends Screen {
         } else {
             int y = INSP_Y + 17;
             String typeLabel = blockTitle(node);
-            chromeText(inspectorChrome, INSP_X + 5, y, clip(typeLabel, INSP_W - 10), INK, true); y += 11;
+            chromeText(inspectorChrome, INSP_X + 5, y, clip(typeLabel, INSP_W - 10), INK, false); y += 11;
             chromeText(inspectorChrome, INSP_X + 5, y, clip(node.id, INSP_W - 10), 0xFF555A70, false); y += 12;
             int bx = INSP_X + 5, bw = 40, gap = 2, by = y;
             addButton(inspectorHits, "inspector", "duplicate", bx, by, bw, 15, ts("action_copy"), document.canDuplicate(node.id));
@@ -980,13 +981,7 @@ public final class FactoryVisualScreen extends Screen {
 
     private int layoutList(List<Node> nodes, int depth, int y) {
         if (nodes == null) return y;
-        String previous = null;
-        for (Node node : nodes) {
-            layoutPrevSibling = previous;
-            y = layoutNode(node, depth, y);
-            previous = node.id;
-        }
-        layoutPrevSibling = null;
+        for (Node node : nodes) y = layoutNode(node, depth, y);
         return y;
     }
 
@@ -995,7 +990,7 @@ public final class FactoryVisualScreen extends Screen {
     }
 
     private int layoutNode(Node node, int depth, int y) {
-        int indent = Math.min(depth, 5) * 10;
+        int indent = Math.min(depth, 5) * VisualGeometry.BEAM_W;
         int x = WORK_X + 3 + indent, w = WORK_W - 12 - indent;
         int innerX = x + 6, innerW = w - 10;
         VisualUiTheme.BlockTone tone = blockTone(node);
@@ -1003,111 +998,119 @@ public final class FactoryVisualScreen extends Screen {
         boolean container = node instanceof NativeFunc || node instanceof NativeIf || node instanceof NativeWhile || node instanceof NativeChannel
                 || node instanceof SfmTrigger || node instanceof SfmIf;
         var card = new Card(); card.nodeId = node.id; card.x = x; card.y = y; card.w = w; card.color = color; card.tone = tone; card.depth = depth; card.container = container;
-        card.previousId = layoutPrevSibling;
+        card.glyph = commandGlyph(node);
         cards.add(card);
         // Reserve the top seam band: the previous sibling's tongue is drawn into this mortise.
         y += VisualGeometry.SEAM;
 
-        if (node instanceof NativeImport n) {
-            header(x, y, w, "import", tone); y += 14;
-            addBadge(innerX, y + 1, 24, 12, "dev", DEVICE);
-            addTextHit(n.id, "tags", innerX + 26, y, innerW - 26, 14, ts("hint_tags"));
-            y += 14 + 3;
-            card.h = y - card.y; return y;
-        }
-        if (node instanceof NativeName n) {
-            header(x, y, w, "name", tone); y += 14;
-            addTextHit(n.id, "value", innerX, y, innerW, 14, ts("hint_name"));
-            y += 14 + 3; card.h = y - card.y; return y;
-        }
-        if (node instanceof SfmName n) {
-            header(x, y, w, "NAME", tone); y += 14;
-            addTextHit(n.id, "name", innerX, y, innerW, 14, ts("hint_name"));
-            y += 14 + 3; card.h = y - card.y; return y;
-        }
-        if (node instanceof NativeFunc n) {
-            int hy = y; containerHeader(x, y, w, "func", tone); card.rails.add(new int[] { hy, 14, color }); y += 14;
-            addTextHit(n.id, "name", innerX, y, innerW, 14, ts("hint_func_name")); y += 16;
-            y = bodyOrHint(n.body, depth, innerX, innerW, y);
-            int fy = y; y = containerFooter(x, y, w, tone, "end"); card.rails.add(new int[] { fy, 12, color });
-            card.h = y - card.y; return y;
+        if (node instanceof NativeImport || node instanceof NativeName || node instanceof SfmName || node instanceof NativeFunc || node instanceof NativeCall) {
+            String path = node instanceof NativeImport ? "tags" : node instanceof NativeName ? "value" : "name";
+            String hint = node instanceof NativeImport ? "hint_tags" :
+                    node instanceof NativeName || node instanceof SfmName ? "hint_name" : "hint_func_name";
+            String title = blockTitle(node);
+            int field = x + 22 + font.width(title);
+            chromeLabel(x + 18, y + 2, title, INK);
+            addTextHit(node.id, path, field, y, x + w - field - 3, 12, ts(hint));
+            int top = y;
+            y += 14;
+            if (node instanceof NativeFunc n) {
+                card.rails.add(new int[] { top, 14, color });
+                y = bodyOrHint(n.body, depth, innerX, innerW, y);
+                y = containerFooter(card, y);
+            }
+            card.h = y - card.y;
+            return y;
         }
         if (node instanceof NativeChannel n) {
-            int hy = y; containerHeader(x, y, w, "channel", tone); card.rails.add(new int[] { hy, 14, color }); y += 14;
+            int hy = y; containerHeader(x, y, w, ts("block.channel"), tone); card.rails.add(new int[] { hy, 14, color }); y += 14;
             y = bodyOrHint(n.body, depth, innerX, innerW, y);
-            int fy = y; y = containerFooter(x, y, w, tone, "end"); card.rails.add(new int[] { fy, 12, color }); card.h = y - card.y; return y;
+            y = containerFooter(card, y); card.h = y - card.y; return y;
         }
         if (node instanceof NativeWhile n) {
-            int hy = y; y = conditionHeader(n.id, "condition", x, y, w, "while", tone); card.rails.add(new int[] { hy, 17, color });
+            int hy = y; y = conditionHeader(n.id, "condition", x, y, w, ts("block.while"), tone); card.rails.add(new int[] { hy, 16, color });
             y = bodyOrHint(n.body, depth, innerX, innerW, y);
-            int fy = y; y = containerFooter(x, y, w, tone, "end"); card.rails.add(new int[] { fy, 12, color }); card.h = y - card.y; return y;
+            y = containerFooter(card, y); card.h = y - card.y; return y;
         }
         if (node instanceof NativeIf n) {
-            int hy = y; y = conditionHeader(n.id, "condition", x, y, w, "if", tone); card.rails.add(new int[] { hy, 17, color });
+            int hy = y; y = conditionHeader(n.id, "condition", x, y, w, ts("block.if"), tone); card.rails.add(new int[] { hy, 16, color });
             y = bodyOrHint(n.body, depth, innerX, innerW, y);
             if (n.elseBody != null) {
                 boolean compactIf = n.elseBody.size() == 1 && n.elseBody.get(0) instanceof NativeIf;
                 int divFill = VisualUiTheme.mix(tone.fill, tone.sh, 0.35f);
                 chromeBar(x + 3, y, w - 3, 13, divFill);
-                chromeLabel(x + 12, y + 3, compactIf ? "else if" : "else", INK);
+                chromeLabel(x + 18, y + 3, compactIf ? ts("branch_else_if") : ts("branch_else"), INK);
                 card.rails.add(new int[] { y, 13, color });
                 y += 13;
                 y = bodyOrHint(n.elseBody, depth, innerX, innerW, y);
             }
-            int fy = y; y = containerFooter(x, y, w, tone, "end"); card.rails.add(new int[] { fy, 12, color }); card.h = y - card.y; return y;
+            y = containerFooter(card, y); card.h = y - card.y; return y;
         }
         if (node instanceof NativeTransfer n) {
-            header(x, y, w, n.type(), tone); y += 14;
-            int row = y;
-            addToggle(n.id, "must", innerX, row, 28, 14, ts("field_must"));
-            addStepper(n.id, "amount", innerX + 30, row, 58, ts("hint_amount"));
-            int fx = innerX + 30 + 58 + 2;
-            addDropdown(n.id, "face", fx, row, Math.max(36, innerX + innerW - fx), "face", ts("any_face"));
+            // Put endpoint and side together. A deeply nested block can wrap its selector to a third row.
+            String title = blockTitle(node);
+            int endpoint = x + 22 + font.width(title);
+            int must = Math.max(26, font.width(ts("field_must")) + 6);
+            int step = Math.clamp(innerW - must - 113, 46, 56);
+            boolean compactTransfer = innerW - step - must >= 94 && x + w - endpoint >= 100;
+            int right = innerX + innerW;
+            int sideWidth = Math.min(68, Math.max(45, right - endpoint - 52));
+            int side = right - sideWidth;
+            chromeLabel(x + 18, y + 3, title, INK);
+            addTextHit(n.id, "dest", endpoint, y, (compactTransfer ? side - 2 : right) - endpoint, 14, ts("hint_dest"));
+            if (compactTransfer) addDropdown(n.id, "face", side, y, sideWidth, "face", ts("any_face"));
             y += 16;
-            y += addSelectorRow(n.id, "selector", n.selectorRaw, n.selectorCanonical, n.selectorRaw, innerX, y, innerW) + 2;
-            addBadge(innerX, y + 1, 24, 12, "dev", DEVICE);
-            addTextHit(n.id, "dest", innerX + 26, y, innerW - 26, 14, ts("hint_dest"));
-            y += 14 + 3; card.h = y - card.y; return y;
+            addToggle(n.id, "must", innerX, y, must, 14, ts("field_must"));
+            addStepper(n.id, "amount", innerX + must + 2, y, step, ts("hint_amount"));
+            int item = innerX + must + step + 4;
+            if (!compactTransfer) {
+                addDropdown(n.id, "face", item, y, right - item, "face", ts("any_face"));
+                y += 16;
+                item = innerX;
+            }
+            y += addSelectorRow(n.id, "selector", n.selectorRaw, n.selectorCanonical, n.selectorRaw, item, y, right - item) + 2;
+            card.h = y - card.y;
+            return y;
         }
         if (node instanceof NativeTimed n) {
-            header(x, y, w, n.type(), tone); y += 14;
+            String title = blockTitle(node);
+            chromeLabel(x + 18, y + 3, title, INK);
+            int start = x + 22 + font.width(title);
             if (n.redstone) {
-                addBadge(innerX, y + 1, 24, 12, "dev", DEVICE);
-                addTextHit(n.id, "tag", innerX + 26, y, innerW - 26, 14, ts("hint_dest")); y += 16;
+                addTextHit(n.id, "tag", start, y, x + w - start - 4, 14, ts("hint_dest"));
+                y += 16;
+                start = innerX;
             }
-            addStepper(n.id, "value", innerX, y, 58, ts("hint_value"));
-            int ux = innerX + 60;
-            addDropdown(n.id, "unit", ux, y, Math.max(44, innerX + innerW - ux), "unit", "");
-            y += 14 + 3; card.h = y - card.y; return y;
+            int step = Math.min(58, x + w - start - 48);
+            addStepper(n.id, "value", start, y, step, ts("hint_value"));
+            int unit = start + step + 2;
+            addDropdown(n.id, "unit", unit, y, x + w - unit - 4, "unit", "");
+            y += 16;
+            card.h = y - card.y;
+            return y;
         }
         if (node instanceof NativeInteract n) {
-            header(x, y, w, n.type(), tone); y += 14;
+            header(x, y, w, blockTitle(node), tone); y += 14;
             int faceW = Math.max(54, font.width(ts("field_face") + ": north") + 10);
-            addBadge(innerX, y + 1, 24, 12, "dev", DEVICE);
+            addBadge(innerX, y + 1, 24, 12, ts("badge_dev"), DEVICE);
             int tx = innerX + 26, tw = innerW - 26 - 2 - faceW;
             if (tw < 36) { faceW = Math.max(44, tw + faceW - 36); tw = 36; }
             addTextHit(n.id, "target", tx, y, tw, 14, ts("hint_dest"));
             addDropdown(n.id, "face", tx + tw + 2, y, faceW, "face", "up");
             y += 16;
             if (n.usingItem != null) {
-                addBadge(innerX, y + 1, 24, 12, "item", RESOURCE);
+                addBadge(innerX, y + 1, 24, 12, ts("badge_item"), RESOURCE);
                 addTextHit(n.id, "usingItem", innerX + 26, y, innerW - 26, 14, ts("hint_item")); y += 16;
-                addBadge(innerX, y + 1, 24, 12, "dev", DEVICE);
+                addBadge(innerX, y + 1, 24, 12, ts("badge_dev"), DEVICE);
                 addTextHit(n.id, "usingContainer", innerX + 26, y, innerW - 26, 14, ts("hint_dest")); y += 16;
             }
             if (n.holdingRaw != null) {
-                addBadge(innerX, y + 1, 24, 12, "keys", FLOW);
+                addBadge(innerX, y + 1, 24, 12, ts("badge_keys"), FLOW);
                 addTextHit(n.id, "holding", innerX + 26, y, innerW - 26, 14, ts("hint_holding")); y += 16;
             }
             y += 3; card.h = y - card.y; return y;
         }
-        if (node instanceof NativeCall n) {
-            header(x, y, w, "call", tone); y += 14;
-            addTextHit(n.id, "name", innerX, y, innerW, 14, ts("hint_func_name"));
-            y += 14 + 3; card.h = y - card.y; return y;
-        }
         if (node instanceof NativeSimple n) {
-            header(x, y, w, n.kind, tone); y += 14;
+            header(x, y, w, blockTitle(node), tone); y += 14;
             card.h = y - card.y; return y;
         }
         if (node instanceof SfmTrigger n) {
@@ -1128,8 +1131,9 @@ public final class FactoryVisualScreen extends Screen {
                 addDropdown(n.id, "unit", ux, y, Math.max(46, innerX + innerW - ux), "unit", "");
                 y += 16;
             }
+            card.rails.getFirst()[1] = y - hy;
             y = bodyOrHint(n.body, depth, innerX, innerW, y);
-            int fy = y; y = containerFooter(x, y, w, tone, "END"); card.rails.add(new int[] { fy, 12, color });
+            y = containerFooter(card, y);
             card.h = y - card.y; return y;
         }
         if (node instanceof SfmRoute n) {
@@ -1153,14 +1157,14 @@ public final class FactoryVisualScreen extends Screen {
                 addBadge(innerX, y + 1, bw, 12, ts("field_except"), INTERACT);
                 addTextHit(n.id, "exclusions", innerX + bw + 2, y, innerW - bw - 2, 14, ts("hint_except")); y += 16;
             }
-            addBadge(innerX, y + 1, 24, 12, "dev", DEVICE);
+            addBadge(innerX, y + 1, 24, 12, ts("badge_dev"), DEVICE);
             addTextHit(n.id, "destinations", innerX + 26, y, innerW - 26, 14, ts("hint_dest")); y += 16;
             addDropdown(n.id, "side", innerX, y, Math.min(innerW, Math.max(72, font.width(ts("field_side") + ": bottom") + 12)), "side", ts("any_side")); y += 16;
             y += 2; card.h = y - card.y; return y;
         }
         if (node instanceof SfmForget n) {
             header(x, y, w, "FORGET", tone); y += 14;
-            addBadge(innerX, y + 1, 24, 12, "dev", DEVICE);
+            addBadge(innerX, y + 1, 24, 12, ts("badge_dev"), DEVICE);
             addTextHit(n.id, "labels", innerX + 26, y, innerW - 26, 14, ts("hint_labels")); y += 14 + 3;
             card.h = y - card.y; return y;
         }
@@ -1171,18 +1175,18 @@ public final class FactoryVisualScreen extends Screen {
                 int barFill = i == 0 ? VisualUiTheme.mix(tone.fill, tone.hi, 0.35f) : VisualUiTheme.mix(tone.fill, tone.sh, 0.2f);
                 chromeBar(x + 3, y, w - 3, 17, barFill);
                 card.rails.add(new int[] { y, 17, color });
-                chromeLabel(x + 12, y + 4, label, INK);
+                chromeLabel(x + 18, y + 4, label, INK);
                 int lw = font.width(label) + 6;
-                addConditionHit(n.id, "cond[" + i + "]", x + 12 + lw, y + 2, w - 17 - lw, 13);
+                addConditionHit(n.id, "cond[" + i + "]", x + 18 + lw, y + 2, w - 22 - lw, 13);
                 y += 17;
                 y = bodyOrHint(branch.body, depth, innerX, innerW, y);
             }
             if (n.otherwise != null) {
                 int divFill = VisualUiTheme.mix(tone.fill, tone.sh, 0.35f);
-                chromeBar(x + 3, y, w - 3, 13, divFill); chromeLabel(x + 12, y + 3, "ELSE", INK); card.rails.add(new int[] { y, 13, color }); y += 13;
+                chromeBar(x + 3, y, w - 3, 13, divFill); chromeLabel(x + 18, y + 3, "ELSE", INK); card.rails.add(new int[] { y, 13, color }); y += 13;
                 y = bodyOrHint(n.otherwise, depth, innerX, innerW, y);
             }
-            int fy = y; y = containerFooter(x, y, w, tone, "END"); card.rails.add(new int[] { fy, 12, color }); card.h = y - card.y; return y;
+            y = containerFooter(card, y); card.h = y - card.y; return y;
         }
         card.h = 16; return y + 16;
     }
@@ -1195,28 +1199,34 @@ public final class FactoryVisualScreen extends Screen {
         return layoutList(body, depth + 1, y);
     }
 
-    private int containerFooter(int x, int y, int w, VisualUiTheme.BlockTone tone, String label) {
-        chromeBar(x + 3, y, w - 3, 12, VisualUiTheme.mix(tone.fill, tone.sh, 0.25f));
-        chromeLabel(x + 14, y + 2, label, INK);
-        return y + 12;
+    private int containerFooter(Card card, int y) {
+        card.rails.add(new int[] { y, VisualGeometry.FOOT_H, card.color });
+        return y + VisualGeometry.FOOT_H;
+    }
+
+    private static String commandGlyph(Node n) {
+        if (n instanceof NativeTransfer t) return t.get ? "get" : "put";
+        if (n instanceof SfmRoute r) return r.input ? "get" : "put";
+        if (n instanceof NativeImport) return "imp";
+        if (n instanceof NativeTimed) return "wait";
+        if (n instanceof NativeWhile || n instanceof NativeChannel || n instanceof SfmTrigger) return "loop";
+        if (n instanceof NativeName || n instanceof SfmName) return "blocks";
+        return "code";
     }
 
     private void header(int x, int y, int w, String title, VisualUiTheme.BlockTone tone) {
-        chromeBar(x + 3, y, w - 3, 13, VisualUiTheme.mix(tone.fill, tone.hi, 0.32f));
-        chromeLabel(x + 6, y + 3, title, INK);
+        chromeLabel(x + 18, y + 2, title, INK);
     }
 
     private void containerHeader(int x, int y, int w, String title, VisualUiTheme.BlockTone tone) {
-        chromeBar(x + 3, y, w - 3, 13, VisualUiTheme.mix(tone.fill, tone.hi, 0.35f));
-        chromeLabel(x + 12, y + 3, title, INK);
+        chromeLabel(x + 18, y + 2, title, INK);
     }
 
     private int conditionHeader(String nodeId, String path, int x, int y, int w, String label, VisualUiTheme.BlockTone tone) {
-        chromeBar(x + 3, y, w - 3, 17, VisualUiTheme.mix(tone.fill, tone.hi, 0.35f));
-        chromeLabel(x + 12, y + 4, label, INK);
-        int lw = font.width(label) + 6;
-        addConditionHit(nodeId, path, x + 12 + lw, y + 2, w - 17 - lw, 13);
-        return y + 17;
+        chromeLabel(x + 18, y + 3, label, INK);
+        int field = x + 22 + font.width(label);
+        addConditionHit(nodeId, path, field, y + 1, x + w - field - 4, 13);
+        return y + VisualGeometry.CONDITION_HEADER_H;
     }
 
     private Hit addConditionHit(String nodeId, String path, int x, int y, int w, int h) {
@@ -1297,12 +1307,13 @@ public final class FactoryVisualScreen extends Screen {
         String canonicalSafe = canonical == null ? "" : canonical;
         String rawSafe = raw == null ? "" : raw;
         var family = index.resolve(canonicalSafe);
-        boolean preview = !family.members().isEmpty();
-        int h = preview ? 22 : 14;
+        int h = 14;
         String searchLabel = ts("search");
-        int searchW = Math.min(40, Math.max(24, font.width(searchLabel) + 6));
-        addBadge(x, y + (h - 12) / 2, 24, 12, "res", RESOURCE);
-        int fieldX = x + 26, fieldW = totalW - 26 - searchW - 2;
+        boolean compact = totalW < 130;
+        int searchW = compact ? 15 : Math.min(40, Math.max(24, font.width(searchLabel) + 6));
+        if (!compact) addBadge(x, y + 1, 24, 12, ts("badge_res"), RESOURCE);
+        int fieldX = compact ? x : x + 26;
+        int fieldW = totalW - (fieldX - x) - searchW - 2;
         var hit = new Hit("selector", fieldX, y, fieldW, h);
         hit.nodeId = nodeId; hit.path = path; hit.text = display == null ? "" : display; hit.placeholder = "";
         hit.arg = nodeId + ":" + path; hit.protectedSlot = !VisualResourceIndex.acceptsItemDrop(canonicalSafe, rawSafe);
@@ -1497,9 +1508,10 @@ public final class FactoryVisualScreen extends Screen {
         String local = error == null ? ts("local_ok") : clip(ts("local_error") + ": " + FactoryMessages.status(error).getString(), 180);
         int localColor = error == null ? OK : ERR;
         int rightEdge = compact ? panelWidth - 3 : VW - 6;
-        // 若 JEI 左下角书签/配置按钮压到贴底面板，则将左状态文本起点右移避让
-        boolean jeiBottomOverlap = ModList.get().isLoaded("jei") && (originY + 236f * scale > height - 22f);
-        int leftX = jeiBottomOverlap ? 34 : 6;
+        int leftX = 6;
+        if (ModList.get().isLoaded("jei")) {
+            leftX = Math.max(leftX, (int) Math.ceil((37f - originX) / scale));
+        }
         String status = statusComponent.getString();
         int totalRoom = Math.max(20, rightEdge - leftX - 6);
         int statusWant = font.width(status);
@@ -1562,9 +1574,8 @@ public final class FactoryVisualScreen extends Screen {
         // Scissor coordinates are transformed by GuiGraphicsExtractor's current pose, so pass virtual canvas coordinates.
         g.enableScissor(WORK_X + 2, WORK_Y + 2, WORK_X + WORK_W - 2, WORK_Y + WORK_H - 2);
         try {
-            // 1) Mechanical block bodies, C-frame sockets and empty mortises (behind labels/fields).
+            // Parents paint first. Children share the inset shoulder axis.
             for (Card card : cards) drawMechanicalBody(g, card);
-            for (Card card : cards) if (card.container) drawMechanicalSockets(g, card);
             for (Chrome c : workspaceChrome) {
                 if (c.bar) g.fill(c.x, c.y, c.x + c.w, c.y + c.h, c.color);
                 else if (c.centered) {
@@ -1572,17 +1583,26 @@ public final class FactoryVisualScreen extends Screen {
                     g.text(font, c.text, tx, c.y, c.textColor, c.shadow);
                 } else g.text(font, c.text, c.x, c.y, c.textColor, c.shadow);
             }
-            // 2) Continuous frames, branch rails, hook feet, shoulder tabs and interlocking seam tongues.
-            for (Card card : cards) if (card.container) drawMechanicalFrame(g, card);
-            for (Card card : cards) drawMortise(g, card);
-            for (Card card : cards) drawIncomingTongue(g, card);
-            if (drag != null && drag.dragging && dragPlan != null) drawSnapHighlight(g, dragPlan.snap);
-            for (Card card : cards) if (card.nodeId.equals(selectedId)) {
-                g.fill(card.x - 1, card.y - 1, card.x + card.w + 1, card.y, SELECT);
-                g.fill(card.x - 1, card.y + card.h, card.x + card.w + 1, card.y + card.h + 1, SELECT);
-                g.fill(card.x - 1, card.y, card.x, card.y + card.h, SELECT);
-                g.fill(card.x + card.w, card.y, card.x + card.w + 1, card.y + card.h, SELECT);
+            for (Card card : cards) {
+                if (card.y >= WORK_Y + WORK_H || card.y + card.h < WORK_Y) continue;
+                if (card.nodeId.equals(selectedId)) {
+                    g.fill(card.x, card.y, card.x + 3, card.y + card.h, SELECT);
+                    g.fill(card.x + 1, card.y + 2, card.x + 2, card.y + card.h - 2, 0xFFBBE5FF);
+                    g.fill(card.x + 3, card.y, card.x + card.w, card.y + 1, SELECT);
+                    int end = card.container ? Math.min(card.w, 103) : card.w;
+                    g.fill(card.x + 3, card.y + card.h - 1, card.x + end, card.y + card.h, SELECT);
+                }
+                if (card.container) {
+                    for (int[] rail : card.rails) {
+                        int seam = rail[0] + rail[1];
+                        if (seam >= card.y + card.h) continue;
+                        int step = card.depth < 5 ? VisualGeometry.BEAM_W : 0;
+                        VisualUiTheme.drawJoint(g, card.x + step, seam, card.tone.fill);
+                    }
+                }
+                VisualUiTheme.drawJoint(g, card.x, card.y + card.h, card.tone.fill);
             }
+            if (drag != null && drag.dragging && dragPlan != null) drawSnapHighlight(g, dragPlan.snap);
             Node hoveredNode = null; Hit hoveredHit = null;
             boolean inWork = vx >= WORK_X + 2 && vx < WORK_X + WORK_W - 2 && vy >= WORK_Y + 2 && vy < WORK_Y + WORK_H - 2;
             for (Hit hit : fieldHits) {
@@ -1615,116 +1635,36 @@ public final class FactoryVisualScreen extends Screen {
     }
 
     private void drawMechanicalBody(GuiGraphicsExtractor g, Card card) {
-        VisualGeometry.Rect r = cardRect(card);
+        if (card.y >= WORK_Y + WORK_H || card.y + card.h < WORK_Y) return;
+        int x = card.x, y = card.y, right = x + card.w, bottom = y + card.h;
         VisualUiTheme.BlockTone tone = card.tone;
         if (!card.container) {
-            g.fill(r.x(), r.y(), r.right(), r.bottom(), VisualUiTheme.AE_BORDER);
-            g.fill(r.x() + 1, r.y() + 1, r.right() - 1, r.bottom() - 1, tone.fill);
-            g.fill(r.x() + 1, r.y() + 1, r.x() + 4, r.bottom() - 1, tone.ink);
-            g.fill(r.x() + 1, r.y() + 1, r.x() + 2, r.bottom() - 1, VisualUiTheme.lighten(tone.ink, 0.25f));
-            // 像素倒角 + AE2 工业瓷釉高光/暗棱
-            g.fill(r.x(), r.y(), r.x() + 1, r.y() + 1, WORK);
-            g.fill(r.right() - 1, r.y(), r.right(), r.y() + 1, WORK);
-            g.fill(r.x() + 4, r.y() + 1, r.right() - 1, r.y() + 2, tone.hi);
-            g.fill(r.x() + 4, r.bottom() - 2, r.right() - 1, r.bottom() - 1, tone.sh);
-            g.fill(r.right() - 2, r.y() + 1, r.right() - 1, r.bottom() - 1, tone.sh);
+            g.fill(x + 3, y, right, bottom, tone.fill);
+            g.fill(right - 1, y + 1, right, bottom - 1, tone.sh);
         } else {
-            int top = r.y() + VisualGeometry.SEAM;
-            if (r.bottom() > top) g.fill(r.x() + VisualGeometry.BEAM_W, top, r.right() - 1, r.bottom() - 1, (tone.fill & 0x00FFFFFF) | 0x26000000);
-        }
-    }
-
-    private void drawMechanicalSockets(GuiGraphicsExtractor g, Card card) {
-        var rails = new ArrayList<int[]>();
-        for (int[] rail : card.rails) rails.add(rail);
-        rails.sort((a, b) -> Integer.compare(a[0], b[0]));
-        VisualUiTheme.BlockTone tone = card.tone;
-        for (int i = 0; i + 1 < rails.size(); i++) {
-            int top = rails.get(i)[0] + rails.get(i)[1], bottom = rails.get(i + 1)[0];
-            if (bottom - top < 4) continue;
-            int sx = card.x + VisualGeometry.BEAM_W, sw = card.w - VisualGeometry.BEAM_W - 2;
-            boolean occupied = false;
-            for (Card child : cards) {
-                if (child == card) continue;
-                if (child.y >= top - 2 && child.y < bottom && child.x >= card.x + VisualGeometry.BEAM_W - 1 && child.x + child.w <= card.x + card.w + 1) { occupied = true; break; }
+            // The first and last rails meet the beam without a gap. Branch sockets stay open on the right.
+            int inner = x + VisualGeometry.BEAM_W;
+            g.fill(x + 3, y, inner, bottom, tone.fill);
+            g.fill(inner - 1, y, inner, bottom, tone.sh);
+            for (int i = 0; i < card.rails.size(); i++) {
+                int[] rail = card.rails.get(i);
+                int top = i == 0 ? y : rail[0];
+                int end = rail[0] + rail[1];
+                int edge = end == bottom ? x + Math.min(103, card.w) : right;
+                g.fill(x + 3, top, edge, end, tone.fill);
+                if (end < bottom) {
+                    g.fill(x + 3, top, edge, top + 1, tone.hi);
+                    g.fill(edge - 1, top + 1, edge, end - 1, tone.sh);
+                    g.fill(x + 3, end - 1, edge, end, VisualUiTheme.darken(tone.fill, 0.27f));
+                }
             }
-            if (occupied) {
-                g.fill(sx, top, sx + 1, bottom, tone.hi);
-                g.fill(sx, top, sx + sw, top + 1, tone.sh);
-            } else {
-                g.fill(sx, top + 1, sx + sw, bottom - 1, 0xFF1A1C28);
-                g.fill(sx, top + 1, sx + sw, top + 2, 0xCC0D0E16);
-                g.fill(sx, top + 1, sx + 1, bottom - 1, 0xCC0D0E16);
-                g.fill(sx, bottom - 2, sx + sw, bottom - 1, 0xFF4B5068);
-                g.fill(sx + sw - 1, top + 2, sx + sw, bottom - 1, 0xFF4B5068);
-            }
+            right = x + Math.min(103, card.w);
         }
-    }
-
-    private void drawMechanicalFrame(GuiGraphicsExtractor g, Card card) {
-        VisualGeometry.Rect r = cardRect(card);
-        int headerH = firstRailHeight(card);
-        VisualGeometry.CFrame frame = VisualGeometry.cFrame(card.x, card.y, card.w, card.h, headerH);
-        VisualUiTheme.BlockTone tone = card.tone;
-        int bottom = r.bottom();
-        // 顶肩瓷釉条（与左锚条连成一体）
-        g.fill(r.x(), r.y(), r.right(), r.y() + VisualGeometry.SEAM, tone.fill);
-        g.fill(r.x(), r.y(), r.x() + 3, r.y() + VisualGeometry.SEAM, tone.ink);
-        g.fill(r.x() + 3, r.y(), r.right(), r.y() + 1, tone.hi);
-        g.fill(r.x() + 3, r.y() + VisualGeometry.SEAM - 1, r.right(), r.y() + VisualGeometry.SEAM, tone.sh);
-        // 水平横梁（分支/头/尾）
-        for (int[] rail : card.rails) {
-            int ry = rail[0], rh = rail[1];
-            g.fill(r.x() + 3, ry, r.right(), ry + 1, tone.hi);
-            g.fill(r.x() + 3, ry + rh - 1, r.right(), ry + rh, tone.sh);
-            g.fill(r.right() - 1, ry, r.right(), ry + rh, tone.sh);
-            g.fill(r.right() - 6, ry + 3, r.right() - 3, ry + rh - 3, tone.sh);
-            g.fill(r.right() - 5, ry + 4, r.right() - 4, ry + rh - 4, tone.hi);
-        }
-        // 连续左侧 C 梁（3px 分类色锚 + 瓷釉主梁）
-        int top = r.y() + VisualGeometry.SEAM, footY = bottom - 12;
-        g.fill(r.x(), top, r.x() + VisualGeometry.BEAM_W, bottom, tone.fill);
-        g.fill(r.x(), top, r.x() + 3, bottom, tone.ink);
-        g.fill(r.x(), top, r.x() + 1, bottom, VisualUiTheme.lighten(tone.ink, 0.25f));
-        g.fill(r.x() + VisualGeometry.BEAM_W - 1, top, r.x() + VisualGeometry.BEAM_W, bottom, tone.sh);
-        // 底部包尾与右侧上翘钩唇
-        VisualGeometry.Rect lip = frame.hookLip();
-        g.fill(r.x() + 3, footY, r.right(), footY + 1, tone.hi);
-        g.fill(r.x(), bottom - 1, r.right(), bottom, tone.sh);
-        g.fill(lip.x(), lip.y(), lip.right(), lip.bottom(), VisualUiTheme.AE_BORDER);
-        g.fill(lip.x() + 1, lip.y() + 1, lip.right() - 1, lip.bottom() - 1, tone.fill);
-        g.fill(lip.x() + 1, lip.y() + 1, lip.x() + 2, lip.bottom() - 1, tone.hi);
-        g.fill(lip.x() + 1, lip.y() + 1, lip.right() - 1, lip.y() + 2, tone.hi);
-        g.fill(lip.x() + 1, lip.bottom() - 2, lip.right() - 1, lip.bottom() - 1, tone.sh);
-        // 内肩卡齿与底梁榫键
-        int tabY = frame.shoulder().bottom();
-        g.fill(r.x() + 24, tabY, r.x() + 34, tabY + 2, tone.sh);
-        g.fill(r.x() + 24, tabY + 2, r.x() + 34, tabY + 3, tone.hi);
-        g.fill(r.x() + VisualGeometry.BEAM_W + 1, footY - 2, r.x() + VisualGeometry.BEAM_W + 3, footY + 2, tone.hi);
-    }
-
-    private void drawMortise(GuiGraphicsExtractor g, Card card) {
-        VisualGeometry.Rect notch = VisualGeometry.notchBand(cardRect(card));
-        g.fill(notch.x() - 1, notch.y() - 1, notch.right() + 1, notch.y(), 0xFF1A1C28);
-        g.fill(notch.x() - 1, notch.y(), notch.x(), notch.bottom() + 1, 0xFF1A1C28);
-        g.fill(notch.right(), notch.y(), notch.right() + 1, notch.bottom() + 1, 0xFF1A1C28);
-        g.fill(notch.x(), notch.y(), notch.right(), notch.bottom(), WORK);
-        g.fill(notch.x() + 1, notch.y() + 1, notch.right() - 1, notch.y() + 2, 0xFF0E1019);
-        g.fill(notch.x() + 1, notch.bottom() - 1, notch.right() - 1, notch.bottom(), card.tone.hi);
-    }
-
-    private void drawIncomingTongue(GuiGraphicsExtractor g, Card card) {
-        if (card.previousId == null) return;
-        Card previous = null;
-        for (Card candidate : cards) if (candidate.nodeId.equals(card.previousId)) { previous = candidate; break; }
-        if (previous == null) return;
-        VisualGeometry.Rect notch = VisualGeometry.notchBand(cardRect(card));
-        VisualUiTheme.BlockTone t = previous.tone;
-        g.fill(notch.x() + 1, notch.y(), notch.right() - 1, notch.bottom() - 1, t.fill);
-        g.fill(notch.x() + 1, notch.y(), notch.right() - 1, notch.y() + 1, t.hi);
-        g.fill(notch.x() + 1, notch.y() + 1, notch.x() + 2, notch.bottom() - 1, t.hi);
-        g.fill(notch.x() + 1, notch.bottom() - 2, notch.right() - 1, notch.bottom() - 1, t.sh);
-        g.fill(notch.right() - 2, notch.y() + 1, notch.right() - 1, notch.bottom() - 1, t.sh);
+        g.fill(x, y, x + 3, bottom, tone.ink);
+        g.fill(x, y, x + 3, y + 1, VisualUiTheme.lighten(tone.ink, 0.26f));
+        g.fill(x + 3, y, x + card.w, y + 1, tone.hi);
+        g.fill(x + 3, bottom - 1, right, bottom, VisualUiTheme.darken(tone.fill, 0.27f));
+        VisualUiTheme.drawGlyph(g, card.glyph, x + 5, y + 3, INK);
     }
 
     private void drawFieldHit(GuiGraphicsExtractor g, Hit hit, boolean hovered, long now) {
@@ -1739,14 +1679,22 @@ public final class FactoryVisualScreen extends Screen {
                 g.text(font, text, hit.x + Math.max(1, (hit.w - font.width(text)) / 2), hit.y + (hit.h - 8) / 2, VisualUiTheme.INK_LIGHT, false);
             }
             case "condition" -> {
-                VisualUiTheme.drawAeFieldWell(g, hit.x, hit.y, hit.w, hit.h, hovered, false, true);
+                VisualUiTheme.drawHexBox(g, hit.x, hit.y, hit.w, hit.h, hovered ? 0xFFEAFCF5 : 0xFFDFF2EA, 0xFF437E70, 0xFFF4FFFB);
                 String value = hit.text == null || hit.text.isEmpty() ? hit.placeholder : hit.text;
-                g.text(font, clip(value == null ? "" : value, hit.w - 13), hit.x + 3, hit.y + (hit.h - 8) / 2, value == null || value.isEmpty() ? VisualUiTheme.INK_MUTED : INK, false);
+                String text = VisualUiTheme.conditionLabel(font, value, hit.w - 12);
+                g.text(font, text, hit.x + 6, hit.y + (hit.h - 8) / 2, 0xFF204E47, false);
             }
             case "text" -> {
-                VisualUiTheme.drawAeFieldWell(g, hit.x, hit.y, hit.w, hit.h, hovered, focused, false);
                 String value = focused ? edit.buffer : fieldValue(node, hit.path);
-                drawFieldText(g, hit.x, hit.y, hit.w, hit.h, value, hit.placeholder, focused ? edit.cursor : -1);
+                boolean number = "amount".equals(hit.path) || "value".equals(hit.path) && node instanceof NativeTimed
+                        || "interval".equals(hit.path) || "offset".equals(hit.path) || hit.path.endsWith(".amount");
+                if (number) {
+                    int rim = focused ? VisualUiTheme.FOCUS_ACCENT : hovered ? 0xFF6291B9 : VisualUiTheme.AE_SLOT_SH;
+                    VisualUiTheme.drawGaugePill(g, hit.x, hit.y, hit.w, hit.h, VisualUiTheme.AE_SLOT_BG, rim, false);
+                } else VisualUiTheme.drawAeFieldWell(g, hit.x, hit.y, hit.w, hit.h, hovered, focused, false);
+                if (!focused && number && value != null && !value.isEmpty() && font.width(value) < hit.w - 4) {
+                    g.text(font, value, hit.x + (hit.w - font.width(value) + 1) / 2, hit.y + (hit.h - 8) / 2, INK, false);
+                } else drawFieldText(g, hit.x, hit.y, hit.w, hit.h, value, hit.placeholder, focused ? edit.cursor : -1);
             }
             case "selector" -> drawSelector(g, hit, node, hovered, focused, now);
             case "stepMinus", "stepPlus" -> {
@@ -1771,12 +1719,19 @@ public final class FactoryVisualScreen extends Screen {
                 String value = node == null ? "" : fieldValue(node, hit.path);
                 String shown = value == null || value.isEmpty() ? hit.placeholder : value;
                 String label = hit.label == null || hit.label.isEmpty() ? shown : hit.label + ": " + shown;
+                if (font.width(label) > hit.w - 12) label = shown;
                 g.text(font, clip(label, hit.w - 12), hit.x + 3, hit.y + (hit.h - 8) / 2, value == null || value.isEmpty() ? VisualUiTheme.INK_MUTED : INK, false);
             }
             case "search" -> {
                 VisualUiTheme.drawAeButton(g, hit.x, hit.y, hit.w, hit.h, 0, !hit.protectedSlot, hovered, false, false);
-                String label = clip(hit.label, hit.w - 4);
-                g.text(font, label, hit.x + Math.max(1, (hit.w - font.width(label)) / 2), hit.y + (hit.h - 8) / 2, hit.protectedSlot ? VisualUiTheme.INK_MUTED : INK, false);
+                int ink = hit.protectedSlot ? VisualUiTheme.INK_MUTED : INK;
+                if (hit.w < 20) {
+                    VisualUiTheme.drawGlyph(g, "search", hit.x + 3, hit.y + 2, ink);
+                    if (hovered) pendingTooltip = List.of(tr("search"));
+                } else {
+                    String label = clip(hit.label, hit.w - 4);
+                    g.text(font, label, hit.x + Math.max(1, (hit.w - font.width(label)) / 2), hit.y + (hit.h - 8) / 2, ink, false);
+                }
             }
             default -> { }
         }
@@ -1791,45 +1746,49 @@ public final class FactoryVisualScreen extends Screen {
         value = value == null ? "" : value;
         String shown = value.isEmpty() ? (placeholder == null ? "" : placeholder) : value;
         int color = value.isEmpty() ? VisualUiTheme.INK_MUTED : INK;
-        String clipped = clip(shown, w - 6);
         int textY = y + (h - 8) / 2;
-        g.text(font, clipped, x + 3, textY, color, false);
-        if (cursor >= 0) {
-            int cx = x + 3 + Math.min(w - 6, font.width(clip(value.substring(0, Math.max(0, Math.min(cursor, value.length()))), w - 6)));
-            g.fill(cx, y + 2, cx + 1, y + h - 2, INK);
+        if (cursor < 0) {
+            g.text(font, clip(shown, w - 6), x + 3, textY, color, false);
+            return;
         }
+        int pos = Math.clamp(cursor, 0, value.length());
+        String left = font.plainSubstrByWidth(value.substring(0, pos), Math.max(0, w - 7), true);
+        int width = font.width(left);
+        String right = font.plainSubstrByWidth(value.substring(pos), Math.max(0, w - 7 - width));
+        g.text(font, left + right, x + 3, textY, INK, false);
+        g.fill(x + 3 + width, y + 2, x + 4 + width, y + h - 2, 0xFF315D99);
     }
 
     private void drawSelector(GuiGraphicsExtractor g, Hit hit, Node node, boolean hovered, boolean focused, long now) {
-        VisualUiTheme.drawAeFieldWell(g, hit.x, hit.y, hit.w, hit.h, hovered, focused, false);
-        SlotMeta sm = slotMetas.get(hit.arg);
-        boolean preview = sm != null && !sm.family.members().isEmpty();
-        String value = focused ? edit.buffer : hit.text;
-        if (preview) {
-            String shown = value == null || value.isEmpty() ? (sm.canonical == null ? "" : sm.canonical) : value;
-            String clipped = clip(shown, hit.w - 6);
-            g.text(font, clipped, hit.x + 3, hit.y + 1, (value == null || value.isEmpty()) && !focused ? VisualUiTheme.INK_MUTED : INK, false);
-            if (focused) {
-                int cx = hit.x + 3 + Math.min(hit.w - 6, font.width(clip(value == null ? "" : value, hit.w - 6)));
-                g.fill(cx, hit.y + 1, cx + 1, hit.y + 10, INK);
-            }
-            String member = memberFor(sm, now);
+        drawItemField(g, hit, slotMetas.get(hit.arg), hovered, focused ? edit : null, now);
+    }
+
+    private void drawItemField(GuiGraphicsExtractor g, Hit hit, SlotMeta slot, boolean hot, TextEdit typing, long now) {
+        VisualUiTheme.drawAeFieldWell(g, hit.x, hit.y, hit.w, hit.h, hot, typing != null, false);
+        if (typing != null) {
+            drawFieldText(g, hit.x, hit.y, hit.w, hit.h, typing.buffer, hit.placeholder, typing.cursor);
+            return;
+        }
+        String value = hit.text;
+        if (value == null || value.isEmpty()) value = slot != null ? slot.familyText : hit.placeholder;
+        if (value == null) value = "";
+        int pad = 3;
+        if (slot != null && slot.family.previewable() && !slot.family.members().isEmpty()) {
+            String member = memberFor(slot, now);
             if (member != null) {
                 var stack = index.stack(member);
-                int iconY = hit.y + hit.h - 11;
-                VisualUiTheme.drawMiniItemSlot(g, stack, hit.x + 2, iconY);
-                String id = clip(member, hit.w - 18);
-                g.text(font, id, hit.x + 15, iconY + 1, VisualUiTheme.INK_OK, false);
-            }
-        } else {
-            String shown = value == null || value.isEmpty() ? (hit.placeholder == null ? "" : hit.placeholder) : value;
-            String clipped = clip(shown, hit.w - 6);
-            g.text(font, clipped, hit.x + 3, hit.y + (hit.h - 8) / 2, value == null || value.isEmpty() ? VisualUiTheme.INK_MUTED : INK, false);
-            if (focused) {
-                int cx = hit.x + 3 + Math.min(hit.w - 6, font.width(clip(value == null ? "" : value, hit.w - 6)));
-                g.fill(cx, hit.y + 2, cx + 1, hit.y + hit.h - 2, INK);
+                if (stack != null && !stack.isEmpty()) {
+                    VisualUiTheme.drawMiniItemSlot(g, stack, hit.x + 2, hit.y + (hit.h - 10) / 2);
+                    pad = 15;
+                    if (value.equals(member) || value.equals("minecraft::item/" + member)) {
+                        String name = stack.getHoverName().getString();
+                        if (font.width(name) <= hit.w - pad - 2) value = name;
+                    }
+                }
             }
         }
+        int width = hit.w - pad - 2;
+        g.text(font, VisualUiTheme.resourceLabel(font, value, width), hit.x + pad, hit.y + (hit.h - 8) / 2, INK, false);
     }
 
     private List<Component> slotTooltip(SlotMeta sm, long now) {
@@ -1959,15 +1918,7 @@ public final class FactoryVisualScreen extends Screen {
     }
 
     private VisualGeometry.Rect exprSubtreeBounds(String path) {
-        VisualGeometry.Rect bounds = null;
-        String prefix = path + ".";
-        for (ExprRow row : exprRows) {
-            if (row.path.equals(path) || row.path.startsWith(prefix)) {
-                var r = new VisualGeometry.Rect(row.x, row.y, row.w, row.h);
-                bounds = bounds == null ? r : bounds.union(r);
-            }
-        }
-        return bounds;
+        return exprBounds.get(path);
     }
 
     private void releaseExprPaletteDrag(double vx, double vy) {
@@ -2066,57 +2017,39 @@ public final class FactoryVisualScreen extends Screen {
         return exprTone(node).ink;
     }
 
+    /** Bounds include both shoulders and the bottom lip. Paint parents first so child sockets stay inset. */
     private void drawExprStructuredFrames(GuiGraphicsExtractor g) {
-        if (condEditor == null) return;
-        var spans = new ArrayList<VisualGeometry.Span>();
-        for (ExprRow row : exprRows) spans.add(new VisualGeometry.Span(row.path, new VisualGeometry.Rect(row.x, row.y, row.w, row.h)));
-        var bounds = VisualGeometry.recursiveBounds(spans);
-        var byPath = new LinkedHashMap<String, VisualGeometry.Rect>();
-        for (var span : bounds) byPath.put(span.path(), span.bounds());
-        for (var span : bounds) {
-            ConditionExpr.Node node = ConditionExpr.at(condEditor.root(), span.path());
+        for (var entry : exprBounds.entrySet()) {
+            var b = entry.getValue();
+            if (b.bottom() < exprTreeY || b.y() >= exprTreeY + exprTreeH) continue;
+            ConditionExpr.Node node = ConditionExpr.at(condEditor.root(), entry.getKey());
             if (node == null) continue;
-            var b = span.bounds();
-            VisualUiTheme.BlockTone tone = exprTone(node);
-            boolean sel = span.path().equals(condEditor.selectedPath());
-            if (node instanceof ConditionExpr.SelectorLeaf) {
-                VisualUiTheme.outline(g, b.x(), b.y(), b.w(), b.h(), sel ? SELECT : tone.ink);
-            } else if (node.kind() == ConditionExpr.Kind.SELECTOR) {
-                VisualUiTheme.outline(g, b.x() - 1, b.y() - 1, b.w() + 2, b.h() + 2, sel ? SELECT : tone.ink);
-                g.fill(b.x() - 1, b.y() - 1, b.x() + 2, b.bottom() + 1, tone.ink);
-            } else if (node instanceof ConditionExpr.BoolAnd || node instanceof ConditionExpr.BoolOr
-                    || node instanceof ConditionExpr.BoolNot || node instanceof ConditionExpr.BoolGroup
-                    || node instanceof ConditionExpr.Compare || node instanceof ConditionExpr.Count
-                    || node instanceof ConditionExpr.SfmCompare) {
-                VisualUiTheme.outline(g, b.x() - 1, b.y() - 1, b.w() + 2, b.h() + 2, sel ? SELECT : tone.sh);
-                g.fill(b.x() - 1, b.y() - 1, b.x() + 2, b.bottom() + 1, tone.ink);
-                if (node instanceof ConditionExpr.Compare) {
-                    var kids = VisualGeometry.childPaths(node);
-                    if (kids.size() == 2 && byPath.get(kids.get(0)) != null && byPath.get(kids.get(1)) != null) {
-                        var l = byPath.get(kids.get(0)); var r = byPath.get(kids.get(1));
-                        int gy = (l.bottom() + r.y()) / 2;
-                        g.fill(b.x() + b.w() / 2 - 5, gy - 1, b.x() + b.w() / 2 + 5, gy + 1, EVENT);
-                    }
+            var tone = exprTone(node);
+            boolean selected = entry.getKey().equals(condEditor.selectedPath());
+            int edge = selected ? SELECT : tone.ink;
+            int face = selected ? VisualUiTheme.mix(tone.fill, VisualUiTheme.AE_SELECTION, 0.36f) : tone.fill;
+            int x = b.x(), y = b.y(), w = b.w(), h = b.h();
+            if (node instanceof ConditionExpr.Hole) {
+                switch (VisualGeometry.slotShape(node)) {
+                    case HEX_LOGIC -> VisualUiTheme.drawHexBox(g, x, y, w, h, WORK, selected ? SELECT : 0xFF8389A0, 0xFF3E4356);
+                    case ROUND_GAUGE -> VisualUiTheme.drawGaugePill(g, x, y, w, h, WORK, selected ? SELECT : EVENT, false);
+                    default -> VisualUiTheme.drawResourceGroove(g, x, y, w, h, WORK, RESOURCE, selected);
                 }
             } else if (node instanceof ConditionExpr.BoolLiteral) {
-                VisualUiTheme.drawHexBox(g, b.x(), b.y(), b.w(), b.h(), tone.fill, sel ? SELECT : tone.ink, tone.hi);
+                VisualUiTheme.drawHexBox(g, x, y, w, h, face, edge, tone.hi);
             } else if (node instanceof ConditionExpr.NumberLiteral) {
-                VisualUiTheme.drawGaugePill(g, b.x(), b.y(), b.w(), b.h(), tone.fill, sel ? SELECT : tone.ink, false);
-            } else if (node instanceof ConditionExpr.Hole) {
-                var shape = VisualGeometry.slotShape(node);
-                switch (shape) {
-                    case HEX_LOGIC -> VisualUiTheme.drawHexBox(g, b.x(), b.y(), b.w(), b.h(), 0xFF262A38, sel ? SELECT : 0xFF8389A0, 0xFF3E4356);
-                    case ROUND_GAUGE -> VisualUiTheme.drawGaugePill(g, b.x(), b.y(), b.w(), b.h(), 0xFF262A38, sel ? SELECT : EVENT, false);
-                    default -> VisualUiTheme.drawResourceGroove(g, b.x(), b.y(), b.w(), b.h(), 0xFF262A38, RESOURCE, sel);
-                }
+                VisualUiTheme.drawGaugePill(g, x, y, w, h, face, edge, false);
+            } else if (node instanceof ConditionExpr.SelectorLeaf) {
+                VisualUiTheme.drawResourceGroove(g, x, y, w, h, face, edge, selected);
+            } else {
+                g.fill(x + 1, y, x + w - 1, y + h, edge);
+                g.fill(x, y + 1, x + w, y + h - 1, edge);
+                g.fill(x + 3, y + 1, x + w - 1, y + h - 1, face);
+                g.fill(x + 3, y + 1, x + w - 2, y + 2, tone.hi);
+                g.fill(x + 3, y + h - 2, x + w - 1, y + h - 1, tone.sh);
+                g.fill(x + w - 2, y + 2, x + w - 1, y + h - 2, tone.sh);
             }
         }
-    }
-
-    private ExprRow exprRowFor(String path, boolean last) {
-        ExprRow found = null;
-        for (ExprRow row : exprRows) if (row.path.equals(path)) { found = row; if (!last) break; }
-        return found;
     }
 
     private ExprRow addExprRow(int x, int y, int w, int h, int color, String path, String label, boolean selected, boolean nodeHit) {
@@ -2132,7 +2065,7 @@ public final class FactoryVisualScreen extends Screen {
 
     private void layoutExpression() {
         if (condEditor == null) return;
-        exprTopHits.clear(); exprPaletteHits.clear(); exprTreeHits.clear(); exprRows.clear(); exprChrome.clear(); exprSlots.clear();
+        exprTopHits.clear(); exprPaletteHits.clear(); exprTreeHits.clear(); exprRows.clear(); exprBounds.clear(); exprChrome.clear(); exprSlots.clear();
         exprX = 4; exprY = 24; exprW = panelWidth - 8; exprH = 200;
         var helpLines = wrap(ts("expr.help"), exprW - 12);
         if (helpLines.size() > 2) helpLines = helpLines.subList(0, 2);
@@ -2162,9 +2095,13 @@ public final class FactoryVisualScreen extends Screen {
         if (selectedNode instanceof ConditionExpr.Compare || selectedNode instanceof ConditionExpr.SfmCompare) ax = exprActionButton(ax, ay, "cycle_op", ts("expr.action.cycle_op"));
         if (selectedNode instanceof ConditionExpr.SfmCompare) ax = exprActionButton(ax, ay, "toggle_overall", ts("expr.action.overall"));
         if (selectedNode instanceof ConditionExpr.BoolLiteral) ax = exprActionButton(ax, ay, "toggle_bool", ts("expr.action.toggle"));
-        // Selected path hint (right-aligned if room).
-        String selText = clip(condEditor.selectedPath(), Math.max(20, exprX + exprW - 6 - ax));
-        if (ax < exprX + exprW - 16) chromeText(exprChrome, exprX + exprW - 6 - font.width(selText), ay + 3, selText, 0xFF555A70, false);
+        // Describe the selected operator without exposing internal paths such as root.left.
+        if (selectedNode != null && !(selectedNode instanceof ConditionExpr.Hole)) {
+            String kind = selectedNode instanceof ConditionExpr.BoolLiteral lit ? (lit.value ? "true" : "false") : selectedNode.type();
+            String name = ts("expr.block." + kind);
+            int right = exprX + exprW - 6;
+            if (right - ax > font.width(name) + 8) chromeText(exprChrome, right - font.width(name), ay + 3, name, 0xFF555A70, false);
+        }
 
         // Palette (left column).
         int py = exprTreeY;
@@ -2178,7 +2115,7 @@ public final class FactoryVisualScreen extends Screen {
             py = addExprPaletteCategory("expr.cat.selector", RESOURCE, new String[] { "union", "difference", "exclusions", "leaf" }, py);
         }
         var treeBg = new Chrome(); treeBg.bar = true; treeBg.x = exprTreeX; treeBg.y = exprTreeY; treeBg.w = exprTreeW; treeBg.h = exprTreeH; treeBg.color = WORK_EDGE; exprChrome.add(treeBg);
-        int contentEnd = layoutExprNode(condEditor.root(), 0, exprTreeY + 3 - exprScroll, exprTreeX + 3, exprTreeW - 6);
+        int contentEnd = layoutExprNode(condEditor.root(), 0, exprTreeY + 3 - exprScroll, exprTreeX + 3, exprTreeW - 12);
         int totalEnd = contentEnd + exprScroll;
         exprMaxScroll = Math.max(0, totalEnd - (exprTreeY + exprTreeH - 4));
         if (exprScroll > exprMaxScroll) { exprScroll = exprMaxScroll; layoutExpression(); }
@@ -2207,16 +2144,26 @@ public final class FactoryVisualScreen extends Screen {
     private int layoutExprNode(ConditionExpr.Node node, int depth, int y, int xBase, int wBase) {
         if (node == null || condEditor == null) return y;
         String docNode = condEditor.nodeId(), condPath = condEditor.fieldPath();
-        int indent = Math.min(depth, 5) * 6, x = xBase + indent, w = Math.max(70, wBase - indent);
+        int level = Math.min(depth, 6);
+        int x = xBase + level * 7, w = wBase - level * 11;
+        exprBounds.put(node.path, null);
+        int next = layoutExprContents(node, depth, y, xBase, wBase, x, w, docNode, condPath);
+        if (!VisualGeometry.childPaths(node).isEmpty()) next += 4;
+        exprBounds.put(node.path, new VisualGeometry.Rect(x, y, w, next - y - 2));
+        return next;
+    }
+
+    private int layoutExprContents(ConditionExpr.Node node, int depth, int y, int xBase, int wBase, int x, int w,
+            String docNode, String condPath) {
         boolean selected = node.path.equals(condEditor.selectedPath());
         int color = exprColor(node);
         if (node instanceof ConditionExpr.SelectorLeaf leaf) {
             SlotMeta meta = makeConditionSlot(docNode, condPath, node, x + 2, y, w - 4, 14);
-            boolean preview = !meta.family.members().isEmpty();
-            int h = preview ? 22 : 14; meta.h = h;
+            int h = 14; meta.h = h;
             exprSlots.put(meta.key, meta);
             addExprRow(x, y, w, h, color, node.path, "", selected, true);
-            String searchLabel = ts("search"); int searchW = Math.min(38, Math.max(22, font.width(searchLabel) + 6));
+            String searchLabel = ts("search");
+            int searchW = w < 135 ? 15 : Math.min(40, Math.max(24, font.width(searchLabel) + 6));
             int fieldX = x + 2, fieldW = w - 4 - searchW - 2;
             meta.x = fieldX; meta.w = fieldW;
             var field = addExprHit(exprTreeHits, "expr_leaf_field", node.path, meta.key, fieldX, y, fieldW, h, "");
@@ -2228,7 +2175,7 @@ public final class FactoryVisualScreen extends Screen {
         if (node.isSelector()) {
             String rendered = ConditionExpr.renderSelector(node, false);
             String canonical; try { canonical = ConditionExpr.canonicalSelector(node); } catch (RuntimeException e) { canonical = rendered; }
-            int h = index.resolve(canonical).members().isEmpty() ? 14 : 22;
+            int h = index.resolve(canonical).members().isEmpty() ? 14 : 28;
             SlotMeta meta = makeConditionSlot(docNode, condPath, node, x + 2, y, w - 4, h);
             exprSlots.put(meta.key, meta);
             addExprRow(x, y, w, h, color, node.path, ts("expr.block." + node.type()), selected, true);
@@ -2259,22 +2206,41 @@ public final class FactoryVisualScreen extends Screen {
         if (node instanceof ConditionExpr.BoolOr || node instanceof ConditionExpr.BoolAnd || node instanceof ConditionExpr.BoolNot || node instanceof ConditionExpr.BoolGroup
                 || node instanceof ConditionExpr.Compare || node instanceof ConditionExpr.Count || node instanceof ConditionExpr.SfmCompare) {
             String label = ts("expr.block." + node.type());
-            if (node instanceof ConditionExpr.Compare cmpLabel) label = label + " " + cmpLabel.op.symbol;
-            else if (node instanceof ConditionExpr.SfmCompare sfmLabel) label = label + " " + (sfmLabel.keywordStyle ? sfmLabel.op.keyword : sfmLabel.op.symbol);
+            if (node instanceof ConditionExpr.Compare cmp && cmp.left instanceof ConditionExpr.Count
+                    && cmp.right instanceof ConditionExpr.NumberLiteral && w >= 168) {
+                int opW = Math.max(24, font.width(cmp.op.symbol) + 13);
+                int numW = Math.clamp(font.width(exprFieldValue(cmp.right, "value")) + 10, 32, 54);
+                int countW = w - numW - opW - 15;
+                int end = layoutExprNode(cmp.left, 0, y + 4, x + 6, countW);
+                int center = y + (end - y) / 2;
+                int opX = x + 8 + countW;
+                addExprHit(exprTreeHits, "expr_action", node.path, "cycle_op", opX, center - 7, opW, 14, cmp.op.symbol);
+                int nx = opX + opW + 2;
+                exprBounds.put(cmp.right.path, new VisualGeometry.Rect(nx, center - 8, numW, 16));
+                addExprRow(nx, center - 8, numW, 16, EVENT, cmp.right.path, "", false, true);
+                addExprHit(exprTreeHits, "expr_text", cmp.right.path, "value", nx + 2, center - 6, numW - 4, 12, ts("expr.field.number"));
+                addExprRow(x, y, w, end - y, color, node.path, "", selected, true);
+                return end;
+            }
             int headerH = 15;
             addExprRow(x, y, w, headerH, color, node.path, label, selected, true);
             int cy = y + headerH + 2;
             if (node instanceof ConditionExpr.Compare cmp) {
-                String op = cmp.op.symbol; int bw = Math.max(18, font.width(op) + 8);
-                var opHit = addExprHit(exprTreeHits, "expr_action", node.path, "cycle_op", x + w - bw - 2, y + 1, bw, 13, op);
+                String op = cmp.op.symbol; int bw = Math.max(24, font.width(op) + 13);
+                var opHit = addExprHit(exprTreeHits, "expr_action", node.path, "cycle_op", x + w - bw - 4, y + 2, bw, 13, op);
                 opHit.label = op;
                 y = layoutExprNode(cmp.left, depth + 1, cy, xBase, wBase);
                 return layoutExprNode(cmp.right, depth + 1, y, xBase, wBase);
             } else if (node instanceof ConditionExpr.Count count) {
                 if (count.countKind != ConditionExpr.CountKind.HAS_ANY) {
-                    addExprRow(x + 3, cy, w - 6, 16, color, node.path, "", false, false);
-                    addExprHit(exprTreeHits, "expr_text", node.path, "tag", x + 5, cy + 1, Math.max(24, w - 10), 14, ts("hint_dest"));
-                    y = cy + 18;
+                    int field = x + 12 + font.width(label);
+                    if (w - (field - x) >= 50) {
+                        addExprHit(exprTreeHits, "expr_text", node.path, "tag", field, y + 2, x + w - field - 4, 13, ts("hint_dest"));
+                        y = cy;
+                    } else {
+                        addExprHit(exprTreeHits, "expr_text", node.path, "tag", x + 6, cy, w - 10, 14, ts("hint_dest"));
+                        y = cy + 16;
+                    }
                 } else y = cy;
                 return layoutExprNode(count.resource, depth + 1, y, xBase, wBase);
             } else if (node instanceof ConditionExpr.SfmCompare cmp) {
@@ -2338,33 +2304,26 @@ public final class FactoryVisualScreen extends Screen {
         for (Hit hit : exprPaletteHits) {
             boolean hovered = hit.contains(vx, vy);
             VisualUiTheme.drawAeButton(g, hit.x, hit.y, hit.w, hit.h, hit.color, true, hovered, false, false);
-            g.text(font, clip(hit.label, hit.w - 7), hit.x + 5, hit.y + 2, INK, false);
+            g.text(font, clip(hit.label, hit.w - 6), hit.x + 4, hit.y + 2, INK, false);
             if (hovered && hit.tooltip != null) pendingTooltip = List.of(hit.tooltip);
         }
         g.enableScissor(exprTreeX + 1, exprTreeY + 1, exprTreeX + exprTreeW - 1, exprTreeY + exprTreeH - 1);
         try {
-            // 1) 莫兰迪瓷釉行底色（不包含文字）
-            for (ExprRow row : exprRows) {
-                ConditionExpr.Node rowNode = ConditionExpr.at(condEditor.root(), row.path);
-                if (rowNode instanceof ConditionExpr.BoolLiteral || rowNode instanceof ConditionExpr.NumberLiteral || rowNode instanceof ConditionExpr.Hole) {
-                    continue;
-                }
-                VisualUiTheme.BlockTone tone = exprTone(rowNode);
-                int bg = row.selected ? VisualUiTheme.mix(tone.fill, VisualUiTheme.AE_SELECTION, 0.55f) : tone.fill;
-                g.fill(row.x, row.y, row.x + row.w, row.y + row.h, bg);
-                g.fill(row.x, row.y, row.x + 3, row.y + row.h, tone.ink);
-                g.fill(row.x + 3, row.y, row.x + row.w, row.y + 1, tone.hi);
-                g.fill(row.x + 3, row.y + row.h - 1, row.x + row.w, row.y + row.h, tone.sh);
-            }
-            // 2) 统一嵌套套框（始终在文字下方）
             drawExprStructuredFrames(g);
-            // 3) 顶层文字，确保清晰锐利无遮挡
             for (ExprRow row : exprRows) {
-                if (row.label != null && !row.label.isEmpty()) {
-                    ConditionExpr.Node rowNode = ConditionExpr.at(condEditor.root(), row.path);
-                    int textColor = rowNode instanceof ConditionExpr.Hole ? 0xFFC8CFE4 : INK;
-                    g.text(font, clip(row.label, row.w - 11), row.x + 7, row.y + (row.h - 8) / 2, textColor, false);
+                if (row.label == null || row.label.isEmpty()) continue;
+                var node = ConditionExpr.at(condEditor.root(), row.path);
+                boolean logic = node instanceof ConditionExpr.BoolAnd || node instanceof ConditionExpr.BoolOr
+                        || node instanceof ConditionExpr.BoolNot || node instanceof ConditionExpr.BoolGroup;
+                int tx = row.x + 7;
+                if (logic) {
+                    int capsule = Math.min(row.w - 12, font.width(row.label) + 13);
+                    VisualUiTheme.drawHexBox(g, row.x + 5, row.y + 2, capsule, 12, 0xFFECE9FA, 0xFF7769A3, 0xFFF8F7FF);
+                    tx = row.x + 11;
                 }
+                int ink = node instanceof ConditionExpr.Hole ? 0xFFC8CFE4 : INK;
+                int textH = node.isSelector() && row.h > 16 ? 14 : row.h;
+                g.text(font, clip(row.label, row.w - 14), tx, row.y + (textH - 7) / 2, ink, false);
             }
             boolean inTree = vx >= exprTreeX && vx < exprTreeX + exprTreeW && vy >= exprTreeY && vy < exprTreeY + exprTreeH;
             Hit hovered = null;
@@ -2417,31 +2376,8 @@ public final class FactoryVisualScreen extends Screen {
         boolean inTree = hit.y + hit.h > exprTreeY && hit.y < exprTreeY + exprTreeH;
         boolean hover = hovered && inTree;
         switch (hit.kind) {
-            case "expr_leaf_field" -> {
-                SlotMeta sm = exprSlots.get(hit.arg);
-                boolean focused = exprEditMatches(hit);
-                VisualUiTheme.drawAeFieldWell(g, hit.x, hit.y, hit.w, hit.h, hover, focused, false);
-                String value = focused ? exprEdit.buffer : hit.text;
-                String shown = value == null || value.isEmpty() ? hit.placeholder : value;
-                boolean preview = sm != null && !sm.family.members().isEmpty();
-                if (preview) {
-                    String clipped = clip(shown == null ? "" : shown, hit.w - 6);
-                    g.text(font, clipped, hit.x + 3, hit.y + 1, value == null || value.isEmpty() ? VisualUiTheme.INK_MUTED : INK, false);
-                    if (focused) {
-                        int cx = hit.x + 3 + Math.min(hit.w - 6, font.width(clip(value == null ? "" : value, hit.w - 6)));
-                        g.fill(cx, hit.y + 1, cx + 1, hit.y + 10, INK);
-                    }
-                    String member = memberFor(sm, now);
-                    if (member != null) {
-                        var stack = index.stack(member);
-                        int iconY = hit.y + hit.h - 11;
-                        VisualUiTheme.drawMiniItemSlot(g, stack, hit.x + 2, iconY);
-                        g.text(font, clip(member, hit.w - 18), hit.x + 15, iconY + 1, VisualUiTheme.INK_OK, false);
-                    }
-                } else {
-                    drawFieldText(g, hit.x, hit.y, hit.w, hit.h, value, hit.placeholder, focused ? exprEdit.cursor : -1);
-                }
-            }
+            case "expr_leaf_field" -> drawItemField(g, hit, exprSlots.get(hit.arg), hover,
+                    exprEditMatches(hit) ? exprEdit : null, now);
             case "expr_slot_preview" -> {
                 SlotMeta sm = exprSlots.get(hit.arg);
                 if (sm != null && !sm.family.members().isEmpty()) {
@@ -2458,23 +2394,38 @@ public final class FactoryVisualScreen extends Screen {
             case "expr_text" -> {
                 boolean focused = exprEditMatches(hit);
                 var fieldShape = VisualGeometry.fieldShape(node, hit.arg);
-                if (fieldShape == VisualGeometry.SocketShape.LABEL_TENON) {
-                    VisualUiTheme.drawTagTenon(g, hit.x - 1, hit.y - 1, hit.w + 2, hit.h + 2, VisualUiTheme.TONE_SOURCE.fill, focused ? SELECT : DEVICE);
-                } else if (fieldShape == VisualGeometry.SocketShape.ROUND_GAUGE) {
-                    VisualUiTheme.drawGaugePill(g, hit.x - 1, hit.y - 1, hit.w + 2, hit.h + 2, VisualUiTheme.TONE_TIMING.fill, focused ? SELECT : EVENT, false);
-                }
-                VisualUiTheme.drawAeFieldWell(g, hit.x, hit.y, hit.w, hit.h, hover, focused, false);
                 String value = focused ? exprEdit.buffer : (node == null ? "" : exprFieldValue(node, hit.arg));
-                drawFieldText(g, hit.x, hit.y, hit.w, hit.h, value, hit.placeholder, focused ? exprEdit.cursor : -1);
+                int edge = focused ? SELECT : hover ? 0xFF6291B9 : VisualUiTheme.AE_SLOT_SH;
+                if (fieldShape == VisualGeometry.SocketShape.ROUND_GAUGE) {
+                    VisualUiTheme.drawGaugePill(g, hit.x, hit.y, hit.w, hit.h, VisualUiTheme.AE_SLOT_BG, edge, false);
+                } else {
+                    VisualUiTheme.drawAeFieldWell(g, hit.x, hit.y, hit.w, hit.h, hover, focused, false);
+                    if (fieldShape == VisualGeometry.SocketShape.LABEL_TENON) {
+                        g.fill(hit.x - 2, hit.y + 4, hit.x + 1, hit.y + hit.h - 4, DEVICE);
+                    }
+                }
+                if (!focused && fieldShape == VisualGeometry.SocketShape.ROUND_GAUGE && value != null
+                        && !value.isEmpty() && font.width(value) <= hit.w - 5) {
+                    g.text(font, value, hit.x + (hit.w - font.width(value) + 1) / 2, hit.y + (hit.h - 8) / 2, INK, false);
+                } else drawFieldText(g, hit.x, hit.y, hit.w, hit.h, value, hit.placeholder, focused ? exprEdit.cursor : -1);
             }
             case "expr_search" -> {
                 VisualUiTheme.drawAeButton(g, hit.x, hit.y, hit.w, hit.h, 0, !hit.protectedSlot, hover, false, false);
-                String label = clip(hit.label == null ? ts("search") : hit.label, hit.w - 4);
-                g.text(font, label, hit.x + Math.max(1, (hit.w - font.width(label)) / 2), hit.y + (hit.h - 8) / 2, hit.protectedSlot ? VisualUiTheme.INK_MUTED : INK, false);
+                int ink = hit.protectedSlot ? VisualUiTheme.INK_MUTED : INK;
+                if (hit.w < 20) VisualUiTheme.drawGlyph(g, "search", hit.x + 3, hit.y + 2, ink);
+                else {
+                    String label = clip(hit.label == null ? ts("search") : hit.label, hit.w - 4);
+                    g.text(font, label, hit.x + Math.max(1, (hit.w - font.width(label)) / 2), hit.y + (hit.h - 8) / 2, ink, false);
+                }
             }
             case "expr_action" -> {
-                int style = hit.active ? 1 : 0;
-                drawButton(g, hit.x, hit.y, hit.w, hit.h, hit.label == null ? hit.arg : hit.label, hit.enabled, hover, style);
+                if ("cycle_op".equals(hit.arg)) {
+                    VisualUiTheme.drawDiamondOp(g, hit.x, hit.y, hit.w, hit.h, hover ? 0xFFFFE6A4 : 0xFFE6C87E, 0xFF7D5D22);
+                    g.text(font, hit.label, hit.x + (hit.w - font.width(hit.label) + 1) / 2, hit.y + (hit.h - 8) / 2, INK, false);
+                    if (hover) pendingTooltip = List.of(tr("expr.action.cycle_op"));
+                } else {
+                    drawButton(g, hit.x, hit.y, hit.w, hit.h, hit.label == null ? hit.arg : hit.label, hit.enabled, hover, hit.active ? 1 : 0);
+                }
             }
             default -> { }
         }
@@ -2703,7 +2654,7 @@ public final class FactoryVisualScreen extends Screen {
             VisualGeometry.Rect r = cardRect(target);
             if (target.container && document.canInsertInside(target.nodeId, type)) {
                 int headerH = firstRailHeight(target);
-                int top = r.y() + VisualGeometry.SEAM + headerH, bottom = r.bottom() - 12;
+                int top = r.y() + VisualGeometry.SEAM + headerH, bottom = r.bottom() - VisualGeometry.FOOT_H;
                 if (bottom - top < 8) bottom = r.bottom() - 8;
                 var socket = new VisualGeometry.Rect(r.x() + VisualGeometry.BEAM_W, top, Math.max(12, r.w() - VisualGeometry.BEAM_W - 2), Math.max(8, bottom - top));
                 return new DragPlan(target.nodeId, true, false, socket);
@@ -2977,7 +2928,8 @@ public final class FactoryVisualScreen extends Screen {
         if (text == null) return "";
         if (maxWidth <= 0) return "";
         if (font.width(text) <= maxWidth) return text;
-        String suffix = "...";
+        String suffix = "…";
+        if (font.width(suffix) > maxWidth) return "";
         int room = Math.max(0, maxWidth - font.width(suffix));
         return font.plainSubstrByWidth(text, room) + suffix;
     }
@@ -3009,13 +2961,13 @@ public final class FactoryVisualScreen extends Screen {
         if (node instanceof SfmRoute n) return n.input ? "INPUT" : "OUTPUT";
         if (node instanceof SfmForget) return "FORGET";
         if (node instanceof SfmName) return "NAME";
-        if (node instanceof NativeImport) return "import";
-        if (node instanceof NativeName) return "name";
-        if (node instanceof NativeFunc) return "func";
-        if (node instanceof NativeIf) return "if";
-        if (node instanceof NativeWhile) return "while";
-        if (node instanceof NativeChannel) return "channel";
-        if (node instanceof NativeCall) return "call";
+        if (node instanceof NativeImport) return ts("block.import");
+        if (node instanceof NativeName) return ts("block.name");
+        if (node instanceof NativeFunc) return ts("block.func");
+        if (node instanceof NativeIf) return ts("block.if");
+        if (node instanceof NativeWhile) return ts("block.while");
+        if (node instanceof NativeChannel) return ts("block.channel");
+        if (node instanceof NativeCall) return ts("block.call");
         return node.type();
     }
 

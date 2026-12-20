@@ -97,7 +97,7 @@ public final class FactoryVisualScreen extends Screen {
     private AE2Button rawReparseButton, undoButton, redoButton, saveButton;
 
     private String selectedId;
-    private String statusMessage = "";
+    private Component statusMessage;
     private boolean statusError;
     private String localError;
     private String validatedSource = "\u0000";
@@ -122,6 +122,29 @@ public final class FactoryVisualScreen extends Screen {
 
     private final List<EditBox> inspectorBoxes = new ArrayList<>();
     private final Map<EditBox, FieldBinding> boxBindings = new HashMap<>();
+    private final class InsetEditBox extends EditBox {
+        InsetEditBox(int x, int y, int width, int height, Component label) {
+            super(FactoryVisualScreen.this.font, x, y, width, height, label);
+            setBordered(false);
+            setTextShadow(false);
+            setTextColor(VisualUiTheme.INK_TEXT);
+            setTextColorUneditable(VisualUiTheme.INK_MUTED);
+        }
+        @Override public int getInnerWidth() { return Math.max(1, getWidth() - 6); }
+        @Override public void onClick(double x, double y) {
+            super.onClick(Math.max(getX(), x - 3), y);
+        }
+        @Override public void renderWidget(GuiGraphics graphics, int mx, int my, float tick) {
+            VisualUiTheme.drawAeFieldWell(graphics, getX(), getY(), getWidth(), getHeight(), isHovered(), isFocused(), false);
+            var pose = graphics.pose();
+            pose.pushPose();
+            try {
+                pose.translate(3, (getHeight() - 8) / 2, 0);
+                super.renderWidget(graphics, mx - 3, my - 3, tick);
+            } finally { pose.popPose(); }
+        }
+    }
+
     private record FieldBinding(String nodeId, String path) {}
     private boolean updatingBoxes;
     private List<IRow> currentRows = List.of();
@@ -224,10 +247,12 @@ public final class FactoryVisualScreen extends Screen {
     }
     public String visualStatus() {
         if (pendingSave) return trs("status.saving");
-        if (statusMessage != null && !statusMessage.isEmpty()) return statusMessage;
+        if (statusMessage != null) return statusMessage.getString();
         return defaultStatus();
     }
-    public boolean visualStatusIsError() { return pendingSave ? false : (!(statusMessage == null || statusMessage.isEmpty()) ? statusError : localError != null || rawMode); }
+    public boolean visualStatusIsError() {
+        return !pendingSave && (statusMessage != null ? statusError : localError != null || rawMode);
+    }
     public String visualDialect() { return rawMode || doc == null ? "raw" : doc.dialect().name().toLowerCase(Locale.ROOT); }
     public String visualParseError() { return rawMode ? parseError : ""; }
     public String selectedNodeId() { return selectedId; }
@@ -243,23 +268,23 @@ public final class FactoryVisualScreen extends Screen {
 
     public boolean undoVisual() {
         if (rawMode || doc == null || !doc.undo()) {
-            setStatus(trs("status.undo_none"), false);
+            setStatus(tr("status.undo_none"), false);
             return false;
         }
         pendingSave = false;
         afterHistoryChange();
-        setStatus(trs("status.undo"), false);
+        setStatus(tr("status.undo"), false);
         return true;
     }
 
     public boolean redoVisual() {
         if (rawMode || doc == null || !doc.redo()) {
-            setStatus(trs("status.redo_none"), false);
+            setStatus(tr("status.redo_none"), false);
             return false;
         }
         pendingSave = false;
         afterHistoryChange();
-        setStatus(trs("status.redo"), false);
+        setStatus(tr("status.redo"), false);
         return true;
     }
 
@@ -268,7 +293,7 @@ public final class FactoryVisualScreen extends Screen {
         previews.clear();
         validatedSource = "\u0000";
         validateNow();
-        setStatus(trs("status.index_refreshed"), false);
+        setStatus(tr("status.index_refreshed"), false);
     }
 
     public boolean switchToCode() {
@@ -299,14 +324,14 @@ public final class FactoryVisualScreen extends Screen {
         boolean insideContainer = selectedIsContainer();
         try {
             String id = doc.addBlock(type, selectedId, insideContainer);
-            if (id == null) { setStatus(trs("status.add_failed"), true); return null; }
+            if (id == null) { setStatus(tr("status.add_failed"), true); return null; }
             selectedId = id;
             pendingSave = false;
             afterMutation(true);
-            setStatus(trs("status.added"), false);
+            setStatus(tr("status.added"), false);
             return id;
         } catch (RuntimeException e) {
-            setStatus(messageOf(e), true);
+            setStatus(Component.literal(messageOf(e)), true);
             return null;
         }
     }
@@ -472,30 +497,30 @@ public final class FactoryVisualScreen extends Screen {
      */
     public boolean applyExternalItemDrop(String slotKey, String itemId) {
         if (rawMode || doc == null || !doc.parsed()) {
-            setStatus(trs("status.drop_rejected_no_slot"), true);
+            setStatus(tr("status.drop_rejected_no_slot"), true);
             return false;
         }
         String normalized = VisualDropRules.normalizeItemId(itemId);
         ExprLeafSlot exprSlot = resolveExprLeafSlot(slotKey, true);
         if (exprSlot != null) {
-            if (normalized == null || !index.itemExists(normalized)) { setStatus(trs("status.drop_rejected_invalid"), true); return false; }
-            if (exprSlot.error != null) { setStatus(trs("status.drop_rejected_no_slot"), true); return false; }
-            if (!exprSlot.accepts) { setStatus(trs("status.drop_rejected_protected"), true); return false; }
+            if (normalized == null || !index.itemExists(normalized)) { setStatus(tr("status.drop_rejected_invalid"), true); return false; }
+            if (exprSlot.error != null) { setStatus(tr("status.drop_rejected_no_slot"), true); return false; }
+            if (!exprSlot.accepts) { setStatus(tr("status.drop_rejected_protected"), true); return false; }
             return applyLeafToExpression(exprSlot, normalized);
         }
         SlotRef ref = findSlotRef(slotKey);
         if (ref == null) {
-            setStatus(trs("status.drop_rejected_no_slot"), true);
+            setStatus(tr("status.drop_rejected_no_slot"), true);
             return false;
         }
         if (normalized == null || !index.itemExists(normalized)) {
-            setStatus(trs("status.drop_rejected_invalid"), true);
+            setStatus(tr("status.drop_rejected_invalid"), true);
             return false;
         }
         VisualFamilies.Result family = index.resolve(ref.effective());
         if (!VisualDropRules.acceptsItemDrop(ref.effective())
                 || family.status().equals(VisualFamilies.RECIPE_PARAMETER) || family.status().equals(VisualFamilies.NON_ITEM)) {
-            setStatus(trs("status.drop_rejected_protected"), true);
+            setStatus(tr("status.drop_rejected_protected"), true);
             return false;
         }
         try {
@@ -503,10 +528,10 @@ public final class FactoryVisualScreen extends Screen {
             pendingSave = false;
             if (!changed) {
                 validateNow();
-                setStatus(trs("status.drop_same", normalized), false);
+                setStatus(tr("status.drop_same", normalized), false);
                 return true;
             }
-            statusMessage = "";
+            statusMessage = null;
             statusError = false;
             afterMutation(false);
             if (ref.nodeId().equals(selectedId)) {
@@ -515,10 +540,10 @@ public final class FactoryVisualScreen extends Screen {
                 selectedId = ref.nodeId();
                 rebuildInspectorWidgets();
             }
-            setStatus(trs("status.drop_applied", normalized), false);
+            setStatus(tr("status.drop_applied", normalized), false);
             return true;
         } catch (RuntimeException e) {
-            setStatus(messageOf(e), true);
+            setStatus(Component.literal(messageOf(e)), true);
             return false;
         }
     }
@@ -576,23 +601,30 @@ public final class FactoryVisualScreen extends Screen {
                 pendingSave = false;
                 String server = menu.displayStatus();
                 boolean ok = server.startsWith("Saved");
-                statusMessage = FactoryMessages.status(server).getString();
+                statusMessage = FactoryMessages.status(server);
                 statusError = !ok;
                 if (ok && doc != null && Objects.equals(visualSource(), lastSaveAttemptSource)) doc.markSaved();
             } else if (saveWaitTicks > 100) {
                 pendingSave = false;
-                setStatus(trs("status.save_timeout"), true);
+                setStatus(tr("status.save_timeout"), true);
             }
         }
         updateSaveButtons();
     }
 
     private void buildTopButtons() {
-        int y = 4;
-        // Positions are computed by recalculateLayout and stored in topButtonRects.
+        // Keep native AE2 input and narration while matching the palette button faces.
         for (TopButton spec : topButtons) {
             Component label = tr(spec.labelKey());
-            AE2Button button = new AE2Button(spec.x(), spec.y(), spec.w(), 16, label, b -> runTopAction(spec.action()));
+            AE2Button button = new AE2Button(spec.x(), spec.y(), spec.w(), 16, label, b -> runTopAction(spec.action())) {
+                @Override protected void renderWidget(GuiGraphics g, int mouseX, int mouseY, float tick) {
+                    boolean primary = spec.action().equals("save");
+                    VisualUiTheme.drawAeButton(g, getX(), getY(), getWidth(), getHeight(), 0,
+                            active, isHoveredOrFocused(), false, primary);
+                    int color = !active ? VisualUiTheme.INK_MUTED : primary ? VisualUiTheme.INK_LIGHT : VisualUiTheme.INK_TEXT;
+                    centered(g, fit(label.getString(), getWidth() - 6), getX() + getWidth() / 2, getY() + 4, color);
+                }
+            };
             button.setTooltip(net.minecraft.client.gui.components.Tooltip.create(label));
             addRenderableWidget(button);
             if (spec.action().equals("undo")) undoButton = button;
@@ -618,9 +650,15 @@ public final class FactoryVisualScreen extends Screen {
     /**
      * The page uses a 427x240 virtual AE2 canvas (palette 4..108, workspace 112..326, inspector
      * 330..423). Narrow windows switch to a compact layout: palette + workspace only, origin at
-     * x=3 and the right ~90 px left empty so JEI's ingredient list stays usable. In that mode the
+     * the left edge when needed, with room for JEI on the right. In that mode the
      * inspector becomes an overlay over the workspace when a block is selected.
      */
+    private static float compactLeft(int sw, float s) {
+        // When the right ingredient strip fits, use surplus width for the left bookmark controls too.
+        float free = sw - 330f * s;
+        return Math.max(3f, (float) Math.floor(Math.min(free / 2, free - 93f)));
+    }
+
     private void recalculateLayout() {
         boolean jeiTight = net.neoforged.fml.ModList.get().isLoaded("jei") && width < 720;
         compact = width < 520 || jeiTight;
@@ -629,7 +667,7 @@ public final class FactoryVisualScreen extends Screen {
             s = Math.min(1f, Math.min((width - 96f) / 330f, height / 240f));
             if (s < 0.05f) s = 0.05f;
             scale = s;
-            originX = 3f;
+            originX = compactLeft(width, s);
             // Reserve the bottom strip for JEI's own lower-left bookmark/config buttons so they never cover status.
             boolean liftForJei = net.neoforged.fml.ModList.get().isLoaded("jei");
             originY = Math.max(0f, (height - 240f * s) / 2f - (liftForJei ? 16f : 0f));
@@ -668,7 +706,7 @@ public final class FactoryVisualScreen extends Screen {
         int maxTitle = Math.max(0, avail - buttonsW - 8);
         topTitleW = Math.min(font.width(title), maxTitle);
         if (topTitleW < 20) topTitleW = 0;
-        int cx = margin + (topTitleW > 0 ? topTitleW + 6 : 0);
+        int cx = canvasRight - margin - buttonsW;
         for (int i = 0; i < defs.length; i++) {
             specs.add(new TopButton(defs[i][0], defs[i][1], cx, 4, widths[i]));
             cx += widths[i] + 2;
@@ -718,7 +756,7 @@ public final class FactoryVisualScreen extends Screen {
             s = Math.min(1f, Math.min((sw - 96f) / 330f, sh / 240f));
             if (s < 0.05f) s = 0.05f;
             boolean liftForJei = net.neoforged.fml.ModList.get().isLoaded("jei");
-            ox = 3f; oy = Math.max(0f, (sh - 240f * s) / 2f - (liftForJei ? 16f : 0f));
+            ox = compactLeft(sw, s); oy = Math.max(0f, (sh - 240f * s) / 2f - (liftForJei ? 16f : 0f));
         } else {
             s = Math.min(1f, Math.min(sw / 427f, sh / 240f));
             if (s < 0.05f) s = 0.05f;
@@ -760,7 +798,7 @@ public final class FactoryVisualScreen extends Screen {
         saveWaitTicks = 0;
         saveRevisionAtRequest = menu.saveRevision;
         lastSaveAttemptSource = source;
-        statusMessage = trs("status.saving");
+        statusMessage = tr("status.saving");
         statusError = false;
         if (parent != null) parent.triggerSaveFromVisual(); else menu.saveCode(source);
         updateSaveButtons();
@@ -802,8 +840,9 @@ public final class FactoryVisualScreen extends Screen {
         return base;
     }
 
-    private void setStatus(String message, boolean error) {
-        statusMessage = message == null ? "" : message;
+    private void setStatus(Component message, boolean error) {
+        // Keep the translation key until render, including when the language changes with this screen open.
+        statusMessage = message;
         statusError = error;
     }
 
@@ -818,7 +857,7 @@ public final class FactoryVisualScreen extends Screen {
         VisualDocument parsed = VisualDocument.parse(source);
         if (!parsed.parsed()) {
             parseError = parsed.parseError() == null ? "" : parsed.parseError();
-            setStatus(trs("status.parse_error", parseError), true);
+            setStatus(tr("status.parse_error", parseError), true);
             return;
         }
         rawMode = false;
@@ -831,7 +870,7 @@ public final class FactoryVisualScreen extends Screen {
         validatedSource = "\u0000";
         validateNow();
         rebuildWidgets();
-        setStatus(trs("status.reparsed"), false);
+        setStatus(tr("status.reparsed"), false);
     }
 
     /* ---------------- Mutation helpers ---------------- */
@@ -865,7 +904,7 @@ public final class FactoryVisualScreen extends Screen {
             boolean changed = doc.setField(nodeId, path, value);
             pendingSave = false;
             if (changed) {
-                statusMessage = "";
+                statusMessage = null;
                 statusError = false;
                 afterMutation(false);
                 if (selectedId != null) selectedId = selectedId;
@@ -874,7 +913,7 @@ public final class FactoryVisualScreen extends Screen {
             return changed;
         } catch (RuntimeException e) {
             pendingSave = false;
-            setStatus(FactoryMessages.status(messageOf(e)).getString(), true);
+            setStatus(FactoryMessages.status(messageOf(e)), true);
             return false;
         }
     }
@@ -987,9 +1026,9 @@ public final class FactoryVisualScreen extends Screen {
                 VisualFamilies.Result result = index.resolve(ref.effective());
                 if (!result.status().equals(VisualFamilies.MULTI) || result.members().size() < 2) continue;
                 int[] g = workspaceRowGeom(row);
-                int inlineW = nativeInlineWidth(g[2]);
+                int inlineW = nativeInlineWidth(row, g[2]);
                 if (inlineW <= 0) continue;
-                Rect2i full = rect(g[0] + g[2] - inlineW - 2, g[1], inlineW, 15);
+                Rect2i full = rect(g[0] + g[2] - inlineW - 3, g[1] + 2, inlineW, 12);
                 Rect2i clip = clipRect(full, viewport);
                 if (clip == null) continue;
                 PreviewState state = previews.computeIfAbsent(key, k -> { PreviewState s = new PreviewState(); s.lastMs = now; return s; });
@@ -1089,26 +1128,23 @@ public final class FactoryVisualScreen extends Screen {
         }
     }
 
-    private String visualStatusText() {
-        if (pendingSave) return trs("status.saving");
-        if (statusMessage != null && !statusMessage.isEmpty()) return statusMessage;
-        return defaultStatus();
-    }
-
     private void drawBottomBar(GuiGraphics graphics) {
         int y = 240 - bottomHeight;
         graphics.fill(2, y, canvasRight - 2, 238, VisualUiTheme.AE_PANEL_ALT);
         graphics.fill(2, y, canvasRight - 2, y + 1, VisualUiTheme.AE_SH);
         graphics.fill(2, y + 1, canvasRight - 2, y + 2, VisualUiTheme.AE_HI_SOFT);
-        String status = visualStatusText();
+        String status = visualStatus();
         int statusColor = visualStatusIsError() ? VisualUiTheme.INK_ERR : (localError == null ? VisualUiTheme.INK_OK : VisualUiTheme.INK_TEXT);
         String note = tr("boundary.note").getString();
-        boolean jeiBottomOverlap = net.neoforged.fml.ModList.get().isLoaded("jei") && (originY + 238f * scale > height - 22f);
-        int leftX = jeiBottomOverlap ? 34 : (margin + 2);
+        // JEI may keep its left controls beside the panel after a resize, even away from the bottom edge.
+        int leftX = margin + 2;
+        if (net.neoforged.fml.ModList.get().isLoaded("jei")) {
+            leftX = Math.max(leftX, (int) Math.ceil((37f - originX) / scale));
+        }
         int totalAvail = Math.max(40, canvasRight - margin - 2 - leftX);
-        int rightMax = Math.min(totalAvail / 2, font.width(note));
+        int rightMax = Math.min(totalAvail - 60, font.width(note));
         int leftMax = Math.max(40, totalAvail - rightMax - 8);
-        String leftText = font.plainSubstrByWidth(status, leftMax);
+        String leftText = fit(status, leftMax);
         graphics.drawString(font, leftText, leftX, y + 6, statusColor, false);
         if (rightMax >= 32) {
             String rightText = font.plainSubstrByWidth(note, rightMax);
@@ -1178,7 +1214,7 @@ public final class FactoryVisualScreen extends Screen {
             }
             boolean hover = inside(rect(row.x(), y, row.w(), row.h()), mouseX, mouseY);
             if (hover) hoverTip = trs("palette.tip." + row.type());
-            VisualUiTheme.drawAeButton(graphics, row.x(), y, row.w(), row.h() - 1, row.color(), row.enabled(), hover, false, false);
+            VisualUiTheme.drawAeButton(graphics, row.x(), y, row.w(), row.h() - 1, VisualUiTheme.commandInk(row.type(), row.color()), row.enabled(), hover, false, false);
             String label = trs("palette." + row.type());
             graphics.drawString(font, font.plainSubstrByWidth(label, row.w() - 8), row.x() + 6, y + 3, row.enabled() ? VisualUiTheme.INK_TEXT : VisualUiTheme.INK_MUTED, false);
         }
@@ -1206,8 +1242,8 @@ public final class FactoryVisualScreen extends Screen {
         for (PaletteRow row : paletteRows) {
             if (row.header()) continue;
             if (inside(rect(row.x(), row.y() - paletteScroll, row.w(), row.h()), mouseX, mouseY)) {
-                if (!row.enabled()) { setStatus(trs("status.add_failed"), true); return; }
-                if (rawMode || doc == null) { setStatus(trs("status.add_failed"), true); return; }
+                if (!row.enabled()) { setStatus(tr("status.add_failed"), true); return; }
+                if (rawMode || doc == null) { setStatus(tr("status.add_failed"), true); return; }
                 addVisualBlock(row.type());
                 return;
             }
@@ -1250,50 +1286,22 @@ public final class FactoryVisualScreen extends Screen {
     }
 
     private String summary(Node node) {
-        if (node instanceof NativeImport n) return "import " + String.join(", ", n.tags);
-        if (node instanceof NativeName n) return "name \"" + n.value + "\"";
-        if (node instanceof NativeFunc n) return "func " + n.name;
+        if (node instanceof NativeImport n) return String.join(", ", n.tags);
+        if (node instanceof NativeName n) return n.value;
+        if (node instanceof NativeFunc n) return n.name;
         if (node instanceof NativeCall n) return n.name;
-        if (node instanceof NativeSimple n) return n.kind;
-        if (node instanceof NativeIf n) return "if " + n.condition + " do";
-        if (node instanceof NativeWhile n) return "while " + n.condition + " do";
-        if (node instanceof NativeChannel) return "channel";
-        if (node instanceof NativeTransfer n) {
-            // The action label is drawn once by the header; summary shows quantity + localized item / tag + target tag.
-            var b = new StringBuilder();
-            String amount = n.amount == null ? "" : n.amount.trim();
-            if (!amount.isEmpty()) b.append(amount).append(" × ");
-            String raw = n.selectorRaw == null ? "" : n.selectorRaw.trim();
-            String shown = raw;
-            boolean familyOrPattern = raw.startsWith("#") || raw.indexOf('*') >= 0 || raw.indexOf('?') >= 0
-                    || raw.indexOf('&') >= 0 || raw.indexOf('!') >= 0 || raw.indexOf('(') >= 0
-                    || raw.indexOf('/') >= 0 || raw.indexOf("::") >= 0;
-            if (!raw.isEmpty() && !familyOrPattern) {
-                try {
-                    VisualFamilies.Result fam = index.resolve(raw);
-                    if (fam != null && fam.members() != null && fam.members().size() == 1
-                            && (VisualFamilies.LITERAL.equals(fam.status()) || VisualFamilies.SINGLE.equals(fam.status()))) {
-                        ItemStack st = index.stackFor(fam.members().get(0));
-                        if (st != null && !st.isEmpty()) {
-                            String name = st.getHoverName().getString();
-                            if (name != null && !name.isBlank()) shown = name;
-                        }
-                    }
-                } catch (RuntimeException ignored) {}
-            }
-            b.append(shown);
-            if (n.dest != null && !n.dest.isBlank()) b.append(" @ ").append(n.dest);
-            return b.toString();
-        }
-        if (node instanceof NativeTimed n) return n.redstone ? "redstone " + n.tag + " " + n.value + " " + n.unit : "wait " + n.value + " " + n.unit;
+        if (node instanceof NativeIf n) return n.condition;
+        if (node instanceof NativeWhile n) return n.condition;
+        if (node instanceof NativeChannel || node instanceof NativeSimple || node instanceof NativeTransfer) return "";
+        if (node instanceof NativeTimed n) return (n.redstone ? n.tag + " " : "") + n.value + " " + n.unit;
         if (node instanceof NativeInteract n) {
-            var b = new StringBuilder((n.hit ? "hit " : "touch ") + n.target);
+            var b = new StringBuilder(n.target == null ? "" : n.target);
             if (n.face != null && !n.face.isBlank() && !n.face.equals("up")) b.append(" on ").append(n.face);
             if (n.usingItem != null) b.append(" using ").append(n.usingItem).append(" in ").append(n.usingContainer);
             if (n.holdingRaw != null) b.append(" holding ").append(n.holdingRaw);
             return b.toString();
         }
-        if (node instanceof SfmName n) return "NAME \"" + n.name + "\"";
+        if (node instanceof SfmName n) return n.name;
         if (node instanceof SfmTrigger t) {
             if (t.pulse) return "EVERY REDSTONE PULSE DO";
             return "EVERY " + (t.intervalRaw == null || t.intervalRaw.isBlank() ? "1" : t.intervalRaw) + (t.global ? " GLOBAL" : "")
@@ -1303,10 +1311,10 @@ public final class FactoryVisualScreen extends Screen {
         if (node instanceof SfmForget f) {
             var labels = new ArrayList<String>();
             for (SfmLabel l : f.labels) labels.add(l.text);
-            return labels.isEmpty() ? "FORGET" : "FORGET " + String.join(", ", labels);
+            return String.join(", ", labels);
         }
         if (node instanceof SfmRoute r) {
-            var b = new StringBuilder(r.input ? "INPUT" : "OUTPUT");
+            var b = new StringBuilder();
             for (int i = 0; i < r.clauses.size(); i++) {
                 SfmClause c = r.clauses.get(i);
                 if (i > 0) b.append(',');
@@ -1332,7 +1340,7 @@ public final class FactoryVisualScreen extends Screen {
         int y = 0;
         if (doc != null && doc.parsed()) y = flattenItems(doc.rootNodes(), rows, 0, 0);
         workspaceRows = rows;
-        workspaceContentHeight = y;
+        workspaceContentHeight = y + 3;
     }
 
     /** Compact, unselected workspace reserves one independent row at the bottom for onboarding guidance. */
@@ -1345,13 +1353,13 @@ public final class FactoryVisualScreen extends Screen {
     }
 
     private int addWRow(List<WRow> rows, Node node, int kind, int depth, int y, String label, String summary, boolean selectable) {
-        int h = kind == 1 ? 12 : (kind == 3 ? 16 : 18);
+        int h = kind == 1 ? 5 : 16;
         rows.add(new WRow(node, kind, depth, y, h, label, summary, selectable));
-        return y + (kind == 1 ? 14 : 18);
+        return y + h;
     }
 
     private int flattenElseIfChain(NativeIf n, List<WRow> rows, int depth, int y) {
-        y = addWRow(rows, n, 2, depth, y, trs("block.elseif"), "if " + n.condition + " do", true);
+        y = addWRow(rows, n, 2, depth, y, trs("block.elseif"), n.condition, true);
         y = flattenItems(n.body, rows, depth + 1, y);
         if (n.elseBody != null) {
             if (n.elseBody.size() == 1 && n.elseBody.get(0) instanceof NativeIf nested) {
@@ -1386,7 +1394,7 @@ public final class FactoryVisualScreen extends Screen {
                     y = flattenItems(n.elseBody, rows, depth + 1, y);
                 }
             }
-            return y;
+            return addWRow(rows, node, 1, depth, y, "", "", false);
         }
         if (node instanceof NativeWhile w) {
             y = addWRow(rows, node, 0, depth, y, blockLabel(node), summary(node), true);
@@ -1402,12 +1410,12 @@ public final class FactoryVisualScreen extends Screen {
         if (node instanceof SfmIf c) {
             for (int i = 0; i < c.branches.size(); i++) {
                 SfmBranch branch = c.branches.get(i);
-                y = addWRow(rows, node, i == 0 ? 0 : 2, depth, y, trs(i == 0 ? "block.if" : "block.elseif"), (i == 0 ? "IF " : "ELSE IF ") + branch.condition + " THEN", true);
+                y = addWRow(rows, node, i == 0 ? 0 : 2, depth, y, trs(i == 0 ? "block.if" : "block.elseif"), branch.condition, true);
                 if (branch.body.isEmpty()) y = addWRow(rows, node, 3, depth + 1, y, "", trs("workspace.branch_empty"), false);
                 else y = flattenItems(branch.body, rows, depth + 1, y);
             }
             if (c.otherwise != null) {
-                y = addWRow(rows, node, 2, depth, y, trs("block.else"), "ELSE", true);
+                y = addWRow(rows, node, 2, depth, y, trs("block.else"), "", true);
                 if (c.otherwise.isEmpty()) y = addWRow(rows, node, 3, depth + 1, y, "", trs("workspace.branch_empty"), false);
                 else y = flattenItems(c.otherwise, rows, depth + 1, y);
             }
@@ -1432,8 +1440,8 @@ public final class FactoryVisualScreen extends Screen {
         if (workspaceRows.isEmpty()) {
             int cy = viewTop + Math.max(10, avail / 2 - 10);
             String empty = trs("workspace.empty");
-            graphics.drawCenteredString(font, font.plainSubstrByWidth(empty, workW - 12), workX + workW / 2, cy, VisualUiTheme.INK_LIGHT);
-            graphics.drawCenteredString(font, trs("workspace.empty_hint"), workX + workW / 2, cy + 12, 0xFF8E95AD);
+            centered(graphics, font.plainSubstrByWidth(empty, workW - 12), workX + workW / 2, cy, VisualUiTheme.INK_LIGHT);
+            centered(graphics, trs("workspace.empty_hint"), workX + workW / 2, cy + 12, 0xFF8E95AD);
             return;
         }
         scissorOn(graphics, workX + 1, viewTop, workX + workW - 1, viewBottom);
@@ -1447,18 +1455,25 @@ public final class FactoryVisualScreen extends Screen {
             if (y + row.h() + 8 < viewTop || y > viewBottom) continue;
             Node node = row.node();
             if (row.kind() == 1) continue;
-            if (row.kind() == 3) { drawEmptySocket(graphics, x + 3, y + 1, w - 6, 15, row.summary()); continue; }
+            if (row.kind() == 3) { drawEmptySocket(graphics, x + 3, y + 1, w - 6, 14, row.summary()); continue; }
             VisualUiTheme.BlockTone tone = blockTone(node);
             boolean hover = inside(rect(workX + 1, viewTop, workW - 2, avail), mouseX, mouseY) && inside(rect(x, y, w, row.h()), mouseX, mouseY)
                     && searchRect.getWidth() == 0 && !exprOpen;
             if (hover) workspaceHoverRaw = sourceLineFor(node);
-            boolean container = isContainerNode(node) && row.kind() == 0;
-            boolean branch = isBranchRow(row);
-            drawMechanicalHeader(graphics, row, x, y, w, tone, hover, container, branch);
-            if (!container && !branch) drawTenonTongue(graphics, x, y, tone);
+            drawMechanicalHeader(graphics, row, x, y, w, tone, hover);
         }
-        // Pass 3: hook feet and branch bottom rails close each frame cleanly.
-        for (int i = 0; i < workspaceRows.size(); i++) drawWorkspaceFrameFront(graphics, i, viewTop, viewBottom);
+        // Draw tongues last. The first child meets the inside shoulder, the foot returns to its own axis.
+        for (int i = 0; i < workspaceRows.size(); i++) {
+            WRow row = workspaceRows.get(i);
+            int boundary = viewTop + row.y() + row.h() - workspaceScroll;
+            if (row.kind() == 3 || boundary + 2 < viewTop || boundary > viewBottom) continue;
+            int[] at = workspaceGeom(row, viewTop);
+            int axis = at[0];
+            if (i + 1 < workspaceRows.size() && workspaceRows.get(i + 1).depth() > row.depth()) {
+                axis = workspaceGeom(workspaceRows.get(i + 1), viewTop)[0];
+            }
+            VisualUiTheme.drawJoint(graphics, axis, boundary, blockTone(row.node()).fill);
+        }
         if (mainDragging && mainDragSnapRect != null) {
             int sx = mainDragSnapRect.getX(), sy = mainDragSnapRect.getY(), sw = mainDragSnapRect.getWidth(), sh = mainDragSnapRect.getHeight();
             graphics.fill(sx, sy, sx + sw, sy + sh, 0x444B84D4);
@@ -1474,7 +1489,7 @@ public final class FactoryVisualScreen extends Screen {
             int gy = workY + workH - 21;
             graphics.fill(workX + 2, gy, workX + workW - 2, gy + 17, 0xFF191B28);
             graphics.fill(workX + 2, gy, workX + workW - 2, gy + 1, VisualUiTheme.TONE_CONTROL.ink);
-            graphics.drawCenteredString(font, font.plainSubstrByWidth(trs("workspace.guide"), workW - 10), workX + workW / 2, gy + 4, 0xFFEDE2CC);
+            centered(graphics, font.plainSubstrByWidth(trs("workspace.guide"), workW - 10), workX + workW / 2, gy + 4, 0xFFEDE2CC);
         }
         if (mainDragging && mainDragType != null) {
             drawHoverTip(graphics, trs("palette.tip." + mainDragType), (int) mainDragMouseX, (int) mainDragMouseY + 10, Math.min(canvasRight - 8, 230));
@@ -1493,170 +1508,148 @@ public final class FactoryVisualScreen extends Screen {
         return (r.node() instanceof NativeIf || r.node() instanceof SfmIf) && (r.kind() == 0 || r.kind() == 2);
     }
     private int[] workspaceGeom(WRow row, int viewTop) {
-        int x = workX + 3 + Math.min(row.depth(), 8) * 7;
+        int x = workX + 3 + Math.min(row.depth(), 8) * 11;
         int y = viewTop + row.y() - workspaceScroll;
-        int right = workX + workW - 6;
+        int right = workX + workW - 9;
         return new int[]{x, y, Math.max(20, right - x)};
     }
-    private int containerFooterIndex(int index) {
-        WRow row = workspaceRows.get(index);
-        for (int j = index + 1; j < workspaceRows.size(); j++) {
-            WRow r = workspaceRows.get(j);
-            if (r.kind() == 1 && r.node() == row.node() && r.depth() == row.depth()) return j;
-        }
-        return -1;
-    }
-    private int branchEndIndex(int index) {
-        WRow row = workspaceRows.get(index);
-        for (int j = index + 1; j < workspaceRows.size(); j++) {
-            if (workspaceRows.get(j).depth() <= row.depth()) return j;
-        }
-        return workspaceRows.size();
-    }
-    private void drawBevelBox(GuiGraphics g, int x, int y, int w, int h, int fill) {
-        g.fill(x, y, x + w, y + h, fill);
-        g.fill(x, y, x + w, y + 1, lighten(fill));
-        g.fill(x, y, x + 1, y + h, lighten(fill));
-        g.fill(x, y + h - 1, x + w, y + h, darken(fill));
-        g.fill(x + w - 1, y, x + w, y + h, darken(fill));
-        g.fill(x, y, x + w, y + 1, 0x66FFFFFF);
-    }
-    /** Pass 1: recessed socket + continuous pastel enamel beam behind child statements. */
-    private void drawWorkspaceFrameBack(GuiGraphics g, int index, int viewTop, int viewBottom) {
-        WRow row = workspaceRows.get(index);
-        int[] gm = workspaceGeom(row, viewTop);
-        int x = gm[0], y = gm[1], w = gm[2], right = x + w;
-        Node node = row.node();
-        VisualUiTheme.BlockTone tone = blockTone(node);
-        if (row.kind() == 0 && isContainerNode(node)) {
-            int f = containerFooterIndex(index);
-            if (f < 0) return;
-            int footY = viewTop + workspaceRows.get(f).y() - workspaceScroll;
-            // recessed socket behind body children
-            g.fill(x + 6, y + 16, right - 1, footY + 2, 0xFF1A1C28);
-            g.fill(x + 6, y + 16, right - 1, y + 17, 0xCC0D0E16);
-            g.fill(x + 6, y + 16, x + 7, footY + 2, 0xCC0D0E16);
-            g.fill(right - 2, y + 16, right - 1, footY + 2, 0x557E86A0);
-            // pastel enamel left beam with 3px category anchor
-            g.fill(x, y + 5, x + 7, footY + 6, tone.fill);
-            g.fill(x, y + 5, x + 3, footY + 6, tone.ink);
-            g.fill(x, y + 5, x + 1, footY + 6, VisualUiTheme.lighten(tone.ink, 0.25f));
-            g.fill(x + 6, y + 5, x + 7, footY + 6, tone.sh);
-        } else if (isBranchRow(row)) {
-            int end = branchEndIndex(index);
-            int bottom = end > index + 1 ? viewTop + workspaceRows.get(end - 1).y() - workspaceScroll + 18 : y + 18;
-            g.fill(x + 3, y + 16, right - 1, bottom + 3, 0xFF1A1C28);
-            g.fill(x + 3, y + 16, right - 1, y + 17, 0xCC0D0E16);
-            g.fill(x, y + 13, x + 3, bottom + 4, tone.ink);
-            g.fill(right - 2, y + 13, right, bottom + 4, tone.sh);
-        }
-    }
-    /** Pass 3: pastel hook foot + upward inner curl for containers, bottom rail for branches. */
-    private void drawWorkspaceFrameFront(GuiGraphics g, int index, int viewTop, int viewBottom) {
-        WRow row = workspaceRows.get(index);
-        int[] gm = workspaceGeom(row, viewTop);
-        int x = gm[0], y = gm[1], w = gm[2], right = x + w;
-        Node node = row.node();
-        VisualUiTheme.BlockTone tone = blockTone(node);
-        if (row.kind() == 0 && isContainerNode(node)) {
-            int f = containerFooterIndex(index);
-            if (f < 0) return;
-            int footY = viewTop + workspaceRows.get(f).y() - workspaceScroll;
-            if (footY + 8 < viewTop - 20 || footY > viewBottom + 20) return;
-            g.fill(x, footY, right, footY + 6, tone.fill);
-            g.fill(x, footY, x + 3, footY + 6, tone.ink);
-            g.fill(x + 3, footY, right, footY + 1, tone.hi);
-            g.fill(x + 3, footY + 5, right, footY + 6, tone.sh);
-            // upward inner curl / hook lip at the right end
-            g.fill(right - 9, footY - 6, right, footY, tone.fill);
-            g.fill(right - 9, footY - 6, right, footY - 5, tone.hi);
-            g.fill(right - 9, footY - 6, right - 8, footY, tone.hi);
-            g.fill(right - 1, footY - 6, right, footY, tone.sh);
-            g.fill(right - 7, footY - 4, right - 2, footY - 2, 0xFF1A1C28);
-            int notchX = x + 14;
-            g.fill(notchX + 1, footY, notchX + 13, footY + 2, tone.hi);
+    private void drawWorkspaceFrameBack(GuiGraphics g, int i, int top, int bottom) {
+        WRow row = workspaceRows.get(i);
+        if (row.kind() != 1 && !isBranchRow(row) && !isContainerNode(row.node())) return;
+        int[] at = workspaceGeom(row, top);
+        int x = at[0], y = at[1];
+        var tone = blockTone(row.node());
+        if (row.kind() == 1) {
+            if (y + row.h() < top || y > bottom) return;
+            int right = x + Math.min(103, at[2]);
+            g.fill(x, y, right, y + 5, tone.fill);
+            g.fill(x, y, x + 3, y + 5, tone.ink);
+            g.fill(x + 3, y + 4, right, y + 5, VisualUiTheme.darken(tone.fill, 0.27f));
             return;
         }
-        if (isBranchRow(row)) {
-            int end = branchEndIndex(index);
-            int bottom = end > index + 1 ? viewTop + workspaceRows.get(end - 1).y() - workspaceScroll + 18 : y + 18;
-            if (bottom < viewTop - 20 || bottom > viewBottom + 20) return;
-            int ry = bottom + 1;
-            g.fill(x, ry, right, ry + 4, tone.fill);
-            g.fill(x, ry, right, ry + 1, tone.hi);
-            g.fill(x, ry + 3, right, ry + 4, tone.sh);
-            drawBevelBox(g, x, ry - 2, 4, 7, tone.ink);
-            drawBevelBox(g, right - 4, ry - 2, 4, 7, tone.ink);
-        }
+        if (row.kind() == 3 || y > bottom) return;
+        int next = i + 1;
+        while (next < workspaceRows.size() && workspaceRows.get(next).depth() > row.depth()) next++;
+        int from = Math.max(y + row.h(), top);
+        int to = Math.min(bottom, top - workspaceScroll
+                + (next == workspaceRows.size() ? workspaceContentHeight : workspaceRows.get(next).y()));
+        if (to <= from) return;
+        g.fill(x, from, x + 11, to, tone.fill);
+        g.fill(x, from, x + 3, to, tone.ink);
+        g.fill(x + 10, from, x + 11, to, tone.sh);
     }
+
     private void drawEmptySocket(GuiGraphics g, int x, int y, int w, int h, String text) {
         g.fill(x, y, x + w, y + h, 0xFF1A1C2A);
         VisualUiTheme.outline(g, x, y, w, h, 0xFF4B5068);
         g.fill(x + 1, y + 1, x + w - 1, y + 2, 0xAA0C0D15);
         String shown = trs("workspace.empty_socket");
-        g.drawCenteredString(font, font.plainSubstrByWidth(shown, w - 8), x + w / 2, y + 3, 0xFF9EA5BC);
+        centered(g, font.plainSubstrByWidth(shown, w - 8), x + w / 2, y + 3, 0xFF9EA5BC);
     }
-    private void drawMechanicalHeader(GuiGraphics g, WRow row, int x, int y, int w, VisualUiTheme.BlockTone tone, boolean hover, boolean container, boolean branch) {
-        int notchX = x + 14, notchW = 16, bodyTop = y + 4, bodyBot = y + 18, right = x + w;
-        int fill = hover ? VisualUiTheme.lighten(tone.fill, 0.22f) : tone.fill;
-        int hi = hover ? 0xFFFFFFFF : tone.hi;
-        int sh = tone.sh;
-        // shoulders left/right of the mortise cut-out
-        g.fill(x, y, notchX, bodyTop, fill);
-        g.fill(notchX + notchW, y, right, bodyTop, fill);
-        g.fill(x, y, x + 3, bodyTop, tone.ink);
-        g.fill(x + 3, y, notchX, y + 1, hi);
-        g.fill(notchX + notchW, y, right, y + 1, hi);
-        g.fill(notchX - 1, y + 1, notchX, bodyTop, sh);
-        g.fill(notchX + notchW, y + 1, notchX + notchW + 1, bodyTop, sh);
-        // main pastel enamel beam body
-        g.fill(x, bodyTop, right, bodyBot, fill);
-        g.fill(x, bodyTop, x + 3, bodyBot, tone.ink);
-        g.fill(x, bodyTop, x + 1, bodyBot, VisualUiTheme.lighten(tone.ink, 0.22f));
-        g.fill(x + 3, bodyTop, right, bodyTop + 1, hi);
-        g.fill(right - 1, bodyTop, right, bodyBot, sh);
-        g.fill(x + 3, bodyBot - 1, right, bodyBot, sh);
-        if (container || branch) {
-            g.fill(x + 3, bodyTop + 1, right, bodyTop + 2, VisualUiTheme.mix(fill, sh, 0.45f));
+    private void centered(GuiGraphics g, String text, int cx, int y, int color) {
+        g.drawString(font, text, cx - font.width(text) / 2, y, color, false);
+    }
+
+    private String fit(String text, int max) {
+        if (text == null || max <= 0) return "";
+        if (font.width(text) <= max) return text;
+        int room = max - font.width("…");
+        return room > 0 ? font.plainSubstrByWidth(text, room) + "…" : "";
+    }
+
+    private String displaySelector(String selector, ItemStack stack, int available) {
+        if (!stack.isEmpty() && !selector.startsWith("#") && !selector.contains("*")
+                && !selector.contains("?") && !selector.contains("&") && !selector.contains("!")) {
+            String name = stack.getHoverName().getString();
+            if (font.width(name) <= available) return name;
         }
-        if (row.node() != null && row.node().id.equals(selectedId)) VisualUiTheme.outline(g, x, y, w, 18, VisualUiTheme.FOCUS_ACCENT);
-        else if (hover) VisualUiTheme.outline(g, x, y, w, 18, 0xCC7CC4FF);
-        String label = row.label();
-        int labelW = font.width(label);
-        int ty = y + 7;
-        g.drawString(font, font.plainSubstrByWidth(label, Math.max(0, w - 12)), x + 6, ty, VisualUiTheme.INK_TEXT, false);
-        int inlineW = row.kind() == 0 && row.node() instanceof NativeTransfer ? nativeInlineWidth(w) : 0;
-        if (inlineW > 0) {
-            NativeTransfer t = (NativeTransfer) row.node();
-            String sel = t.selectorCanonical == null || t.selectorCanonical.isBlank() ? (t.selectorRaw == null ? "" : t.selectorRaw) : t.selectorCanonical;
-            VisualFamilies.Result result = index.resolve(sel);
-            String member = ""; ItemStack stack = ItemStack.EMPTY;
+        if (font.width(selector) <= available) return selector;
+        int separator = selector.lastIndexOf(':');
+        if (separator >= 0 && separator + 1 < selector.length()) {
+            String shortName = (selector.startsWith("#") ? "#" : "") + selector.substring(separator + 1);
+            return fit(shortName, available);
+        }
+        return fit(selector, available);
+    }
+
+    private static String glyph(Node n) {
+        if (n instanceof NativeTransfer t) return t.get ? "get" : "put";
+        if (n instanceof SfmRoute r) return r.input ? "get" : "put";
+        if (n instanceof NativeImport) return "imp";
+        if (n instanceof NativeTimed) return "wait";
+        if (n instanceof NativeWhile || n instanceof NativeChannel || n instanceof SfmTrigger) return "loop";
+        if (n instanceof NativeName || n instanceof SfmName) return "blocks";
+        return "code";
+    }
+
+    private void drawMechanicalHeader(GuiGraphics g, WRow row, int x, int y, int w,
+            VisualUiTheme.BlockTone tone, boolean hover) {
+        int right = x + w;
+        int fill = hover ? VisualUiTheme.lighten(tone.fill, 0.13f) : tone.fill;
+        boolean selected = row.node().id.equals(selectedId);
+        g.fill(x, y, right, y + 16, fill);
+        g.fill(x, y, x + 3, y + 16, tone.ink);
+        g.fill(x + 3, y, right, y + 1, tone.hi);
+        g.fill(right - 1, y + 1, right, y + 15, tone.sh);
+        g.fill(x + 3, y + 15, right, y + 16, VisualUiTheme.darken(fill, 0.27f));
+        if (selected || hover) VisualUiTheme.outline(g, x, y, w, 16,
+                selected ? VisualUiTheme.FOCUS_ACCENT : 0xFF83AFD8);
+        VisualUiTheme.drawGlyph(g, glyph(row.node()), x + 5, y + 3, VisualUiTheme.INK_TEXT);
+        int tx = x + 18;
+        int slot = nativeInlineWidth(row, w);
+        String lbl = fit(row.label(), Math.max(16, w - slot - 25));
+        g.drawString(font, lbl, tx, y + 4, VisualUiTheme.INK_TEXT, false);
+        tx += font.width(lbl) + 4;
+        if (row.node() instanceof NativeTransfer t && slot > 0) {
+            String raw = t.selectorRaw == null ? "" : t.selectorRaw;
+            String selector = t.selectorCanonical == null || t.selectorCanonical.isBlank() ? raw : t.selectorCanonical;
+            VisualFamilies.Result result = index.resolve(selector);
+            ItemStack stack = ItemStack.EMPTY;
             if (result.hasIcon() && !result.members().isEmpty()) {
-                member = result.status().equals(VisualFamilies.MULTI) ? currentMember(t.id + "/selector", result.members()) : result.members().get(0);
+                String member = result.status().equals(VisualFamilies.MULTI)
+                        ? currentMember(t.id + "/selector", result.members()) : result.members().get(0);
                 stack = index.stackFor(member);
             }
-            int ix = x + w - inlineW - 3, iy = y + 5;
-            VisualUiTheme.drawAeFieldWell(g, ix, iy, inlineW, 12, false, false, false);
+            int ix = right - slot - 3;
+            VisualUiTheme.drawAeFieldWell(g, ix, y + 2, slot, 12, hover, false, false);
+            int pad = 3;
             if (!stack.isEmpty()) {
-                VisualUiTheme.drawMiniItemSlot(g, stack, ix + 1, iy + 1);
-                g.drawString(font, font.plainSubstrByWidth(member, Math.max(0, inlineW - 16)), ix + 14, iy + 2, VisualUiTheme.INK_TEXT, false);
-            } else {
-                g.drawString(font, font.plainSubstrByWidth(sel, Math.max(0, inlineW - 6)), ix + 3, iy + 2, VisualUiTheme.INK_TEXT, false);
+                VisualUiTheme.drawMiniItemSlot(g, stack, ix + 1, y + 3);
+                pad = 14;
             }
+            String item = displaySelector(raw.isBlank() ? selector : raw, stack, slot - pad - 2);
+            g.drawString(font, item, ix + pad, y + 4, VisualUiTheme.INK_TEXT, false);
+            String amount = transferQuantity(t);
+            if (!amount.isEmpty() && ix - tx >= 33) {
+                int aw = Math.min(ix - tx - 16, Math.max(17, font.width(amount) + 7));
+                if (t.must && font.width(amount) > aw - 5 && t.amount != null) amount = t.amount;
+                int fillColor = t.must ? tone.ink : VisualUiTheme.AE_SLOT_BG;
+                VisualUiTheme.drawGaugePill(g, tx, y + 2, aw, 12, fillColor, tone.ink, false);
+                centered(g, fit(amount, aw - 5), tx + aw / 2, y + 4, t.must ? 0xFFFFFFFF : VisualUiTheme.INK_TEXT);
+                tx += aw + 3;
+            }
+            if (ix > tx + 8) {
+                String dest = t.dest == null ? "" : t.dest;
+                g.drawString(font, fit(dest, ix - tx - 3), tx, y + 4, VisualUiTheme.INK_TEXT, false);
+            }
+            return;
         }
-        String text = row.summary();
-        int textX = x + 6 + Math.min(labelW + 5, w / 2);
-        int textW = Math.max(0, right - 4 - textX - (inlineW > 0 ? inlineW + 4 : 0));
-        if (textW > 8) g.drawString(font, font.plainSubstrByWidth(text, textW), textX, ty, VisualUiTheme.INK_MUTED, false);
-    }
-    private void drawTenonTongue(GuiGraphics g, int x, int y, VisualUiTheme.BlockTone tone) {
-        int notchX = x + 14;
-        g.fill(notchX, y + 18, notchX + 1, y + 22, 0xCC0D0E16);
-        g.fill(notchX + 15, y + 18, notchX + 16, y + 22, 0xCC0D0E16);
-        g.fill(notchX + 1, y + 18, notchX + 15, y + 22, tone.fill);
-        g.fill(notchX + 1, y + 18, notchX + 15, y + 19, tone.hi);
-        g.fill(notchX + 1, y + 21, notchX + 15, y + 22, tone.sh);
-        g.fill(notchX + 14, y + 18, notchX + 15, y + 22, tone.sh);
+        int space = right - tx - 3;
+        String value = row.summary();
+        if (value == null || value.isEmpty() || space < 12) return;
+        if (row.node() instanceof NativeWhile || isBranchRow(row)) {
+            int sw = Math.min(space, font.width(value) + 13);
+            VisualUiTheme.drawHexBox(g, tx, y + 2, sw, 12, 0xFFDFF2EA, 0xFF437E70, 0xFFF4FFFB);
+            g.drawString(font, VisualUiTheme.conditionLabel(font, value, sw - 12), tx + 6, y + 4, 0xFF204E47, false);
+        } else if (row.node() instanceof NativeTimed) {
+            int sw = Math.min(space, font.width(value) + 10);
+            VisualUiTheme.drawGaugePill(g, tx, y + 2, sw, 12, VisualUiTheme.AE_SLOT_BG, tone.ink, false);
+            centered(g, fit(value, sw - 6), tx + sw / 2, y + 4, VisualUiTheme.INK_TEXT);
+        } else {
+            int sw = Math.min(space, font.width(value) + 7);
+            VisualUiTheme.drawAeFieldWell(g, tx, y + 2, sw, 12, hover, false, false);
+            g.drawString(font, fit(value, sw - 5), tx + 3, y + 4, VisualUiTheme.INK_TEXT, false);
+        }
     }
 
     private WRow workspaceRowAt(double mouseX, double mouseY) {
@@ -1665,8 +1658,8 @@ public final class FactoryVisualScreen extends Screen {
         int relY = (int) mouseY - viewTop + workspaceScroll;
         for (WRow row : workspaceRows) {
             if (row.selectable() && relY >= row.y() && relY < row.y() + row.h()) {
-                int x = workX + 3 + Math.min(row.depth(), 8) * 7;
-                int right = workX + workW - 6;
+                int x = workX + 3 + Math.min(row.depth(), 8) * 11;
+                int right = workX + workW - 9;
                 if (mouseX >= x && mouseX < right) return row;
             }
         }
@@ -1827,15 +1820,25 @@ public final class FactoryVisualScreen extends Screen {
         }
     }
 
-    private static int nativeInlineWidth(int w) { return w >= 170 ? 62 : (w >= 130 ? 46 : 0); }
-    private int[] workspaceRowGeom(WRow row) {
-        int viewTop = workY + 14;
-        int y = viewTop + row.y() - workspaceScroll;
-        int x = workX + 3 + Math.min(row.depth(), 8) * 7;
-        int right = workX + workW - 6;
-        int w = Math.max(20, right - x);
-        return new int[]{x, y, w};
+    private String transferQuantity(NativeTransfer transfer) {
+        String amount = transfer.amount == null ? "" : transfer.amount;
+        if (!transfer.must) return amount;
+        return Component.translatable("gui.ae2lpt.factory.short.must").getString() + " " + amount;
     }
+
+    /** The item preview, its hover timer and JEI all use the exact same selector rectangle. */
+    private int nativeInlineWidth(WRow row, int w) {
+        if (!(row.node() instanceof NativeTransfer transfer)) return 0;
+        String amount = transferQuantity(transfer);
+        int number = amount.isEmpty() ? 0 : Math.max(17, font.width(amount) + 7) + 3;
+        int label = font.width(row.label());
+        int device = transfer.dest == null ? 0 : Math.min(44, font.width(transfer.dest));
+        return Math.clamp(w - Math.max(Math.clamp(90 + label, 116, 126), 28 + label + number + device), 44, 76);
+    }
+    private int[] workspaceRowGeom(WRow row) {
+        return workspaceGeom(row, workY + 14);
+    }
+
     private void refreshWorkspaceSlotGeometry() {
         if (rawMode || doc == null || font == null || exprOpen) return;
         if (compact && selectedId != null) return; // inspector overlay covers the workspace
@@ -1845,11 +1848,11 @@ public final class FactoryVisualScreen extends Screen {
         for (WRow row : workspaceRows) {
             if (row.kind() != 0 || !(row.node() instanceof NativeTransfer t)) continue;
             int[] g = workspaceRowGeom(row);
-            int inlineW = nativeInlineWidth(g[2]);
+            int inlineW = nativeInlineWidth(row, g[2]);
             if (inlineW <= 0) continue;
             String key = t.id + "/selector";
             if (slotFullVirtual.containsKey(key)) continue; // inspector preview has priority when visible
-            Rect2i full = rect(g[0] + g[2] - inlineW - 2, g[1], inlineW, 15);
+            Rect2i full = rect(g[0] + g[2] - inlineW - 3, g[1] + 2, inlineW, 12);
             slotFullVirtual.put(key, full);
             Rect2i clip = clipRect(full, viewport);
             if (clip != null) slotAreas.put(key, clip);
@@ -1899,8 +1902,7 @@ public final class FactoryVisualScreen extends Screen {
                 int bx = r.kind == R_EDIT ? r.x : r.x + 15;
                 int bw = r.kind == R_EDIT ? r.w : Math.max(20, r.w - 30);
                 int by = (r.absY > 0 ? r.absY : inspY + 20) + 10;
-                EditBox box = new EditBox(font, bx, by, bw, 14, Component.empty());
-                box.setBordered(true);
+                EditBox box = new InsetEditBox(bx, by, bw, 14, Component.empty());
                 box.setMaxLength(r.kind == R_EDIT ? Math.max(1, r.arg) : 19);
                 box.setValue(value == null ? "" : value);
                 box.setVisible(r.visible);
@@ -2071,11 +2073,12 @@ public final class FactoryVisualScreen extends Screen {
                 VisualUiTheme.drawAeFieldWell(graphics, x, y, w, 15, false, false, false);
                 VisualUiTheme.drawMiniItemSlot(graphics, stack, x + 2, y + 2);
                 int tx = x + 16;
-                String text = member;
+                String text = displaySelector(member, stack, w - 18);
                 if (status.equals(VisualFamilies.MULTI)) {
                     int idx = 0;
                     for (int i = 0; i < result.members().size(); i++) if (result.members().get(i).equals(member)) idx = i;
-                    text = member + " " + (idx + 1) + "/" + result.members().size();
+                    String count = " " + (idx + 1) + "/" + result.members().size();
+                    text = fit(text, w - 18 - font.width(count)) + count;
                 }
                 graphics.drawString(font, font.plainSubstrByWidth(text, Math.max(0, x + w - tx - 2)), tx, y + 3, VisualUiTheme.INK_TEXT, false);
                 return;
@@ -2147,7 +2150,7 @@ public final class FactoryVisualScreen extends Screen {
             String nodeId = dropdownNodeId, path = dropdownPath;
             dropdownOpen = false;
             if (applyUserFieldEdit(nodeId, path, value, false)) {
-                statusMessage = "";
+                statusMessage = null;
                 rebuildInspectorWidgets();
             }
         }
@@ -2219,7 +2222,7 @@ public final class FactoryVisualScreen extends Screen {
     private void openSearch(IRow row) { openSearchForSlot(row.slotKey); }
 
     private boolean openSearchForSlot(String slotKey) {
-        if (slotKey == null || !slotAcceptsDrop(slotKey)) { setStatus(trs("search.pick_protected"), true); return false; }
+        if (slotKey == null || !slotAcceptsDrop(slotKey)) { setStatus(tr("search.pick_protected"), true); return false; }
         searchOpen = true;
         searchSlotKey = slotKey;
         searchQuery = "";
@@ -2231,8 +2234,7 @@ public final class FactoryVisualScreen extends Screen {
         searchBoxRect = rect(x + 8, y + 22, w - 16, 14);
         searchListRect = rect(x + 8, y + 42, w - 16, h - 70);
         searchCloseRect = rect(x + w - 54, y + h - 20, 46, 14);
-        searchBox = new EditBox(font, searchBoxRect.getX(), searchBoxRect.getY(), searchBoxRect.getWidth(), searchBoxRect.getHeight(), Component.translatable("gui.ae2lpt.visual.search.placeholder"));
-        searchBox.setBordered(true);
+        searchBox = new InsetEditBox(searchBoxRect.getX(), searchBoxRect.getY(), searchBoxRect.getWidth(), searchBoxRect.getHeight(), Component.translatable("gui.ae2lpt.visual.search.placeholder"));
         searchBox.setMaxLength(128);
         searchBox.setValue("");
         searchBox.setResponder(text -> { searchQuery = text; searchScroll = 0; searchResults = index.search(text); });
@@ -2257,7 +2259,7 @@ public final class FactoryVisualScreen extends Screen {
         int maxScroll = Math.max(0, searchResults.size() - visible);
         searchScroll = Math.max(0, Math.min(searchScroll, maxScroll));
         if (searchResults.isEmpty()) {
-            graphics.drawCenteredString(font, font.plainSubstrByWidth(trs("search.empty"), lw - 6), lx + lw / 2, ly + 10, VisualUiTheme.INK_MUTED);
+            centered(graphics, font.plainSubstrByWidth(trs("search.empty"), lw - 6), lx + lw / 2, ly + 10, VisualUiTheme.INK_MUTED);
         } else {
             scissorOn(graphics, lx, ly, lx + lw, ly + lh);
             for (int i = 0; i < visible && searchScroll + i < searchResults.size(); i++) {
@@ -2339,10 +2341,10 @@ public final class FactoryVisualScreen extends Screen {
             if (!(node instanceof NativeIf || node instanceof NativeWhile) || !p.equals("condition")) return false;
         }
         String text;
-        try { text = doc.fieldText(node, p); } catch (RuntimeException e) { setStatus(messageOf(e), true); return false; }
+        try { text = doc.fieldText(node, p); } catch (RuntimeException e) { setStatus(Component.literal(messageOf(e)), true); return false; }
         VisualExpression.Node root;
         try { root = dialect == VisualAst.Dialect.SFM ? VisualExpression.parseSfm(text) : VisualExpression.parseNative(text); }
-        catch (RuntimeException e) { setStatus(trs("status.expr_parse_error", messageOf(e)), true); return false; }
+        catch (RuntimeException e) { setStatus(tr("status.expr_parse_error", messageOf(e)), true); return false; }
         if (exprOpen) closeExpression();
         removeExprBoxes();
         closeSearchWidget();
@@ -2353,12 +2355,12 @@ public final class FactoryVisualScreen extends Screen {
         setFocused(null);
         exprUndo.clear(); exprRedo.clear();
         rebuildExprWidgets();
-        setStatus(trs("status.expr_open"), false);
+        setStatus(tr("status.expr_open"), false);
         return true;
     }
 
     private boolean exprAlive() {
-        if (!exprOpen || exprRoot == null) { setStatus(trs("status.expr_not_open"), true); return false; }
+        if (!exprOpen || exprRoot == null) { setStatus(tr("status.expr_not_open"), true); return false; }
         return true;
     }
 
@@ -2418,7 +2420,7 @@ public final class FactoryVisualScreen extends Screen {
         if (!exprOpen) return false;
         closeExpression();
         rebuildInspectorWidgets();
-        setStatus(trs("status.expr_cancel"), false);
+        setStatus(tr("status.expr_cancel"), false);
         return true;
     }
 
@@ -2433,7 +2435,7 @@ public final class FactoryVisualScreen extends Screen {
         try { emitted = VisualExpression.emit(exprDialect, exprRoot); }
         catch (RuntimeException e) {
             exprMessage = messageOf(e); exprMessageError = true;
-            setStatus(trs("status.expr_invalid", exprMessage), true);
+            setStatus(tr("status.expr_invalid", exprMessage), true);
             return false;
         }
         try {
@@ -2443,13 +2445,13 @@ public final class FactoryVisualScreen extends Screen {
             closeExpression();
             if (nodeId != null && doc.findNode(nodeId) != null) selectedId = nodeId;
             afterMutation(true);
-            statusMessage = ""; statusError = false;
+            statusMessage = null; statusError = false;
             validateNow();
-            setStatus(trs(changed ? "status.expr_applied" : "status.expr_unchanged"), false);
+            setStatus(tr(changed ? "status.expr_applied" : "status.expr_unchanged"), false);
             return true;
         } catch (RuntimeException e) {
             exprMessage = messageOf(e); exprMessageError = true;
-            setStatus(FactoryMessages.status(messageOf(e)).getString(), true);
+            setStatus(FactoryMessages.status(messageOf(e)), true);
             return false;
         }
     }
@@ -2964,36 +2966,36 @@ public final class FactoryVisualScreen extends Screen {
     }
 
     private boolean applyLeafToExpression(ExprLeafSlot slot, String normalized) {
-        if (slot.leaf == null) { setStatus(trs("status.drop_rejected_protected"), true); return false; }
-        if (slot.base.equals(normalized)) { setStatus(trs("status.drop_same", normalized), false); return true; }
+        if (slot.leaf == null) { setStatus(tr("status.drop_rejected_protected"), true); return false; }
+        if (slot.base.equals(normalized)) { setStatus(tr("status.drop_same", normalized), false); return true; }
         if (slot.staged) {
             exprPushUndo();
             var target = VisualExpression.resolve(exprRoot, slot.exprPath);
-            if (target == null) { exprUndo.pop(); setStatus(trs("status.drop_rejected_no_slot"), true); return false; }
+            if (target == null) { exprUndo.pop(); setStatus(tr("status.drop_rejected_no_slot"), true); return false; }
             VisualExpression.replaceSelAt(exprRoot, target, new VisualExpression.SelLeaf(normalized));
             exprSelected = slot.exprPath;
             exprMessage = ""; exprMessageError = false;
             rebuildExprWidgets();
-            setStatus(trs("status.drop_applied", normalized), false);
+            setStatus(tr("status.drop_applied", normalized), false);
             return true;
         }
         try {
             Node node = doc.findNode(slot.nodeId);
-            if (node == null) { setStatus(trs("status.drop_rejected_no_slot"), true); return false; }
+            if (node == null) { setStatus(tr("status.drop_rejected_no_slot"), true); return false; }
             String text = doc.fieldText(node, slot.docPath);
             VisualExpression.Node root = doc.dialect() == VisualAst.Dialect.SFM ? VisualExpression.parseSfm(text) : VisualExpression.parseNative(text);
             var target = VisualExpression.resolve(root, slot.exprPath);
-            if (target == null) { setStatus(trs("status.drop_rejected_no_slot"), true); return false; }
+            if (target == null) { setStatus(tr("status.drop_rejected_no_slot"), true); return false; }
             VisualExpression.replaceSelAt(root, target, new VisualExpression.SelLeaf(normalized));
             String emitted = VisualExpression.emit(doc.dialect() == VisualAst.Dialect.SFM ? VisualAst.Dialect.SFM : VisualAst.Dialect.NATIVE, root);
             boolean changed = doc.setField(slot.nodeId, slot.docPath, emitted);
             pendingSave = false;
             validateNow();
             rebuildInspectorWidgets();
-            setStatus(trs(changed ? "status.drop_applied" : "status.drop_same", normalized), false);
+            setStatus(tr(changed ? "status.drop_applied" : "status.drop_same", normalized), false);
             return true;
         } catch (RuntimeException e) {
-            setStatus(messageOf(e), true);
+            setStatus(Component.literal(messageOf(e)), true);
             return false;
         }
     }
@@ -3005,14 +3007,14 @@ public final class FactoryVisualScreen extends Screen {
         String basePath = pinPath.substring(0, hash), exprPath = pinPath.substring(hash + 1);
         VisualExpression.SelNode parsed;
         try { parsed = VisualExpression.parseSelector(value); }
-        catch (RuntimeException e) { setStatus(messageOf(e), true); return false; }
+        catch (RuntimeException e) { setStatus(Component.literal(messageOf(e)), true); return false; }
         if (exprOpen && nodeId.equals(exprNodeId) && basePath.equals(exprDocPath)) {
             var target = VisualExpression.resolve(exprRoot, exprPath);
             if (target == null || target.resourceRoot == null) return false;
             exprPushUndo();
             try {
                 VisualExpression.replaceSelAt(exprRoot, target, parsed);
-            } catch (RuntimeException e) { exprUndo.pop(); setStatus(messageOf(e), true); return false; }
+            } catch (RuntimeException e) { exprUndo.pop(); setStatus(Component.literal(messageOf(e)), true); return false; }
             exprMessage = ""; exprMessageError = false;
             rebuildExprWidgets();
             return true;
@@ -3031,7 +3033,7 @@ public final class FactoryVisualScreen extends Screen {
             validateNow();
             return changed;
         } catch (RuntimeException e) {
-            setStatus(messageOf(e), true);
+            setStatus(Component.literal(messageOf(e)), true);
             return false;
         }
     }
@@ -3142,7 +3144,7 @@ public final class FactoryVisualScreen extends Screen {
         }
         // Palette blocks.
         List<String> paletteTypes = expressionPaletteTypes();
-        int itemW = 57, col = 0, row = 0, sx = paletteX + 2, sy = paletteY + 2;
+        int itemW = 56, sx = paletteX + 3, sy = paletteY + 16;
         int[] colCount = {0, 0};
         for (String type : paletteTypes) {
             // fill first column then second for narrow two-column shelf
@@ -3238,8 +3240,7 @@ public final class FactoryVisualScreen extends Screen {
         updatingExprBoxes = true;
         try {
             for (ExprBoxDef def : exprBoxDefs) {
-                EditBox box = new EditBox(font, def.x(), def.y(), Math.max(16, def.w()), 14, Component.empty());
-                box.setBordered(true);
+                EditBox box = new InsetEditBox(def.x(), def.y(), Math.max(16, def.w()), 14, Component.empty());
                 box.setMaxLength(512);
                 box.setValue(def.value() == null ? "" : def.value());
                 box.setVisible(false);
@@ -3309,7 +3310,7 @@ public final class FactoryVisualScreen extends Screen {
             boolean enabled = !(hit.arg().equals("undo") && exprUndo.isEmpty()) && !(hit.arg().equals("redo") && exprRedo.isEmpty());
             VisualUiTheme.drawAeButton(graphics, hit.area().getX(), hit.area().getY(), hit.area().getWidth(), hit.area().getHeight(), 0, enabled, hover, false, primary);
             int tc = primary && enabled ? VisualUiTheme.INK_LIGHT : (enabled ? VisualUiTheme.INK_TEXT : VisualUiTheme.INK_MUTED);
-            graphics.drawString(font, hit.label(), hit.area().getX() + 3, hit.area().getY() + 2, tc, false);
+            centered(graphics, hit.label(), hit.area().getX() + hit.area().getWidth() / 2, hit.area().getY() + 3, tc);
         }
         // Palette shelf.
         int paletteX = exprPanel.getX() + 4, paletteY = exprPanel.getY() + 33, paletteW = 120, paletteH = exprPanel.getHeight() - 37;
@@ -3424,16 +3425,13 @@ public final class FactoryVisualScreen extends Screen {
                     default -> trs("expr.block.selector_exclude_list");
                 };
                 drawExprFrame(g, b, x, y, w, h, tone, label, hover, selected);
-                boolean countFrame = shape == Shape_HAS_ALL() || shape == VisualExpressionLayout.Shape.HAS_IN || shape == VisualExpressionLayout.Shape.TAG_HAS || shape == VisualExpressionLayout.Shape.SFM_COMPARE;
-                // 仅当右侧有充足留白时绘制极简微刻度，绝不压在标题文字上
-                if (countFrame && w - font.width(label) - 18 >= 24) drawMiniGauge(g, x + w - 20, y + 4, 15, 6);
                 if (exprLayout != null) for (VisualExpressionLayout.Seam s : exprLayout.seams) {
                     if (!s.parentPath().equals(b.path())) continue;
                     int sx = x - b.x() + s.x() - 2, sy = y - b.y() + s.y() - 2, sw = (s.w() > 0 ? s.w() : 20) + 4, sh = s.h() > 0 ? s.h() + 4 : 14;
                     if (sx < x + w && sy < y + h && sx + sw > x && sy + sh > y) {
                         int cx1 = Math.max(x, sx), cy1 = Math.max(y, sy), cx2 = Math.min(x + w, sx + sw), cy2 = Math.min(y + h, sy + sh);
                         if (cx2 > cx1 && cy2 > cy1) {
-                            g.fill(cx1, cy1, cx2, cy2, 0xFF1A1C28);
+                            g.fill(cx1, cy1, cx2, cy2, VisualUiTheme.darken(tone.fill, 0.13f));
                             VisualUiTheme.outline(g, cx1, cy1, cx2 - cx1, cy2 - cy1, drop ? 0xFF7CC4FF : tone.sh);
                         }
                     }
@@ -3441,27 +3439,27 @@ public final class FactoryVisualScreen extends Screen {
             }
             case DIAMOND_OP -> {
                 VisualUiTheme.drawDiamondOp(g, x, y, w, h, 0xFFE6C87E, 0xFF7D5D22);
-                g.drawCenteredString(font, font.plainSubstrByWidth(b.text(), Math.max(4, w - 8)), x + w / 2, y + 3, VisualUiTheme.INK_TEXT);
+                centered(g, fit(b.text(), w - 6), x + w / 2, y + (h - 8) / 2, VisualUiTheme.INK_TEXT);
             }
             case LITERAL_BOOL -> {
                 int fill = hover ? VisualUiTheme.lighten(VisualUiTheme.TONE_LOGIC.fill, 0.25f) : VisualUiTheme.TONE_LOGIC.fill;
                 VisualUiTheme.drawHexBox(g, x, y, w, h, fill, VisualUiTheme.TONE_LOGIC.ink, VisualUiTheme.TONE_LOGIC.hi);
-                g.drawCenteredString(font, font.plainSubstrByWidth(b.text(), Math.max(4, w - 10)), x + w / 2, y + 4, VisualUiTheme.INK_TEXT);
+                centered(g, fit(b.text(), w - 10), x + w / 2, y + (h - 8) / 2, VisualUiTheme.INK_TEXT);
             }
             case NUMBER_GAUGE -> drawGauge(g, x, y, w, h, b.text(), hover);
             case HOLE_BOOL, HOLE_SCALAR -> {
                 if (shape == VisualExpressionLayout.Shape.HOLE_SCALAR) {
                     VisualUiTheme.drawGaugePill(g, x, y, w, h, 0xFF262A38, 0xFF8389A0, false);
-                    g.drawCenteredString(font, "?", x + w / 2, y + 4, 0xFFB0B6CC);
+                    centered(g, "?", x + w / 2, y + 4, 0xFFB0B6CC);
                 } else {
                     VisualUiTheme.drawHexBox(g, x, y, w, h, 0xFF262A38, 0xFF8389A0, 0xFF3E4356);
-                    g.drawCenteredString(font, trs("expr.block.selector_hole"), x + w / 2, y + 4, 0xFFB0B6CC);
+                    centered(g, trs("expr.block.selector_hole"), x + w / 2, y + 4, 0xFFB0B6CC);
                 }
             }
             case DEVICE_TAG -> {
                 int fill = hover ? VisualUiTheme.lighten(VisualUiTheme.TONE_SOURCE.fill, 0.22f) : VisualUiTheme.TONE_SOURCE.fill;
                 VisualUiTheme.drawTagTenon(g, x, y, w, h, fill, VisualUiTheme.TONE_SOURCE.ink);
-                g.drawCenteredString(font, font.plainSubstrByWidth(b.text(), Math.max(4, w - 8)), x + w / 2, y + 3, VisualUiTheme.INK_TEXT);
+                centered(g, fit(b.text(), w - 6), x + w / 2, y + (h - 8) / 2, VisualUiTheme.INK_TEXT);
             }
             case SELECTOR_LEAF -> {
                 VisualExpression.SelLeaf leaf = (VisualExpression.SelLeaf) b.sel();
@@ -3471,23 +3469,21 @@ public final class FactoryVisualScreen extends Screen {
                 VisualUiTheme.drawResourceGroove(g, x, y, w, h, fill, protectedLeaf ? 0xFF6B7188 : VisualUiTheme.TONE_TARGET.ink, selected || drop);
                 String slotKey = exprNodeId + "/" + exprDocPath + "#" + b.path();
                 VisualFamilies.Result result = index.resolve(base);
-                String text = base;
                 ItemStack stack = ItemStack.EMPTY;
                 if (result.hasIcon() && !result.members().isEmpty()) {
                     String member = result.status().equals(VisualFamilies.MULTI) ? currentMember(slotKey, result.members()) : result.members().get(0);
                     stack = index.stackFor(member);
-                    text = member;
                 }
                 if (!stack.isEmpty()) {
                     VisualUiTheme.drawMiniItemSlot(g, stack, x + 3, y + 3);
-                    g.drawString(font, font.plainSubstrByWidth(text, Math.max(0, w - 20)), x + 16, y + 4, VisualUiTheme.INK_TEXT, false);
+                    g.drawString(font, displaySelector(base, stack, w - 19), x + 16, y + 4, VisualUiTheme.INK_TEXT, false);
                 } else {
-                    g.drawString(font, font.plainSubstrByWidth(text, Math.max(0, w - 8)), x + 4, y + 4, VisualUiTheme.INK_TEXT, false);
+                    g.drawString(font, displaySelector(base, stack, w - 8), x + 4, y + 4, VisualUiTheme.INK_TEXT, false);
                 }
             }
             case SELECTOR_HOLE -> {
                 fillResourceHole(g, x, y, w, h);
-                g.drawCenteredString(font, "?", x + w / 2, y + 4, 0xFFB0B6CC);
+                centered(g, "?", x + w / 2, y + 4, 0xFFB0B6CC);
             }
         }
         if (drop && shape != VisualExpressionLayout.Shape.DIAMOND_OP) {
@@ -3500,30 +3496,31 @@ public final class FactoryVisualScreen extends Screen {
         }
     }
 
-    private static VisualExpressionLayout.Shape Shape_HAS_ALL() { return VisualExpressionLayout.Shape.HAS_ALL; }
-
-    private void drawExprFrame(GuiGraphics g, VisualExpressionLayout.Box b, int x, int y, int w, int h, VisualUiTheme.BlockTone tone, String label, boolean hover, boolean selected) {
+    private void drawExprFrame(GuiGraphics g, VisualExpressionLayout.Box b, int x, int y, int w, int h,
+            VisualUiTheme.BlockTone tone, String label, boolean hover, boolean selected) {
         int fill = hover ? VisualUiTheme.lighten(tone.fill, 0.16f) : tone.fill;
-        int header = Math.min(12, Math.max(10, h / 3));
-        // 轻盈莫兰迪瓷釉框：1px 深钢墨边 + 3px 左锚 + 清晰头栏 + 深墨标题
-        g.fill(x, y, x + w, y + h, selected ? VisualUiTheme.FOCUS_ACCENT : tone.sh);
-        g.fill(x + 1, y + 1, x + w - 1, y + h - 1, fill);
-        g.fill(x + 1, y + 1, x + 4, y + h - 1, tone.ink);
-        g.fill(x + 4, y + 1, x + w - 1, y + 2, tone.hi);
-        g.fill(x + 4, y + 2, x + w - 1, y + 1 + header, VisualUiTheme.mix(fill, tone.hi, 0.4f));
-        g.fill(x + 4, y + 1 + header, x + w - 1, y + 2 + header, tone.sh);
-        g.drawString(font, font.plainSubstrByWidth(label, Math.max(0, w - 12)), x + 7, y + 3, VisualUiTheme.INK_TEXT, false);
-    }
-
-    private void drawMiniGauge(GuiGraphics g, int x, int y, int w, int h) {
-        g.fill(x, y, x + w, y + h, VisualUiTheme.AE_SLOT_BG);
-        VisualUiTheme.outline(g, x, y, w, h, VisualUiTheme.AE_SLOT_SH);
-        for (int i = 0; i < 3; i++) g.fill(x + w - 4 - i * 4, y + 1, x + w - 3 - i * 4, y + h - 1, VisualUiTheme.AE_SH);
+        int edge = selected ? VisualUiTheme.FOCUS_ACCENT : tone.ink;
+        g.fill(x + 1, y, x + w - 1, y + h, edge);
+        g.fill(x, y + 1, x + w, y + h - 1, edge);
+        g.fill(x + 3, y + 1, x + w - 1, y + h - 1, fill);
+        g.fill(x + 3, y + 1, x + w - 2, y + 2, tone.hi);
+        g.fill(x + 3, y + h - 2, x + w - 1, y + h - 1, tone.sh);
+        g.fill(x + w - 2, y + 2, x + w - 1, y + h - 2, tone.sh);
+        if (b.shape() == VisualExpressionLayout.Shape.COMPARE) return;
+        switch (b.shape()) {
+            case BOOLEAN_OR, BOOLEAN_AND, BOOLEAN_NOT, BOOLEAN_GROUP -> {
+                int sw = Math.min(w - 12, font.width(label) + 13);
+                VisualUiTheme.drawHexBox(g, x + 5, y + 2, sw, 12, 0xFFECE9FA, 0xFF7769A3, 0xFFF8F7FF);
+                g.drawString(font, fit(label, sw - 11), x + 11, y + 4, VisualUiTheme.INK_TEXT, false);
+            }
+            default -> g.drawString(font, fit(label, w - 12), x + 7, y + 4, VisualUiTheme.INK_TEXT, false);
+        }
     }
 
     private void drawGauge(GuiGraphics g, int x, int y, int w, int h, String text, boolean hover) {
-        VisualUiTheme.drawGaugePill(g, x, y, w, h, hover ? VisualUiTheme.AE_SLOT_HOVER : VisualUiTheme.AE_SLOT_BG, VisualUiTheme.TONE_TIMING.ink, true);
-        g.drawString(font, font.plainSubstrByWidth(text, Math.max(0, w - 14)), x + 5, y + 4, VisualUiTheme.INK_TEXT, false);
+        VisualUiTheme.drawGaugePill(g, x, y, w, h, hover ? VisualUiTheme.AE_SLOT_HOVER : VisualUiTheme.AE_SLOT_BG,
+                VisualUiTheme.TONE_TIMING.ink, false);
+        centered(g, fit(text, w - 6), x + w / 2, y + (h - 8) / 2, VisualUiTheme.INK_TEXT);
     }
 
     private void fillResourceHole(GuiGraphics g, int x, int y, int w, int h) {
@@ -3789,10 +3786,10 @@ public final class FactoryVisualScreen extends Screen {
         if (doc == null || type == null) return;
         try {
             String id = doc.addBlock(type, targetId == null || targetId.isEmpty() ? null : targetId, "inside".equals(mode));
-            if (id == null) { setStatus(trs("status.add_failed"), true); return; }
-            selectedId = id; pendingSave = false; afterMutation(true); setStatus(trs("status.added"), false);
+            if (id == null) { setStatus(tr("status.add_failed"), true); return; }
+            selectedId = id; pendingSave = false; afterMutation(true); setStatus(tr("status.added"), false);
         } catch (RuntimeException e) {
-            setStatus(messageOf(e), true);
+            setStatus(Component.literal(messageOf(e)), true);
         }
     }
 
@@ -3883,7 +3880,7 @@ public final class FactoryVisualScreen extends Screen {
                 case R_BUTTON -> {
                     if (inside(rect(r.x, ay, r.w, r.h), mouseX, mouseY)) {
                         if ("search".equals(r.action)) {
-                            if (!searchEnabledFor(r)) setStatus(trs("search.pick_protected"), true);
+                            if (!searchEnabledFor(r)) setStatus(tr("search.pick_protected"), true);
                             else openSearch(r);
                         } else {
                             performBlockAction(r.action, selectedId);
@@ -3943,30 +3940,30 @@ public final class FactoryVisualScreen extends Screen {
                 case "block_duplicate" -> {
                     String id = doc.duplicateNode(target);
                     if (id != null) { selectedId = id; done = true; }
-                    setStatus(trs(done ? "status.duplicated" : "status.action_failed"), !done);
+                    setStatus(tr(done ? "status.duplicated" : "status.action_failed"), !done);
                 }
                 case "block_delete" -> {
                     done = doc.deleteNode(target);
                     if (done) { selectedId = null; }
-                    setStatus(trs(done ? "status.deleted" : "status.action_failed"), !done);
+                    setStatus(tr(done ? "status.deleted" : "status.action_failed"), !done);
                 }
                 case "block_up" -> {
                     done = doc.moveNode(target, -1);
-                    setStatus(trs(done ? "status.moved" : "status.move_failed"), !done);
+                    setStatus(tr(done ? "status.moved" : "status.move_failed"), !done);
                 }
                 case "block_down" -> {
                     done = doc.moveNode(target, 1);
-                    setStatus(trs(done ? "status.moved" : "status.move_failed"), !done);
+                    setStatus(tr(done ? "status.moved" : "status.move_failed"), !done);
                 }
                 case "add_else" -> {
                     done = doc.addElseBranch(target);
-                    if (!done) setStatus(trs("status.action_failed"), true);
-                    else statusMessage = "";
+                    if (!done) setStatus(tr("status.action_failed"), true);
+                    else statusMessage = null;
                 }
                 case "add_elseif" -> {
                     done = doc.addElseIfBranch(target);
-                    if (!done) setStatus(trs("status.action_failed"), true);
-                    else statusMessage = "";
+                    if (!done) setStatus(tr("status.action_failed"), true);
+                    else statusMessage = null;
                 }
                 default -> { }
             }
@@ -3977,7 +3974,7 @@ public final class FactoryVisualScreen extends Screen {
                 rebuildInspectorWidgets();
             }
         } catch (RuntimeException e) {
-            setStatus(FactoryMessages.status(messageOf(e)).getString(), true);
+            setStatus(FactoryMessages.status(messageOf(e)), true);
             rebuildInspectorWidgets();
         }
     }

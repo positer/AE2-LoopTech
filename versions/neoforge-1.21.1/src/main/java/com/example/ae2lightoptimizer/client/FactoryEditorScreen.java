@@ -2,6 +2,8 @@ package com.example.ae2lightoptimizer.client;
 
 import appeng.client.gui.AEBaseScreen;
 import appeng.client.gui.style.ScreenStyle;
+import appeng.client.gui.widgets.AE2Button;
+import com.example.ae2lightoptimizer.client.visual.VisualUiTheme;
 import com.example.ae2lightoptimizer.factory.FactoryCompletion;
 import com.example.ae2lightoptimizer.factory.FactoryCompiler;
 import com.example.ae2lightoptimizer.factory.FactoryEditorMenu;
@@ -31,6 +33,7 @@ public final class FactoryEditorScreen extends AEBaseScreen<FactoryEditorMenu> {
             recipeTab.setStyle(appeng.client.gui.widgets.TabButton.Style.HORIZONTAL);
             widgets.add("recipePage", recipeTab);
             widgets.add("upload", uploadButton = new FactoryIconButton(appeng.client.gui.Icon.ARROW_UP, "gui.ae2lpt.factory.upload", () -> {
+                if (!finishPrototypeEdit()) return;
                 saveCurrentCode();
                 minecraft.setScreen(new FactoryUploadScreen(this,menu));
             }));
@@ -42,7 +45,7 @@ public final class FactoryEditorScreen extends AEBaseScreen<FactoryEditorMenu> {
 
     /** Open the visual block page with the exact text currently in the code editor. */
     public boolean openVisualEditor() {
-        if (minecraft == null) return false;
+        if (minecraft == null || !finishPrototypeEdit()) return false;
         syncPrototypeToEditor();
         String source = editor != null ? editor.getValue() : menu.code();
         minecraft.setScreen(new FactoryVisualScreen(this, menu, source));
@@ -61,7 +64,8 @@ public final class FactoryEditorScreen extends AEBaseScreen<FactoryEditorMenu> {
     public void setEditorSource(String source) { applyVisualSource(source); }
 
     @Override public boolean mouseScrolled(double mouseX, double mouseY, double scrollX, double scrollY) {
-        if (blocksMode && blocks != null) { blocks.scroll(scrollY); return true; }
+        if (blocksMode && blocks != null && mouseX >= leftPos + 8 && mouseX < leftPos + 354
+                && mouseY >= topPos + 30 && mouseY < topPos + 126) return blocks.scroll(scrollY);
         return super.mouseScrolled(mouseX, mouseY, scrollX, scrollY);
     }
 
@@ -82,7 +86,11 @@ public final class FactoryEditorScreen extends AEBaseScreen<FactoryEditorMenu> {
         editor.setCharacterLimit(FactoryCompiler.MAX_SOURCE_LENGTH);
         editor.setValue(previous);
         addRenderableWidget(editor);
-        if (blocks == null) { blocks = new PrototypeBlocks(); blocks.loadFromSource(previous); }
+        addModeTabs();
+        if (blocks == null) {
+            blocks = new PrototypeBlocks((key, args) -> Component.translatable("gui.ae2lpt.factory.quick." + key, args).getString());
+            blocks.loadFromSource(previous);
+        }
         else if (!blocks.isDirty() && !blocks.source().equals(previous)) blocks.loadFromSource(previous);
         applyEditorMode();
         statusHover=new net.minecraft.client.gui.components.AbstractWidget(leftPos+8,topPos+128,344,14,Component.empty()) {
@@ -94,6 +102,7 @@ public final class FactoryEditorScreen extends AEBaseScreen<FactoryEditorMenu> {
 
     @Override protected void updateBeforeRender() {
         super.updateBeforeRender();
+        if (blocks != null) blocks.updateLanguage(net.minecraft.locale.Language.getInstance());
         if (editor != null && !synced.equals(menu.code())) {
             // Server synchronisation may seed an untouched editor but must never overwrite local typing.
             if (editor.getValue().equals(synced)) editor.setValue(menu.code());
@@ -108,12 +117,62 @@ public final class FactoryEditorScreen extends AEBaseScreen<FactoryEditorMenu> {
         String text=fullStatus.getString();String shown=font.plainSubstrByWidth(text,statusWidth);
         if(!shown.equals(text))shown=font.plainSubstrByWidth(text,statusWidth-font.width("..."))+"...";
         setTextContent("status",Component.literal(shown).withStyle(menu.displayStatus().startsWith("Line ")?net.minecraft.ChatFormatting.RED:net.minecraft.ChatFormatting.DARK_GRAY));
-        if(statusHover!=null){statusHover.setWidth(statusWidth);statusHover.setMessage(fullStatus);statusHover.setTooltip(text.isEmpty()?null:net.minecraft.client.gui.components.Tooltip.create(fullStatus));}
+        if (statusHover != null) {
+            statusHover.visible = !blocksMode;
+            statusHover.setWidth(statusWidth);
+            statusHover.setMessage(fullStatus);
+            statusHover.setTooltip(blocksMode || text.isEmpty() ? null : net.minecraft.client.gui.components.Tooltip.create(fullStatus));
+        }
+    }
+
+    // Keep the settings gear and the native menu intact. Narrow translations use text-only tabs.
+    private void addModeTabs() {
+        Component blocksLabel = Component.translatable("gui.ae2lpt.factory.tab.blocks");
+        Component codeLabel = Component.translatable("gui.ae2lpt.factory.tab.code");
+        int end = leftPos + 251;
+        int titleWidth = font.width(Component.translatable("item.ae2lpt.loop_factory_pattern_encoding_panel"));
+        int room = 251 - 8 - titleWidth - 5;
+        int bw = Math.max(39, font.width(blocksLabel) + 21);
+        int cw = Math.max(39, font.width(codeLabel) + 21);
+        boolean icons = bw + cw + 1 <= room;
+        if (!icons) {
+            bw = font.width(blocksLabel) + 7;
+            cw = font.width(codeLabel) + 7;
+        }
+        boolean compact = bw + cw + 1 > room;
+        if (compact) { bw = 20; cw = 20; }
+        addModeTab(end - cw - bw - 1, bw, blocksLabel, true, icons, compact);
+        addModeTab(end - cw, cw, codeLabel, false, icons, compact);
+    }
+
+    private void addModeTab(int x, int width, Component label, boolean page, boolean icons, boolean compact) {
+        AE2Button button = new AE2Button(x, topPos + 5, width, 20, label, ignored -> setBlocksMode(page)) {
+            @Override public void renderWidget(net.minecraft.client.gui.GuiGraphics g, int mx, int my, float tick) {
+                boolean activePage = blocksMode == page;
+                boolean hover = isHovered() || (isFocused() && minecraft.getLastInputType().isKeyboard());
+                int text = activePage ? 0xFFFFFFFF : VisualUiTheme.AE_BORDER;
+                VisualUiTheme.drawModeKey(g, getX(), getY(), getWidth(), activePage, hover);
+                int content = (compact ? 0 : font.width(label)) + (icons ? 12 : compact ? 10 : 0);
+                int tx = getX() + (getWidth() - content + 1) / 2;
+                if (icons || compact) {
+                    VisualUiTheme.drawGlyph(g, page ? "blocks" : "code", tx, getY() + 5, text);
+                    tx += 12;
+                }
+                if (!compact) g.drawString(font, label, tx, getY() + 6, text, false);
+            }
+        };
+        if (compact) button.setTooltip(net.minecraft.client.gui.components.Tooltip.create(label));
+        addRenderableWidget(button);
+    }
+
+    private boolean finishPrototypeEdit() {
+        return !blocksMode || blocks == null || blocks.finishEdit();
     }
 
     public void toggleBlocksMode() { setBlocksMode(!blocksMode); }
     public void setBlocksMode(boolean on) {
         if (blocksMode == on) return;
+        if (!on && !finishPrototypeEdit()) return;
         if (!on) syncPrototypeToEditor();
         blocksMode = on;
         if (on && blocks != null) {
@@ -144,6 +203,7 @@ public final class FactoryEditorScreen extends AEBaseScreen<FactoryEditorMenu> {
         }
     }
     private void saveCurrentCode() {
+        if (!finishPrototypeEdit()) return;
         syncPrototypeToEditor();
         if (editor != null) menu.saveCode(editor.getValue());
     }
@@ -152,9 +212,6 @@ public final class FactoryEditorScreen extends AEBaseScreen<FactoryEditorMenu> {
         super.render(graphics, mouseX, mouseY, partialTick);
         if (blocksMode && blocks != null) {
             blocks.render(graphics, leftPos, topPos, font, mouseX, mouseY);
-            // Active mode accent underline inside the settings gear button (256, 5, 20, 20).
-            graphics.fill(leftPos + 258, topPos + 22, leftPos + 274, topPos + 24,
-                    com.example.ae2lightoptimizer.client.visual.VisualUiTheme.FOCUS_ACCENT);
         }
     }
 
@@ -244,11 +301,11 @@ public final class FactoryEditorScreen extends AEBaseScreen<FactoryEditorMenu> {
     }
 
     @Override public boolean mouseClicked(double mouseX, double mouseY, int button) {
-        if (blocksMode && button == GLFW.GLFW_MOUSE_BUTTON_RIGHT && mouseX >= leftPos + 256 && mouseX < leftPos + 276 && mouseY >= topPos + 5 && mouseY < topPos + 25) return openVisualEditor();
+        if (button == GLFW.GLFW_MOUSE_BUTTON_RIGHT && mouseX >= leftPos + 256 && mouseX < leftPos + 276 && mouseY >= topPos + 5 && mouseY < topPos + 25) return openVisualEditor();
         if (blocksMode && blocks != null) {
             int lx = (int) Math.floor(mouseX - leftPos), ly = (int) Math.floor(mouseY - topPos);
             if (lx >= 8 && lx <= 354 && ly >= 30 && ly <= 125) {
-                if (button == 0) blocks.click(lx, ly);
+                if (button == 0 && !blocks.pressPalette(lx, ly)) blocks.click(lx, ly);
                 return true;
             }
         }
@@ -257,11 +314,15 @@ public final class FactoryEditorScreen extends AEBaseScreen<FactoryEditorMenu> {
     }
 
     @Override public boolean mouseReleased(double mouseX, double mouseY, int button) {
+        if (blocksMode && blocks != null && button == 0 && blocks.releasePalette(
+                (int) Math.floor(mouseX - leftPos), (int) Math.floor(mouseY - topPos))) return true;
         if (button == resourceClickButton) { resourceClickButton = -1; return true; }
         return super.mouseReleased(mouseX, mouseY, button);
     }
 
     @Override public boolean mouseDragged(double mouseX, double mouseY, int button, double dx, double dy) {
+        if (blocksMode && blocks != null && button == 0 && blocks.dragPalette(
+                (int) Math.floor(mouseX - leftPos), (int) Math.floor(mouseY - topPos))) return true;
         if (button == resourceClickButton) return true;
         return super.mouseDragged(mouseX, mouseY, button, dx, dy);
     }

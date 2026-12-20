@@ -21,23 +21,24 @@ public final class FactoryEditorJeiPlugin implements IModPlugin {
         return ResourceLocation.fromNamespaceAndPath(Ae2LightOptimizer.NAMESPACE, "factory_editor_identifiers");
     }
 
+    // JEI retains the previous IGuiProperties for comparison. Reading the live window there would
+    // change the old dimensions as well, leaving the ingredient overlay at its pre-resize position.
+    private record VisualBounds(int guiLeft, int guiTop, int guiXSize, int guiYSize,
+            int screenWidth, int screenHeight) implements IGuiProperties {
+        @Override public Class<? extends net.minecraft.client.gui.screens.Screen> screenClass() {
+            return FactoryVisualScreen.class;
+        }
+    }
+
     @Override public void registerGuiHandlers(IGuiHandlerRegistration registration) {
         var fluids = registration.getJeiHelpers().getPlatformFluidHelper();
         // Expose the real drawn panel bounds so JEI reserves its ingredient list beside the compact canvas.
-        registration.addGuiScreenHandler(FactoryVisualScreen.class, screen -> new IGuiProperties() {
-            @Override public Class<? extends net.minecraft.client.gui.screens.Screen> screenClass() { return FactoryVisualScreen.class; }
-            @Override public int guiLeft() { return screen.visualGuiLeft(); }
-            @Override public int guiTop() { return screen.visualGuiTop(); }
-            @Override public int guiXSize() { return screen.visualGuiWidth(); }
-            @Override public int guiYSize() { return screen.visualGuiHeight(); }
-            @Override public int screenWidth() {
-                var window = net.minecraft.client.Minecraft.getInstance().getWindow();
-                return window == null ? screen.width : window.getGuiScaledWidth();
-            }
-            @Override public int screenHeight() {
-                var window = net.minecraft.client.Minecraft.getInstance().getWindow();
-                return window == null ? screen.height : window.getGuiScaledHeight();
-            }
+        registration.addGuiScreenHandler(FactoryVisualScreen.class, screen -> {
+            Rect2i panel = screen.visualPanelBounds();
+            var window = net.minecraft.client.Minecraft.getInstance().getWindow();
+            return new VisualBounds(panel.getX(), panel.getY(), panel.getWidth(), panel.getHeight(),
+                    window == null ? screen.width : window.getGuiScaledWidth(),
+                    window == null ? screen.height : window.getGuiScaledHeight());
         });
         registration.addGhostIngredientHandler(FactoryEditorScreen.class, new IGhostIngredientHandler<FactoryEditorScreen>() {
             @Override public <I> List<Target<I>> getTargetsTyped(FactoryEditorScreen screen, ITypedIngredient<I> ingredient, boolean doStart) {

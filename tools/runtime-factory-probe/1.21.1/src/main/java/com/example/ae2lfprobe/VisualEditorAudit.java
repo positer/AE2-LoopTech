@@ -216,6 +216,8 @@ public final class VisualEditorAudit {
          tasks.add(new VisualEditorAudit.OpenTerminalTask());
          tasks.add(new VisualEditorAudit.PrototypeUiShotTask());
          tasks.add(new QuickReferenceTask());
+         tasks.add(new ControlLayoutTask());
+         tasks.add(new QuickPaletteDragTask());
          tasks.add(new QuickIngredientTask());
          tasks.add(
             new VisualEditorAudit.ToVisualTask("native-code-to-visual", "Right-click configuration button and open FactoryVisualScreen", "visual-opened")
@@ -1833,6 +1835,9 @@ public final class VisualEditorAudit {
       int score = 0;
       switch (role) {
          case "open":
+            // The quick tabs have overlapping captions. The full editor is on the AE2 gear.
+            if (w.className.endsWith("FactoryIconButton") && (hay.contains("jei") || hay.contains("积木")
+                  || hay.contains("blocks"))) score += 20;
             if (hay.contains("可视化") || hay.contains("积木") || hay.contains("visual") || hay.contains("blocks") || hay.contains("graph")) {
                score += 10;
             }
@@ -4817,6 +4822,7 @@ private static final class CleanupTask extends VisualEditorAudit.Task {
       VisualEditorAudit.Result tick(int age) throws Exception {
          if (this.phase == 0) {
             this.note = "setting selected language " + this.code + " and reloading resources";
+            NativeIdInput.move(mc, 4, 4);
             VisualEditorAudit.mc.getLanguageManager().setSelected(this.code);
             VisualEditorAudit.mc.options.languageCode = this.code;
             this.reload = VisualEditorAudit.mc.reloadResourcePacks();
@@ -5468,6 +5474,234 @@ private static final class CleanupTask extends VisualEditorAudit.Task {
       void idlePointer() {NativeIdInput.move(mc,4,4);}
    }
 
+   private static final class QuickPaletteDragTask extends QuickTask {
+      QuickPaletteDragTask() {
+         super("quick-palette-drag", "Release wait on a seam, outside the board and after Escape");
+      }
+
+      @Override Result tick(int age) throws Exception {
+         if (delay-- > 0) return null;
+         this.note = "quick palette drag " + phase;
+         int x = offsetX(), y = offsetY();
+         switch (phase) {
+            case 0 -> {
+               if (!isQuickPage()) return Result.fail("quick page missing");
+               fixture(QUICK_SAMPLE);
+               next(7);
+            }
+            case 1, 5, 9 -> {
+               NativeIdInput.press(mc,x+24,y+110,0);
+               next(4);
+            }
+            case 2, 6, 10 -> {
+               exact("press does not modify source " + phase, QUICK_SAMPLE,readQuick());
+               int ty = phase == 6 ? 136 : 83;
+               NativeIdInput.drag(mc,x+168,y+ty,0,144,ty-110);
+               next(7);
+            }
+            case 3, 7, 11 -> {
+               if (phase == 3 && !snap("control-drag-here")) return null;
+               if (phase == 7 && !snap("control-drag-outside")) return null;
+               exact("hover keeps source unchanged " + phase, QUICK_SAMPLE,readQuick());
+               if (phase == 11) quickKey(256,0);
+               NativeIdInput.release(mc,x+168,y+(phase == 7 ? 136 : 83),0);
+               idlePointer();
+               next(8);
+            }
+            case 4 -> {
+               if (!snap("control-drag-inserted")) return null;
+               exact("drop inserts wait between get and put", QUICK_SAMPLE.replace("    put 64","    wait 20 tick\n    put 64"),readQuick());
+               hitQuick(338,42);
+               exact("undo removes only dropped block",QUICK_SAMPLE,readQuick());
+               next(7);
+            }
+            case 8 -> {
+               exact("drop outside board cancels",QUICK_SAMPLE,readQuick());
+               next(5);
+            }
+            case 12 -> {
+               exact("Escape cancels before release",QUICK_SAMPLE,readQuick());
+               report.check("editor still open",isQuickPage(),"Escape consumed by drag");
+               idlePointer();
+               next(5);
+            }
+            default -> { return report; }
+         }
+         return null;
+      }
+   }
+
+   private static final class ControlLayoutTask extends QuickTask {
+      private final String complex = QUICK_REPEAT.replace("while true do","while true do\n    # keep");
+      ControlLayoutTask() {
+         super("quick-controls", "Click the visible pickers, type a label, switch fields and inspect the source and undo stack");
+      }
+
+      @Override Result tick(int age) throws Exception {
+         if (delay-- > 0) return null;
+         this.note = "quick controls " + phase;
+         switch (phase) {
+            case 0 -> {
+               if (!isQuickPage()) return Result.fail("quick page not active");
+               fixture(QUICK_SAMPLE);
+               idlePointer();
+               next(5);
+            }
+            case 1 -> {
+               hitQuick(195,75);
+               next(5);
+            }
+            case 2 -> {
+               if (!snap("control-label-menu")) return null;
+               hitQuick(175,101);
+               idlePointer();
+               next(5);
+            }
+            case 3 -> {
+               exact("device menu changes only source endpoint", QUICK_SAMPLE.replace("from Input","from Output"),readQuick());
+               hitQuick(338,42);
+               exact("undo button restores endpoint",QUICK_SAMPLE,readQuick());
+               hitQuick(314,89);
+               next(5);
+            }
+            case 4 -> {
+               if (!snap("control-item-menu")) return null;
+               hitQuick(270,61);
+               idlePointer();
+               next(6);
+            }
+            case 5 -> {
+               exact("resource picker targets only second selector",QUICK_SAMPLE.replace("#c:ingots into","minecraft::item into"),readQuick());
+               sendUndoKey();
+               exact("resource menu undo restores both",QUICK_SAMPLE,readQuick());
+               hitQuick(210,42);
+               quickType("Buffer");
+               quickKey(257,0);
+               idlePointer();
+               next(6);
+            }
+            case 6 -> {
+               if (!snap("control-added-tag")) return null;
+               exact("append imported label",QUICK_SAMPLE.replace("Input,Output","Input,Output,Buffer"),readQuick());
+               sendUndoKey();
+               exact("restore imports",QUICK_SAMPLE,readQuick());
+               hitQuick(229,74);
+               quickKey(49,0); quickKey(50,0); quickKey(51,0); quickKey(52,0);
+               idlePointer();
+               next(5);
+            }
+            case 7 -> {
+               if (!snap("control-number-edit")) return null;
+               quickKey(257,0);
+               exact("amount entered at visible position",QUICK_SAMPLE.replace("get 64","get 1234"),readQuick());
+               fixture(complex);
+               idlePointer();
+               next(8);
+            }
+            case 8 -> {
+               hitQuick(180,89);
+               quickKey(258,0);
+               quickType("Inpt");
+               quickKey(263,0);
+               quickType("u");
+               idlePointer();
+               next(6);
+            }
+            case 9 -> {
+               if (!snap("control-tab-to-tag")) return null;
+               quickKey(257,0);
+               exact("Tab and caret insert at destination only",complex.replace("into Output","into Input"),readQuick());
+               idlePointer();
+               next(6);
+            }
+            case 10 -> {
+               hitQuick(338,42);
+               exact("complex undo button preserves comment",complex,readQuick());
+               fixture(QUICK_SAMPLE.replace("get 64 #c:ingots", "get 64 minecraft::item!(minecraft:stone,minecraft:dirt)")
+                     .replace("put 64 #c:ingots", "put 64 minecraft::fluid/minecraft:water"));
+               next(5);
+            }
+            case 11 -> {
+               var targets = (java.util.List<?>)call(mc.screen,"prototypeSlots",new Class[0]);
+               report.check("fluid and compound selector have no JEI target", targets.isEmpty(), targets.toString());
+               fixture(QUICK_SAMPLE);
+               idlePointer();
+               next(6);
+            }
+            case 12 -> {
+               hitQuick(229,74);
+               quickKey(48,0);
+               hitQuick(232,15);
+               idlePointer();
+               next(6);
+            }
+            case 13 -> {
+               report.check("invalid draft keeps blocks visible", isQuickPage(), "zero quantity must not switch page");
+               exact("invalid leaves source alone",QUICK_SAMPLE,readQuick());
+               if (!snap("control-invalid-quantity")) return null;
+               quickKey(259,0);
+               quickKey(324,0);
+               quickKey(322,0);
+               hitQuick(232,15);
+               idlePointer();
+               next(6);
+            }
+            case 14 -> {
+               if (!snap("control-code-mode")) return null;
+               report.check("code tab opens code",!isQuickPage(),"code button at 232,15");
+               String value=(String)call(mc.screen,"editorSource",new Class[0]);
+               exact("tab commits pending keypad digits",QUICK_SAMPLE.replace("get 64","get 42"),value);
+               hitQuick(191,15);
+               idlePointer();
+               next(6);
+            }
+            case 15 -> {
+               if (!snap("control-block-mode")) return null;
+               report.check("blocks tab restores quick page",isQuickPage(),"blocks button at 191,15");
+               exact("round trip keeps changed quantity",QUICK_SAMPLE.replace("get 64","get 42"),readQuick());
+               fixture(QUICK_SAMPLE);
+               idlePointer();
+               next(5);
+            }
+            case 16 -> {
+               hitQuick(229,74);
+               for (int digit=0;digit<11;digit++) quickKey(49,0);
+               quickKey(257,0);
+               exact("overflow does not commit the first ten digits",QUICK_SAMPLE,readQuick());
+               idlePointer();
+               next(7);
+            }
+            case 17 -> {
+               if (!snap("control-overflow")) return null;
+               quickKey(259,0);
+               quickKey(257,0);
+               exact("correcting the overflow accepts ten digits",QUICK_SAMPLE.replace("get 64","get 1111111111"),readQuick());
+               sendUndoKey();
+               exact("undo after correcting overflow",QUICK_SAMPLE,readQuick());
+               fixture(QUICK_SAMPLE);
+               idlePointer();
+               next(6);
+            }
+            case 18 -> {
+               fixture("while true do\n    wait 3 tick\nwhile true do\n    wait 6 tick");
+               idlePointer();
+               next(6);
+            }
+            case 19 -> {
+               if (!snap("control-sibling-loops")) return null;
+               Object blocks = readMember(mc.screen,"blocks");
+               report.check("two loops use independent AST frames",Boolean.TRUE.equals(optionalCall(blocks,"isGeneric")),"two siblings");
+               exact("two separate loop bodies","while true do\n    wait 3 tick\nwhile true do\n    wait 6 tick",readQuick());
+               fixture(QUICK_SAMPLE);
+               idlePointer();
+               next(6);
+            }
+            default -> { return report; }
+         }
+         return null;
+      }
+   }
+
    private static final class QuickReferenceTask extends QuickTask {
       private final String complex = "import Input,Output\n# keep me\nwhile true do\n    get 64 minecraft:iron_ingot from Input # same\n    put 64 minecraft:iron_ingot into Output # second\n    wait 20 tick\n";
       QuickReferenceTask() {
@@ -5745,6 +5979,8 @@ private static final class CleanupTask extends VisualEditorAudit.Task {
         String tailThree = "import Input,Buffer,Output\nwhile Output has minecraft:iron_ingot > 0 do\n    while Input has minecraft:iron_ingot > 0 do\n        if Buffer has minecraft:iron_ingot < 128 do\n            wait 1 tick\nwait 2 tick";
         String emptyBody = "channel\ndone\nwait 1 tick";
 
+      boolean checkedEnglish;
+
       PrototypeUiShotTask() {
          super(
             "prototype-ui-light-blocks-in-game",
@@ -5769,6 +6005,27 @@ private static final class CleanupTask extends VisualEditorAudit.Task {
             } else if (++this.settle < 10) {
                return null;
             } else {
+               if (!this.checkedEnglish) {
+                  if (!"en_us".equals(mc.options.languageCode)) {
+                     mc.getLanguageManager().setSelected("en_us");
+                     mc.options.languageCode = "en_us";
+                     this.langReload = mc.reloadResourcePacks();
+                     this.settle = 0;
+                     return null;
+                  }
+                  if (this.langReload != null && (!this.langReload.isDone() || mc.getOverlay() != null)) return null;
+                  if (this.settle == 10 || !this.sample.equals(readQuick())) {
+                     fixture(this.sample);
+                     NativeIdInput.move(mc, 4, 4);
+                     this.settle = 11;
+                     return null;
+                  }
+                  if (this.settle < 20 || !VisualEditorAudit.snap("prototype-blocks-in-game-en")) return null;
+                  if (!String.valueOf(readMember(ui(), "message")).equals(Component.translatable("gui.ae2lpt.factory.quick.help").getString())) {
+                     return VisualEditorAudit.Result.fail("quick help did not use the active language");
+                  }
+                  this.checkedEnglish = true;
+               }
                if (!"zh_cn".equals(VisualEditorAudit.mc.options.languageCode)) {
                   VisualEditorAudit.mc.getLanguageManager().setSelected("zh_cn");
                   VisualEditorAudit.mc.options.languageCode = "zh_cn";
@@ -5805,6 +6062,9 @@ private static final class CleanupTask extends VisualEditorAudit.Task {
                return null;
             } else if (!Boolean.TRUE.equals(VisualEditorAudit.optionalCall(VisualEditorAudit.mc.screen, "blocksMode"))) {
                return VisualEditorAudit.Result.fail("blocks mode not active initially");
+            } else if (!String.valueOf(readMember(ui(), "message")).equals(Component.translatable("gui.ae2lpt.factory.quick.help").getString())
+                    || !Component.translatable("gui.ae2lpt.factory.quick.get").getString().equals("声明来源")) {
+               return VisualEditorAudit.Result.fail("quick labels retained old translations after language reload");
             } else if (!VisualEditorAudit.snap("prototype-blocks-in-game-zh")) {
                return null;
             } else {
@@ -6779,6 +7039,8 @@ private static final class CleanupTask extends VisualEditorAudit.Task {
       int pngH;
       List<Map<String, Object>> layoutViolations = new ArrayList<>();
       VisualEditorAudit.State smallState;
+      Rect2i resizedPanel;
+      double[] firstPlanks;
 
       SmallWindowTask() {
          super("window-small-layout", "Resize native window small, assert layout bounds and real screenshot size, then restore", 700);
@@ -6817,6 +7079,13 @@ private static final class CleanupTask extends VisualEditorAudit.Task {
                this.smallH = VisualEditorAudit.mc.getWindow().getScreenHeight();
                this.smallScreenW = VisualEditorAudit.mc.screen.width;
                this.smallScreenH = VisualEditorAudit.mc.screen.height;
+               if (this.resizedPanel == null) {
+                  this.resizedPanel = VisualEditorAudit.guiRectForSearch(VisualEditorAudit.mc.screen);
+                  // Deliberately include the panel in the scan: excluding it would hide an overlapping JEI column.
+                  this.firstPlanks = ViewerIdInput.findItem(VisualEditorAudit.mc, "jei", null, "minecraft:oak_planks");
+                  NativeIdInput.move(VisualEditorAudit.mc, 4, 4);
+                  return null;
+               }
                if (!VisualEditorAudit.snap("visual-window-small")) {
                   return null;
                } else {
@@ -6873,6 +7142,12 @@ private static final class CleanupTask extends VisualEditorAudit.Task {
             VisualEditorAudit.State state = VisualEditorAudit.captureState();
             VisualEditorAudit.Result r = VisualEditorAudit.Result.ok();
             r.put("targetWindow", "640x360");
+            r.put("visualPanelRect", VisualEditorAudit.rectMap(this.resizedPanel));
+            r.put("firstOakPlanks", this.firstPlanks == null ? null : List.of(this.firstPlanks[0], this.firstPlanks[1]));
+            r.check("JEI first column follows the resized panel at scale 1",
+               this.firstPlanks != null && this.firstPlanks[0] >= this.resizedPanel.getX() + this.resizedPanel.getWidth()
+                  && this.firstPlanks[0] < this.smallScreenW && this.firstPlanks[1] < this.smallScreenH,
+               "oak=" + java.util.Arrays.toString(this.firstPlanks) + " panel=" + VisualEditorAudit.rectMap(this.resizedPanel));
             r.put("beforeWindow", this.beforeWindow);
             r.put("smallWindow", this.smallWindow);
             r.put("smallScreenWidth", this.smallScreenW);

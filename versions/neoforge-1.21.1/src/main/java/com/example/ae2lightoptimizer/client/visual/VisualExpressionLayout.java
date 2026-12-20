@@ -88,7 +88,7 @@ public final class VisualExpressionLayout {
             return b;
         }
         if (node instanceof VisualExpression.Number number) {
-            var b = new Block(); int w = textW(number.raw, 32, maxW);
+            var b = new Block(); int w = textW(number.raw, 26, maxW);
             b.w = w; b.h = 15;
             b.boxes.add(new Box(0, 0, w, 15, path, number.kind(), Shape.NUMBER_GAUGE, number.raw, path, false, false, true, true, number, null, 0, ownerExprPath, ownerPin));
             return b;
@@ -199,9 +199,20 @@ public final class VisualExpressionLayout {
 
     private static Block layoutCompare(VisualExpression.Compare compare, String path, int maxW, String ownerExprPath, String ownerPin) {
         int gap = 3, diamondW = 24, diamondH = 14, padX = 4;
-        int operandMax = Math.max(28, (maxW - diamondW - gap * 2 - padX * 2) / 2);
-        Block l = layoutNode(compare.left, path + ".left", operandMax, path, "left");
-        Block r = layoutNode(compare.right, path + ".right", operandMax, path, "right");
+        // Let a short constant give its unused width to the adjacent item socket.
+        // Measure the scalar first and visit each subtree only once, even for deep expressions.
+        int free = maxW - diamondW - 2 * (gap + padX);
+        int half = Math.max(28, free / 2);
+        Block l, r;
+        if (compare.right instanceof VisualExpression.Number) {
+            r = layoutNode(compare.right, path + ".right", half, path, "right");
+            int leftRoom = free - r.w;
+            l = layoutNode(compare.left, path + ".left", leftRoom >= 64 ? leftRoom : maxW - 16, path, "left");
+        } else {
+            l = layoutNode(compare.left, path + ".left", half, path, "left");
+            int rightRoom = free - l.w;
+            r = layoutNode(compare.right, path + ".right", rightRoom >= 64 ? rightRoom : maxW - 16, path, "right");
+        }
         var b = new Block();
         String op = compare.op == null ? "=" : compare.op;
         boolean horizontal = l.w + gap + diamondW + gap + r.w + padX * 2 <= maxW;

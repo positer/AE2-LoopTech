@@ -12,15 +12,15 @@ public final class VisualGeometry {
     private VisualGeometry() {}
 
     /** Vertical overlap band reserved at the top of every statement for the previous block's tongue. */
-    public static final int SEAM = 3;
-    public static final int TONGUE_W = 10;
-    public static final int TONGUE_X_OFFSET = 12;
-    public static final int BEAM_W = 10;
-    public static final int HOOK_W = 6;
-    public static final int HOOK_H = 7;
-    public static final int FOOT_H = 10;
+    public static final int SEAM = 2;
+    public static final int TONGUE_W = 7;
+    public static final int TONGUE_X_OFFSET = 5;
+    public static final int BEAM_W = 11;
+    public static final int HOOK_W = 3;
+    public static final int HOOK_H = 2;
+    public static final int FOOT_H = 5;
     public static final int HEADER_H = 14;
-    public static final int CONDITION_HEADER_H = 18;
+    public static final int CONDITION_HEADER_H = 16;
 
     public record Rect(int x, int y, int w, int h) {
         public Rect {

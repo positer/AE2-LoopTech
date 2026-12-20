@@ -86,6 +86,20 @@ class VisualMechanicsTest {
         assertInside(nc, nd);
     }
 
+    @Test void compactComparisonGivesUnusedNumericWidthToTheItem() {
+        var expr = VisualExpression.parseNative("Output has minecraft:iron_ingot > 0 and true");
+        var l = VisualExpressionLayout.layout(expr, 170);
+        var frame = first(l, VisualExpressionLayout.Shape.COMPARE);
+        var item = first(l, VisualExpressionLayout.Shape.SELECTOR_LEAF);
+        var op = first(l, VisualExpressionLayout.Shape.DIAMOND_OP);
+        var n = first(l, VisualExpressionLayout.Shape.NUMBER_GAUGE);
+        assertTrue(item.w() >= 70, "leave room for the item renderer and Iron Ingot");
+        assertTrue(item.x() + item.w() <= op.x() && op.x() + op.w() <= n.x());
+        assertInside(frame, item);
+        assertInside(frame, op);
+        assertInside(frame, n);
+    }
+
     @Test void resourceSelectorsNestAsRealGrooveFramesAndExclusions() {
         var l = VisualExpressionLayout.layout(VisualExpression.parseNative("A has (#c:ingots & minecraft:stone) ! (minecraft:gold_ingot, minecraft:iron_nugget) > 0"), 172);
         var tagHas = first(l, VisualExpressionLayout.Shape.TAG_HAS);

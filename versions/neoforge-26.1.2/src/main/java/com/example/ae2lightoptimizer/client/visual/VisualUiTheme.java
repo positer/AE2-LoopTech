@@ -1,12 +1,10 @@
 package com.example.ae2lightoptimizer.client.visual;
 
 import net.minecraft.client.gui.GuiGraphicsExtractor;
+import net.minecraft.client.gui.Font;
 import net.minecraft.world.item.ItemStack;
 
-/**
- * AE2 工业瓷灰控件 × Scratch 莫兰迪瓷釉积木 统一设计令牌与直边像素原语（NeoForge 26.1.2 本地版）。
- * 所有控件保持 1px 精确高光/暗棱，不使用模糊阴影或发光；左色条与导轨亮度保证满足像素接缝检测。
- */
+/** Flat pixel faces with light from the upper left. All sizes are scaled GUI pixels. */
 public final class VisualUiTheme {
     private VisualUiTheme() {}
 
@@ -19,24 +17,24 @@ public final class VisualUiTheme {
     public static final int AE_SH = 0xFF81859A;
     public static final int AE_BORDER = 0xFF3E4052;
 
-    public static final int AE_BTN = 0xFFD4D7E3;
-    public static final int AE_BTN_HOVER = 0xFFE5E8F4;
+    public static final int AE_BTN = 0xFFCACDDC;
+    public static final int AE_BTN_HOVER = 0xFFE2E8FA;
     public static final int AE_BTN_DOWN = 0xFFAEB3C6;
     public static final int AE_BTN_DIS = 0xFFBCBFCE;
-    public static final int AE_BTN_PRIMARY = 0xFF4B73A8;
-    public static final int AE_BTN_PRIMARY_HOVER = 0xFF5D87BE;
+    public static final int AE_BTN_PRIMARY = 0xFF435F8A;
+    public static final int AE_BTN_PRIMARY_HOVER = 0xFF5375A5;
 
-    public static final int AE_SLOT_BG = 0xFFF3F5F9;
+    public static final int AE_SLOT_BG = 0xFFF2F3F8;
     public static final int AE_SLOT_HOVER = 0xFFFAFDFE;
     public static final int AE_SLOT_FOCUS_BORDER = 0xFF4B84D4;
     public static final int AE_SELECTION = 0xFFB6D4FA;
-    public static final int AE_SLOT_SH = 0xFF6A6E82;
-    public static final int AE_SLOT_SH_IN = 0xFFC6CAD8;
+    public static final int AE_SLOT_SH = 0xFF9497A8;
+    public static final int AE_SLOT_SH_IN = 0xFFD9DBE5;
     public static final int AE_SLOT_HI = 0xFFFFFFFF;
     public static final int AE_ITEM_WELL = 0xFFC9CDD9;
 
     public static final int CANVAS_BG = 0xFF232432;
-    public static final int CANVAS_DOT = 0xFF35384A;
+    public static final int CANVAS_DOT = 0xFF3A3E50;
     public static final int CANVAS_EDGE_DARK = 0xFF151621;
 
     public static final int INK_TEXT = 0xFF202333;
@@ -45,6 +43,35 @@ public final class VisualUiTheme {
     public static final int INK_OK = 0xFF286E56;
     public static final int INK_ERR = 0xFFB53232;
     public static final int FOCUS_ACCENT = 0xFF4B84D4;
+
+    private static final String[][] ICON = {
+        {"blocks", "..........", ".####..##.", ".########.", ".########.", ".....##...", ".###....#.", ".########.", ".########.", ".....##...", ".........."},
+        {"code", "..........", "..........", "...#..#...", "..##..##..", ".##....##.", "##......##", ".##....##.", "..##..##..", "...#..#...", ".........."},
+        {"imp", "..........", "######....", "#######...", "########..", "##..#####.", "##..#####.", "########..", "#######...", "######....", ".........."},
+        {"loop", "......#...", "......##..", ".########.", "##....##..", "##....#...", "...#....##", "..##....##", ".########.", "..##......", "...#......"},
+        {"get", "....##....", "....##....", "....##....", ".########.", "..######..", "...####...", "....##....", "##......##", "##########", "##########"},
+        {"put", "....##....", "...####...", "..######..", ".########.", "....##....", "....##....", "....##....", "##......##", "##########", "##########"},
+        {"wait", ".########.", ".########.", "..##..##..", "..##..##..", "...####...", "...####...", "..##..##..", "..##..##..", ".########.", ".########."},
+        {"undo", "...#......", "..##......", ".###......", "########..", "#########.", ".###....##", "..##....##", "...#.#####", ".....####.", ".........."},
+        {"search", "..####....", ".##..##...", "##....##..", "##....##..", "##....##..", ".##..##...", "..#####...", "......##..", ".......##.", "........#."},
+        {"del", "..........", "....##....", ".########.", "..........", "..######..", "..#.##.#..", "..#.##.#..", "..#.##.#..", "..#.##.#..", "..######.."}
+    };
+
+    public static void drawGlyph(GuiGraphicsExtractor g, String name, int x, int y, int color) {
+        for (String[] symbol : ICON) {
+            if (!symbol[0].equals(name)) continue;
+            for (int row = 1; row < symbol.length; row++) {
+                String bits = symbol[row];
+                for (int left = bits.indexOf('#'); left >= 0;) {
+                    int end = bits.indexOf('.', left);
+                    if (end < 0) end = bits.length();
+                    g.fill(x + left, y + row - 1, x + end, y + row, color);
+                    left = bits.indexOf('#', end);
+                }
+            }
+            return;
+        }
+    }
 
     /* ---------------- 2. Scratch × AE2 莫兰迪瓷釉 4 阶色板 ---------------- */
     public static final class BlockTone {
@@ -57,16 +84,90 @@ public final class VisualUiTheme {
         }
     }
 
-    public static final BlockTone TONE_SETUP = new BlockTone(0xFFCCCBE3, 0xFF705EA3, 0xFFE6E5F5, 0xFF9E9BBF);
-    public static final BlockTone TONE_CONTROL = new BlockTone(0xFFD8C7A9, 0xFFB4853B, 0xFFEDE2CC, 0xFFA7926D);
-    public static final BlockTone TONE_SOURCE = new BlockTone(0xFFB5CEE8, 0xFF3E71A0, 0xFFD7E8F7, 0xFF84A4C4);
-    public static final BlockTone TONE_TARGET = new BlockTone(0xFFB1D6CE, 0xFF2F7E6D, 0xFFD3ECE6, 0xFF7EA9A0);
+    public static final BlockTone TONE_SETUP = new BlockTone(0xFFCCCAE3, 0xFF7663A6, 0xFFE6E5F5, 0xFF9E9BBF);
+    public static final BlockTone TONE_CONTROL = new BlockTone(0xFFD8C7A9, 0xFFB9893C, 0xFFEDE2CC, 0xFFA7926D);
+    public static final BlockTone TONE_SOURCE = new BlockTone(0xFFB5CEE9, 0xFF4477A3, 0xFFD7E8F7, 0xFF84A4C4);
+    public static final BlockTone TONE_TARGET = new BlockTone(0xFFB1D6D2, 0xFF35806F, 0xFFD3ECE6, 0xFF7EA9A0);
     public static final BlockTone TONE_TIMING = new BlockTone(0xFFD8C7A9, 0xFFA67B35, 0xFFEDE2CC, 0xFFA7926D);
     public static final BlockTone TONE_INTERACT = new BlockTone(0xFFD8BDC5, 0xFF984F62, 0xFFEDE0E4, 0xFFA98892);
     public static final BlockTone TONE_LOGIC = new BlockTone(0xFFBBC9E6, 0xFF4769A6, 0xFFDCE5F7, 0xFF8B9DC2);
     public static final BlockTone TONE_NEUTRAL = new BlockTone(0xFFCACDD9, 0xFF666A80, 0xFFE5E7F0, 0xFF9A9EB2);
 
     /* ---------------- 3. 颜色辅助（保持 0xFF 不透明 alpha） ---------------- */
+    public static String clipEllipsis(Font f, String text, int maxW) {
+        if (text == null || text.isEmpty() || maxW <= 4) return "";
+        if (f.width(text) <= maxW) return text;
+        String ell = "…";
+        int ew = f.width(ell);
+        if (maxW <= ew) return "";
+        return f.plainSubstrByWidth(text, maxW - ew) + ell;
+    }
+
+    public static String resourceLabel(Font f, String value, int available) {
+        // Only the display is compact. The original is shown on hover, for editing, and in source.
+        String shortName = value;
+        if (shortName.startsWith("minecraft::fluid/")) {
+            shortName = "fluid/" + shortName.substring("minecraft::fluid/".length()).replaceFirst("^minecraft:", "");
+        } else if (shortName.startsWith("minecraft::item/")) {
+            shortName = shortName.substring("minecraft::item/".length()).replaceFirst("^minecraft:", "");
+        } else if (shortName.startsWith("minecraft:") && !shortName.startsWith("minecraft::")) {
+            shortName = shortName.substring("minecraft:".length());
+        } else if (shortName.startsWith("#minecraft:") && f.width(shortName) > available) {
+            shortName = "#" + shortName.substring("#minecraft:".length());
+        }
+        if (f.width(shortName) <= available) return shortName;
+        int split = shortName.lastIndexOf(':');
+        if (split >= 0 && split + 1 < shortName.length()) {
+            String tail = shortName.substring(split + 1);
+            String prefix = shortName.startsWith("#") ? "#…:" : "…:";
+            if (f.width(prefix + tail) <= available) return prefix + tail;
+        }
+        return clipEllipsis(f, shortName, available);
+    }
+
+    public static String conditionLabel(Font f, String value, int available) {
+        if (value == null || available <= 0) return "";
+        if (f.width(value) <= available) return value;
+        String shorter = value.replace(" minecraft::item/minecraft:", " ")
+                .replace(" minecraft:", " ").replace(" #minecraft:", " #");
+        if (f.width(shorter) <= available) return shorter;
+        // Keep an entire comparison on screen whenever possible. Never join the head of one clause
+        // to the end of another (e.g. "Output has iron … or false)").
+        String first = shorter;
+        for (String join : new String[]{" and ", " or ", " && ", " || ", " AND ", " OR "}) {
+            int at = first.indexOf(join);
+            if (at > 0) first = first.substring(0, at);
+        }
+        String more = first.length() < shorter.length() ? " …" : "";
+        int room = available - f.width(more);
+        if (room < 10) return clipEllipsis(f, shorter, available);
+        if (f.width(first) <= room) return first + more;
+        int stop = first.lastIndexOf(' ');
+        int start = stop < 0 ? -1 : first.lastIndexOf(' ', stop - 1);
+        if (start >= 0) {
+            String op = first.substring(start + 1, stop);
+            if (op.equals("=") || op.equals("==") || op.equals("!=") || op.equals("<") || op.equals(">")
+                    || op.equals("<=") || op.equals(">=")) {
+                String suffix = op + first.substring(stop + 1);
+                int head = room - f.width(suffix);
+                if (head >= 10) return clipEllipsis(f, first.substring(0, start), head) + suffix + more;
+            }
+        }
+        return clipEllipsis(f, first, room) + more;
+    }
+
+    public static int commandInk(String type, int fallback) {
+        return switch (type) {
+            case "get", "input" -> TONE_SOURCE.ink;
+            case "put", "output" -> TONE_TARGET.ink;
+            case "wait", "redstone", "every", "every_pulse" -> TONE_TIMING.ink;
+            case "if", "ifelse", "while", "func", "channel", "call", "break", "done" -> TONE_CONTROL.ink;
+            case "import", "name" -> TONE_SETUP.ink;
+            case "hit", "touch" -> TONE_INTERACT.ink;
+            default -> fallback;
+        };
+    }
+
     public static int mix(int a, int b, float t) {
         float k = Math.max(0f, Math.min(1f, t));
         int ar = (a >> 16) & 0xFF, ag = (a >> 8) & 0xFF, ab = a & 0xFF;
@@ -137,63 +238,92 @@ public final class VisualUiTheme {
         }
     }
 
-    public static void drawAeButton(GuiGraphicsExtractor g, int x, int y, int w, int h, int accentBarColorOrZero,
-            boolean enabled, boolean hovered, boolean pressed, boolean primary) {
-        if (w <= 2 || h <= 2) return;
-        int fill;
-        if (!enabled) fill = AE_BTN_DIS;
-        else if (primary) fill = pressed ? darken(AE_BTN_PRIMARY, 0.16f) : (hovered ? AE_BTN_PRIMARY_HOVER : AE_BTN_PRIMARY);
-        else fill = pressed ? AE_BTN_DOWN : (hovered ? AE_BTN_HOVER : AE_BTN);
-
-        int border = !enabled ? 0xFF83879B
-                : (hovered ? AE_SLOT_FOCUS_BORDER : (primary ? 0xFF284266 : AE_BORDER));
-        int hi = pressed ? darken(fill, 0.20f) : (enabled ? lighten(fill, primary ? 0.28f : 0.45f) : lighten(fill, 0.14f));
-        int sh = pressed ? lighten(fill, 0.22f) : (enabled ? darken(fill, primary ? 0.28f : 0.22f) : darken(fill, 0.10f));
-
-        g.fill(x, y, x + w, y + h, border);
-        g.fill(x + 1, y + 1, x + w - 1, y + h - 1, fill);
+    // Adjacent keys share a tray. Avoid a heavy double frame between neighboring controls.
+    /** A pressed key sits flush with the native settings button, with a single pixel of reflected light. */
+    public static void drawModeKey(GuiGraphicsExtractor g, int x, int y, int w, boolean selected, boolean hovered) {
+        int edge = hovered ? 0xFF31598B : AE_BORDER;
+        int face = selected ? (hovered ? 0xFF52698F : 0xFF5C607B) : (hovered ? 0xFFB7D5F7 : 0xFFA5A9BE);
+        int hi = selected ? 0xFF424660 : hovered ? 0xFFF1FAFF : 0xFFE3E4EF;
+        int lo = selected ? 0xFF9094AD : hovered ? 0xFF6F93BE : 0xFF787D96;
+        g.fill(x, y, x + w, y + 20, edge);
+        g.fill(x + 1, y + 1, x + w - 1, y + 19, face);
         g.fill(x + 1, y + 1, x + w - 2, y + 2, hi);
-        g.fill(x + 1, y + 1, x + 2, y + h - 2, hi);
-        g.fill(x + 1, y + h - 2, x + w - 1, y + h - 1, sh);
-        g.fill(x + w - 2, y + 1, x + w - 1, y + h - 1, sh);
+        g.fill(x + 1, y + 2, x + 2, y + 18, hi);
+        g.fill(x + 2, y + 18, x + w - 1, y + 19, lo);
+        g.fill(x + w - 2, y + 1, x + w - 1, y + 18, lo);
+    }
 
-        if (accentBarColorOrZero != 0) {
-            int barW = w >= 28 ? 3 : 2;
-            int barColor = enabled ? accentBarColorOrZero : mix(accentBarColorOrZero, AE_BTN_DIS, 0.55f);
-            g.fill(x + 1, y + 1, x + 1 + barW, y + h - 1, barColor);
-            if (enabled && !pressed) {
-                g.fill(x + 1, y + 1, x + 1 + barW, y + 2, lighten(barColor, 0.25f));
-            }
+    public static void drawTrayKey(GuiGraphicsExtractor g, int x, int y, int w, int h, boolean enabled, boolean hover, boolean down) {
+        int fill = !enabled ? AE_BTN_DIS : down ? AE_BTN_DOWN : hover ? AE_BTN_HOVER : AE_BTN;
+        int light = !enabled ? 0xFFCFD1DC : hover ? 0xFFFFFFFF : 0xFFF4F4FF;
+        int shade = !enabled ? 0xFF9FA3B6 : hover ? 0xFF6785B4 : 0xFF85899F;
+        int top = down ? shade : light, bottom = down ? light : shade;
+        g.fill(x, y, x + w, y + h, fill);
+        g.fill(x, y, x + w - 1, y + 1, top);
+        g.fill(x, y + 1, x + 1, y + h - 1, top);
+        g.fill(x + 1, y + h - 1, x + w, y + h, bottom);
+        g.fill(x + w - 1, y + 1, x + w, y + h - 1, bottom);
+        if (enabled && !down) {
+            g.fill(x + 1, y + h - 2, x + w - 1, y + h - 1, hover ? 0xFFB0C6E7 : 0xFFB0B5C8);
+        }
+    }
+
+    public static void drawAeButton(GuiGraphicsExtractor g, int x, int y, int w, int h, int accent,
+            boolean enabled, boolean hovered, boolean pressed, boolean primary) {
+        if (w < 4 || h < 4) return;
+        boolean hot = enabled && hovered;
+        boolean down = enabled && pressed;
+        int fill = !enabled ? AE_BTN_DIS : primary ? (hot ? AE_BTN_PRIMARY_HOVER : AE_BTN_PRIMARY)
+                : down ? AE_BTN_DOWN : hot ? AE_BTN_HOVER : AE_BTN;
+        int rim = !enabled ? 0xFF8F93A7 : hot ? 0xFF3D6497 : primary ? 0xFF2D456A : 0xFF666A82;
+        int hi = !enabled ? 0xFFCED1DE : primary ? 0xFF8EAFD8 : hot ? AE_SLOT_HI : 0xFFF4F4FF;
+        int lo = !enabled ? 0xFFA9ADBF : primary ? 0xFF354E76 : hot ? 0xFF8EA4C8 : 0xFF8D91A7;
+        g.fill(x, y, x + w, y + h, rim);
+        g.fill(x + 1, y + 1, x + w - 1, y + h - 1, fill);
+        g.fill(x + 1, y + 1, x + w - 2, y + 2, down ? lo : hi);
+        g.fill(x + 1, y + 2, x + 2, y + h - 2, down ? lo : hi);
+        g.fill(x + 1, y + h - 2, x + w - 1, y + h - 1, down ? hi : lo);
+        g.fill(x + w - 2, y + 1, x + w - 1, y + h - 2, down ? hi : lo);
+        if (accent != 0) {
+            int color = enabled ? accent : mix(accent, AE_BTN_DIS, 0.55f);
+            int right = x + (w >= 28 ? 4 : 3);
+            g.fill(x + 1, y + 1, right, y + h - 1, color);
+            g.fill(x + 1, y + 1, right, y + 2, lighten(color, 0.36f));
+            g.fill(x + 1, y + h - 2, right, y + h - 1, darken(color, 0.2f));
         }
     }
 
     public static void drawAeFieldWell(GuiGraphicsExtractor g, int x, int y, int w, int h,
             boolean hovered, boolean focused, boolean hasArrow) {
-        if (w <= 2 || h <= 2) return;
-        int bg = focused ? AE_SLOT_HOVER : (hovered ? 0xFFF7F9FD : AE_SLOT_BG);
-        g.fill(x, y, x + w, y + h, bg);
-        if (focused) {
-            outline(g, x, y, w, h, AE_SLOT_FOCUS_BORDER);
-        } else {
-            g.fill(x, y, x + w - 1, y + 1, hovered ? 0xFF566784 : AE_SLOT_SH);
-            g.fill(x, y, x + 1, y + h - 1, hovered ? 0xFF566784 : AE_SLOT_SH);
-            g.fill(x, y + h - 1, x + w, y + h, AE_SLOT_HI);
-            g.fill(x + w - 1, y, x + w, y + h, AE_SLOT_HI);
-            if (w > 4 && h > 4) {
-                g.fill(x + 1, y + 1, x + w - 2, y + 2, AE_SLOT_SH_IN);
-                g.fill(x + 1, y + 1, x + 2, y + h - 2, AE_SLOT_SH_IN);
-            }
+        if (w < 3 || h < 3) return;
+        int shade = focused ? 0xFF355F99 : hovered ? 0xFF6384AE : AE_SLOT_SH;
+        int light = focused ? AE_SLOT_FOCUS_BORDER : AE_SLOT_HI;
+        g.fill(x, y, x + w, y + h, focused || hovered ? AE_SLOT_HOVER : AE_SLOT_BG);
+        g.fill(x, y, x + w - 1, y + 1, shade);
+        g.fill(x, y + 1, x + 1, y + h - 1, shade);
+        g.fill(x, y + h - 1, x + w, y + h, light);
+        g.fill(x + w - 1, y, x + w, y + h - 1, light);
+        if (h >= 14 && w >= 5) {
+            g.fill(x + 1, y + 1, x + w - 1, y + 2, focused ? AE_SELECTION : AE_SLOT_SH_IN);
         }
         if (hasArrow && w >= 14) {
-            int sepX = x + w - 9;
-            g.fill(sepX, y + 2, sepX + 1, y + h - 2, 0xFFCFD3E0);
-            int ax = sepX + 2;
-            int ay = y + h / 2 - 1;
-            int ac = focused ? AE_SLOT_FOCUS_BORDER : 0xFF34384E;
-            g.fill(ax, ay, ax + 5, ay + 1, ac);
-            g.fill(ax + 1, ay + 1, ax + 4, ay + 2, ac);
+            int ax = x + w - 7, ay = y + h / 2 - 1;
+            int ac = focused || hovered ? 0xFF315F94 : 0xFF34384E;
+            if (hovered) g.fill(ax - 2, y + 1, x + w - 1, y + h - 1, 0xFFDBE7F8);
+            g.fill(ax, ay, ax + 1, ay + 1, ac);
+            g.fill(ax + 4, ay, ax + 5, ay + 1, ac);
+            g.fill(ax + 1, ay + 1, ax + 2, ay + 2, ac);
+            g.fill(ax + 3, ay + 1, ax + 4, ay + 2, ac);
             g.fill(ax + 2, ay + 2, ax + 3, ay + 3, ac);
         }
+    }
+
+    // One continuous compact stack profile for command rows, C-frame shoulders and feet.
+    public static void drawJoint(GuiGraphicsExtractor g, int x, int y, int fill) {
+        int shade = darken(fill, 0.27f);
+        g.fill(x + 4, y, x + 13, y + 1, shade);
+        g.fill(x + 5, y - 1, x + 12, y + 1, fill);
+        g.fill(x + 6, y + 1, x + 11, y + 2, shade);
     }
 
     public static void drawAeScrollbar(GuiGraphicsExtractor g, int x, int y, int h,
@@ -266,16 +396,16 @@ public final class VisualUiTheme {
 
     public static void drawDiamondOp(GuiGraphicsExtractor g, int x, int y, int w, int h, int fill, int border) {
         if (w <= 4 || h <= 2) return;
-        int mid = (h - 1) / 2;
         for (int dy = 0; dy < h; dy++) {
-            int dist = Math.abs(dy - mid);
-            int inset = Math.min(w / 2 - 2, dist * 2);
+            int dist = Math.abs(2 * dy - h + 1) / 2;
+            int inset = Math.min(w / 2 - 3, dist + Math.max(0, dist - h / 4));
             int x0 = x + inset, x1 = x + w - inset;
             if (x1 <= x0) continue;
             g.fill(x0, y + dy, x1, y + dy + 1, border);
             if (dy > 0 && dy < h - 1 && x1 - x0 > 2) {
                 int inner = dy == 1 || dy == 2 ? lighten(fill, 0.30f) : (dy == h - 2 ? darken(fill, 0.16f) : fill);
-                g.fill(x0 + 1, y + dy, x1 - 1, y + dy + 1, inner);
+                int rim = dist >= h / 4 ? 2 : 1;
+                g.fill(x0 + rim, y + dy, x1 - rim, y + dy + 1, inner);
             }
         }
     }
