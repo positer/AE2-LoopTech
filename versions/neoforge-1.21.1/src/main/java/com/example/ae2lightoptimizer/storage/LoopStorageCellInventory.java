@@ -44,8 +44,11 @@ public final class LoopStorageCellInventory implements StorageCell {
     private final IncludeExclude partitionMode;
     private final boolean voidUpgrade;
     private final long equalDistributionSlots;
+    private final boolean portable;
+    private final boolean exact;
     private boolean dirty;
     private List<GenericStack> loadedContents;
+    private AEKey lastAllowedNestedKey;
 
     public LoopStorageCellInventory(ItemStack cellStack, @Nullable ISaveProvider host) {
         this.cellStack = Objects.requireNonNull(cellStack, "cellStack");
@@ -54,6 +57,8 @@ public final class LoopStorageCellInventory implements StorageCell {
         }
         this.tier = cellItem.tier();
         this.host = host;
+        this.portable = cellStack.getItem() instanceof PortableLoopStorageCellItem;
+        this.exact = tier.infinite() && cellStack.getItem() instanceof LoopStorageCellItem;
         this.partitionList = createPartitionList(cellStack);
         this.partitionMode = isInstalled(cellStack, AEItems.INVERTER_CARD)
                 ? IncludeExclude.BLACKLIST : IncludeExclude.WHITELIST;
@@ -66,7 +71,7 @@ public final class LoopStorageCellInventory implements StorageCell {
     private void refreshPortableContents() {
         // Portable menu hosts cache this inventory by ItemStack identity. The FE
         // capability and loop card replace its immutable component independently.
-        if (cellStack.getItem() instanceof PortableLoopStorageCellItem
+        if (portable
                 && loadedContents != cellStack.getOrDefault(AEComponents.STORAGE_CELL_INV, List.of())) {
             load();
         }
@@ -101,12 +106,30 @@ public final class LoopStorageCellInventory implements StorageCell {
     }
 
     boolean supportsExact() {
-        return tier.infinite() && cellStack.getItem() instanceof LoopStorageCellItem;
+        return exact;
     }
 
     private long grow(AEKey key, long amount, Actionable mode) {
+        if (excess.isEmpty() || !excess.containsKey(key)) {
+            long currentLong = storedAmounts.getLong(key);
+            if (amount <= Long.MAX_VALUE - currentLong) {
+                if (mode == Actionable.MODULATE) {
+                    storedAmounts.put(key, currentLong + amount);
+                    saveChanges();
+                }
+                return amount;
+            }
+            if (!exact) {
+                long accepted = Long.MAX_VALUE - currentLong;
+                if (accepted > 0 && mode == Actionable.MODULATE) {
+                    storedAmounts.put(key, Long.MAX_VALUE);
+                    saveChanges();
+                }
+                return voidUpgrade ? amount : accepted;
+            }
+        }
         var current = exactAmount(key);
-        long accepted = (supportsExact() ? CellExcess.LIMIT : CellExcess.WINDOW).subtract(current).max(BigInteger.ZERO)
+        long accepted = (exact ? CellExcess.LIMIT : CellExcess.WINDOW).subtract(current).max(BigInteger.ZERO)
                 .min(BigInteger.valueOf(amount)).longValueExact();
         if (accepted > 0 && mode == Actionable.MODULATE) {
             setExact(key, current.add(BigInteger.valueOf(accepted)));
@@ -155,6 +178,8 @@ public final class LoopStorageCellInventory implements StorageCell {
 
 
     private void load() {
+        lastAllowedNestedKey = null;
+        dirty = false;
         excess.clear();
         if (tier.infinite()) {
             for (var entry : cellStack.getOrDefault(CellExcess.TYPE.get(), List.<CellExcess>of())) {
@@ -179,8 +204,11 @@ public final class LoopStorageCellInventory implements StorageCell {
         if (amount == 0 || !isRegisteredKeyType(what.getType())) {
             return 0;
         }
-        if (!canStoreNestedCell(what)) {
-            return 0;
+        if (what instanceof AEItemKey && !storedAmounts.containsKey(what) && !what.equals(lastAllowedNestedKey)) {
+            if (!canStoreNestedCell(what)) {
+                return 0;
+            }
+            lastAllowedNestedKey = what;
         }
         if (partitionList != null && !partitionList.matchesFilter(what, partitionMode)) {
             return 0;
@@ -209,9 +237,6 @@ public final class LoopStorageCellInventory implements StorageCell {
 
     @Override
     public boolean isPreferredStorageFor(AEKey what, IActionSource source) {
-        if (!isRegisteredKeyType(what.getType()) || !canStoreNestedCell(what)) {
-            return false;
-        }
         // Advertise only cells that can currently accept this key. This lets key-type-aware
         // routers skip a full cell and continue with the next Loop Storage Cell.
         return insert(what, 1, Actionable.SIMULATE, source) == 1;
@@ -273,7 +298,7 @@ public final class LoopStorageCellInventory implements StorageCell {
         long currentAmount = storedAmounts.getLong(what);
         long extracted = Math.min(amount, currentAmount);
         if (extracted > 0 && mode == Actionable.MODULATE) {
-            if (excess.containsKey(what)) {
+            if (!excess.isEmpty() && excess.containsKey(what)) {
                 setExact(what, exactAmount(what).subtract(BigInteger.valueOf(extracted)));
                 saveChanges();
                 return extracted;
@@ -364,9 +389,13 @@ public final class LoopStorageCellInventory implements StorageCell {
 
     private void saveChanges() {
         dirty = true;
-        persist();
-        if (host != null) {
+        if (host != null && !portable) {
             host.saveChanges();
+        } else {
+            persist();
+            if (host != null) {
+                host.saveChanges();
+            }
         }
     }
 

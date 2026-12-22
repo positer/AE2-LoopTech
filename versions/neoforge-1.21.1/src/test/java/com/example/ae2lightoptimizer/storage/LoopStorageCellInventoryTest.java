@@ -25,5 +25,12 @@ class LoopStorageCellInventoryTest {
         assertTrue(!source.contains("high - low + 1"));
         assertTrue(source.contains("boolean isPreferredStorageFor"));
         assertTrue(source.contains("insert(what, 1, Actionable.SIMULATE, source) == 1"));
+        assertTrue(source.contains("host != null && !portable"));
+        assertTrue(source.contains("amount <= Long.MAX_VALUE - currentLong"));
+        assertTrue(source.contains("lastAllowedNestedKey"));
+        int prefStart = source.indexOf("boolean isPreferredStorageFor");
+        int prefEnd = source.indexOf("private long findMaximumInsert", prefStart);
+        assertTrue(prefStart >= 0 && prefEnd > prefStart);
+        assertTrue(!source.substring(prefStart, prefEnd).contains("canStoreNestedCell"));
     }
 }

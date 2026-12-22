@@ -79,6 +79,10 @@ class LoopStorageCellContractTest {
         assertFalse(handler.contains("loop_storage_cell.types_unlimited"));
         assertTrue(inventory.contains("boolean isPreferredStorageFor"));
         assertTrue(inventory.contains("insert(what, 1, Actionable.SIMULATE, source) == 1"));
+        assertTrue(inventory.contains("Object2LongOpenHashMap"));
+        assertTrue(inventory.contains("saveProvider != null && !portable"));
+        assertTrue(inventory.contains("amount <= Long.MAX_VALUE - currentLong"));
+        assertTrue(inventory.contains("lastAllowedNestedKey"));
     }
 
     @Test
