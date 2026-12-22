@@ -304,8 +304,10 @@ public final class FactoryEditorScreen extends AEBaseScreen<FactoryEditorMenu> {
         if (event.button() == GLFW.GLFW_MOUSE_BUTTON_RIGHT && event.x() >= leftPos + 256 && event.x() < leftPos + 276 && event.y() >= topPos + 5 && event.y() < topPos + 25) return openVisualEditor();
         if (blocksMode && blocks != null) {
             int lx = (int) Math.floor(event.x() - leftPos), ly = (int) Math.floor(event.y() - topPos);
-            if (lx >= 8 && lx <= 354 && ly >= 30 && ly <= 125) {
-                if (event.button() == 0 && !blocks.pressPalette(lx, ly)) blocks.click(lx, ly);
+            if (lx < 8 || lx > 354 || ly < 30 || ly > 125) blocks.cancelGesture();
+            else {
+                if (event.button() == 0) blocks.press(lx, ly);
+                else blocks.cancelGesture();
                 return true;
             }
         }
@@ -314,14 +316,14 @@ public final class FactoryEditorScreen extends AEBaseScreen<FactoryEditorMenu> {
     }
 
     @Override public boolean mouseReleased(net.minecraft.client.input.MouseButtonEvent event) {
-        if (blocksMode && blocks != null && event.button() == 0 && blocks.releasePalette(
+        if (blocksMode && blocks != null && event.button() == 0 && blocks.release(
                 (int) Math.floor(event.x() - leftPos), (int) Math.floor(event.y() - topPos))) return true;
         if (event.button() == resourceClickButton) { resourceClickButton = -1; return true; }
         return super.mouseReleased(event);
     }
 
     @Override public boolean mouseDragged(net.minecraft.client.input.MouseButtonEvent event, double dx, double dy) {
-        if (blocksMode && blocks != null && event.button() == 0 && blocks.dragPalette(
+        if (blocksMode && blocks != null && event.button() == 0 && blocks.drag(
                 (int) Math.floor(event.x() - leftPos), (int) Math.floor(event.y() - topPos))) return true;
         if (event.button() == resourceClickButton) return true;
         return super.mouseDragged(event, dx, dy);

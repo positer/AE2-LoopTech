@@ -304,8 +304,10 @@ public final class FactoryEditorScreen extends AEBaseScreen<FactoryEditorMenu> {
         if (button == GLFW.GLFW_MOUSE_BUTTON_RIGHT && mouseX >= leftPos + 256 && mouseX < leftPos + 276 && mouseY >= topPos + 5 && mouseY < topPos + 25) return openVisualEditor();
         if (blocksMode && blocks != null) {
             int lx = (int) Math.floor(mouseX - leftPos), ly = (int) Math.floor(mouseY - topPos);
-            if (lx >= 8 && lx <= 354 && ly >= 30 && ly <= 125) {
-                if (button == 0 && !blocks.pressPalette(lx, ly)) blocks.click(lx, ly);
+            if (lx < 8 || lx > 354 || ly < 30 || ly > 125) blocks.cancelGesture();
+            else {
+                if (button == 0) blocks.press(lx, ly);
+                else blocks.cancelGesture();
                 return true;
             }
         }
@@ -314,14 +316,14 @@ public final class FactoryEditorScreen extends AEBaseScreen<FactoryEditorMenu> {
     }
 
     @Override public boolean mouseReleased(double mouseX, double mouseY, int button) {
-        if (blocksMode && blocks != null && button == 0 && blocks.releasePalette(
+        if (blocksMode && blocks != null && button == 0 && blocks.release(
                 (int) Math.floor(mouseX - leftPos), (int) Math.floor(mouseY - topPos))) return true;
         if (button == resourceClickButton) { resourceClickButton = -1; return true; }
         return super.mouseReleased(mouseX, mouseY, button);
     }
 
     @Override public boolean mouseDragged(double mouseX, double mouseY, int button, double dx, double dy) {
-        if (blocksMode && blocks != null && button == 0 && blocks.dragPalette(
+        if (blocksMode && blocks != null && button == 0 && blocks.drag(
                 (int) Math.floor(mouseX - leftPos), (int) Math.floor(mouseY - topPos))) return true;
         if (button == resourceClickButton) return true;
         return super.mouseDragged(mouseX, mouseY, button, dx, dy);

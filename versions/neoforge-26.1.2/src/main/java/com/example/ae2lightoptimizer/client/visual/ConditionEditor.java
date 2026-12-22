@@ -325,6 +325,31 @@ public final class ConditionEditor {
         return false;
     }
 
+    /** A tree swap is a draft edit. Prevent cycles and type errors before offering a drop. */
+    public boolean canSwap(String first, String second) {
+        if (first == null || second == null || first.equals(second)
+                || first.startsWith(second + ".") || second.startsWith(first + ".")) return false;
+        Node a = at(root, first), b = at(root, second);
+        if (a == null || b == null) return false;
+        if (a.isSelector() || b.isSelector()) return a.isSelector() && b.isSelector();
+        return acceptsOperand(first, b) && acceptsOperand(second, a);
+    }
+
+    private boolean acceptsOperand(String path, Node candidate) {
+        Node parent = parentOf(root, path);
+        if (parent == null) return false;
+        return parent instanceof Compare ? isScalar(candidate) || candidate instanceof Hole h && h.holeKind == Kind.SCALAR
+                : isBoolean(candidate);
+    }
+
+    public boolean swap(String first, String second) {
+        if (!canSwap(first, second)) return false;
+        Node next = deepRoot();
+        Node a = at(next, first), b = at(next, second);
+        if (!setAt(next, first, b.copy()) || !setAt(next, second, a)) return false;
+        return commit(next, second);
+    }
+
     public boolean moveSelected(int delta) {
         if (delta == 0) return false;
         Node parent = parentOf(root, selected); if (!(parent instanceof SelectorMany many)) return false;

@@ -29,6 +29,8 @@ import com.example.ae2lightoptimizer.client.visual.VisualExpression;
 import com.example.ae2lightoptimizer.client.visual.VisualExpressionLayout;
 import com.example.ae2lightoptimizer.client.visual.VisualFamilies;
 import com.example.ae2lightoptimizer.client.visual.VisualSelector;
+import com.example.ae2lightoptimizer.client.visual.BlockGesture;
+import com.example.ae2lightoptimizer.client.visual.VisualDocument.Drop;
 import com.example.ae2lightoptimizer.client.visual.VisualUiTheme;
 import com.example.ae2lightoptimizer.factory.FactoryCompiler;
 import com.example.ae2lightoptimizer.factory.FactoryEditorMenu;
@@ -97,6 +99,8 @@ public final class FactoryVisualScreen extends Screen {
     private AE2Button rawReparseButton, undoButton, redoButton, saveButton;
 
     private String selectedId;
+    private final BlockGesture<String> blockGesture = new BlockGesture<>();
+    private boolean selectionOnly;
     private Component statusMessage;
     private boolean statusError;
     private String localError;
@@ -158,6 +162,8 @@ public final class FactoryVisualScreen extends Screen {
 
     /* Condition block editor (staged AST; source is only patched on confirm). */
     private boolean exprOpen;
+    private boolean exprOverview;
+    private final BlockGesture<String> operandGesture = new BlockGesture<>();
     private String exprNodeId = "", exprDocPath = "", exprSelected = "root", exprMessage = "";
     private boolean exprMessageError;
     private VisualAst.Dialect exprDialect = VisualAst.Dialect.NATIVE;
@@ -206,6 +212,8 @@ public final class FactoryVisualScreen extends Screen {
     private List<PaletteRow> paletteRows = List.of();
     private record WRow(Node node, int kind, int depth, int y, int h, String label, String summary, boolean selectable) {}
     private List<WRow> workspaceRows = List.of();
+    private record InlineField(String id, String path, Rect2i bounds) {}
+    private final List<InlineField> inlineFields = new ArrayList<>();
     private record HitAction(String action, String arg, Rect2i area) {}
 
     private static final int R_LABEL = 0, R_EDIT = 1, R_STEPPER = 2, R_CHECK = 3, R_DROPDOWN = 4, R_PREVIEW = 5,
@@ -261,6 +269,7 @@ public final class FactoryVisualScreen extends Screen {
         if (rawMode || doc == null) return false;
         if (nodeId != null && doc.findNode(nodeId) == null) return false;
         selectedId = nodeId;
+        selectionOnly = false;
         inspectorScroll = 0;
         rebuildInspectorWidgets();
         return true;
@@ -496,6 +505,8 @@ public final class FactoryVisualScreen extends Screen {
      * as one undoable document edit while it is closed.
      */
     public boolean applyExternalItemDrop(String slotKey, String itemId) {
+        operandGesture.cancel();
+        blockGesture.cancel();
         if (rawMode || doc == null || !doc.parsed()) {
             setStatus(tr("status.drop_rejected_no_slot"), true);
             return false;
@@ -553,6 +564,8 @@ public final class FactoryVisualScreen extends Screen {
     @Override public boolean isPauseScreen() { return false; }
 
     @Override protected void init() {
+        operandGesture.cancel();
+        blockGesture.cancel();
         removeInspectorBoxes();
         removeExprBoxes();
         rawEditor = null;
@@ -883,6 +896,7 @@ public final class FactoryVisualScreen extends Screen {
     }
 
     private void afterHistoryChange() {
+        blockGesture.cancel();
         if (doc == null) return;
         if (selectedId != null && doc.findNode(selectedId) == null) selectedId = null;
         closeOverlays();
@@ -1013,7 +1027,7 @@ public final class FactoryVisualScreen extends Screen {
             state.lastMs = now;
         }
         // Workspace inline resource previews also pause rotation on hover (same per-slot timer as inspector rows).
-        if (!exprOpen && !rawMode && doc != null && !(compact && selectedId != null)) {
+        if (!exprOpen && !rawMode && doc != null && !inspectorOverlay()) {
             flattenWorkspace();
             int viewTop = workY + 14, viewBottom = workspaceViewBottom();
             Rect2i viewport = rect(workX + 1, viewTop, workW - 2, Math.max(0, viewBottom - viewTop));
@@ -1090,8 +1104,9 @@ public final class FactoryVisualScreen extends Screen {
                 drawPalette(graphics, mouseX, mouseY);
                 if (rawMode) drawRawMode(graphics);
                 else {
-                    boolean overlayInspector = compact && doc != null && selectedId != null && doc.findNode(selectedId) != null;
-                    drawWorkspace(graphics, mouseX, mouseY);
+                    boolean overlayInspector = inspectorOverlay();
+                    // Items render above flat widgets on 1.21. Skip the hidden layer behind the compact inspector.
+                if (!overlayInspector) drawWorkspace(graphics, mouseX, mouseY);
                     if (!compact || overlayInspector) drawInspector(graphics, mouseX, mouseY);
                 }
             }
@@ -1344,7 +1359,7 @@ public final class FactoryVisualScreen extends Screen {
     }
 
     /** Compact, unselected workspace reserves one independent row at the bottom for onboarding guidance. */
-    private boolean workspaceGuideVisible() { return compact && selectedId == null && !exprOpen; }
+    private boolean workspaceGuideVisible() { return compact && !inspectorOverlay() && !exprOpen; }
     private int workspaceViewBottom() { return workY + workH - (workspaceGuideVisible() ? 24 : 2); }
 
     private int flattenItems(List<Node> items, List<WRow> rows, int depth, int y) {
@@ -1425,6 +1440,7 @@ public final class FactoryVisualScreen extends Screen {
     }
 
     private void drawWorkspace(GuiGraphics graphics, int mouseX, int mouseY) {
+        inlineFields.clear();
         workspaceHoverRaw = null;
         VisualUiTheme.drawAeWell(graphics, workX, workY, workW, workH, VisualUiTheme.CANVAS_BG);
         VisualUiTheme.drawCanvasGrid(graphics, workX + 2, workY + 2, workW - 4, workH - 4);
@@ -1474,6 +1490,7 @@ public final class FactoryVisualScreen extends Screen {
             }
             VisualUiTheme.drawJoint(graphics, axis, boundary, blockTone(row.node()).fill);
         }
+        drawReorder(graphics, mouseX, mouseY);
         if (mainDragging && mainDragSnapRect != null) {
             int sx = mainDragSnapRect.getX(), sy = mainDragSnapRect.getY(), sw = mainDragSnapRect.getWidth(), sh = mainDragSnapRect.getHeight();
             graphics.fill(sx, sy, sx + sw, sy + sh, 0x444B84D4);
@@ -1491,7 +1508,13 @@ public final class FactoryVisualScreen extends Screen {
             graphics.fill(workX + 2, gy, workX + workW - 2, gy + 1, VisualUiTheme.TONE_CONTROL.ink);
             centered(graphics, font.plainSubstrByWidth(trs("workspace.guide"), workW - 10), workX + workW / 2, gy + 4, 0xFFEDE2CC);
         }
-        if (mainDragging && mainDragType != null) {
+        if (blockGesture.held()) {
+            Drop drop = workspaceDrop(blockGesture.id(), workspaceRowAt(mouseX, mouseY), mouseY);
+            String key = !blockGesture.dragging() ? "move.held" : drop == null ? "move.cancel"
+                    : drop == Drop.SWAP ? "move.swap" : "move.insert";
+            drawHoverTip(graphics, Component.translatable("gui.ae2lpt.factory.quick." + key).getString(),
+                    mouseX, mouseY + 8, Math.min(canvasRight - 8, 230));
+        } else if (mainDragging && mainDragType != null) {
             drawHoverTip(graphics, trs("palette.tip." + mainDragType), (int) mainDragMouseX, (int) mainDragMouseY + 10, Math.min(canvasRight - 8, 230));
         } else if (workspaceHoverRaw != null && !workspaceHoverRaw.isEmpty() && !exprOpen && getFocused() == null) {
             drawHoverTip(graphics, workspaceHoverRaw, mouseX, mouseY, Math.min(workW - 8, 230));
@@ -1624,13 +1647,16 @@ public final class FactoryVisualScreen extends Screen {
                 int aw = Math.min(ix - tx - 16, Math.max(17, font.width(amount) + 7));
                 if (t.must && font.width(amount) > aw - 5 && t.amount != null) amount = t.amount;
                 int fillColor = t.must ? tone.ink : VisualUiTheme.AE_SLOT_BG;
+                inlineFields.add(new InlineField(t.id, "amount", rect(tx, y + 2, aw, 12)));
                 VisualUiTheme.drawGaugePill(g, tx, y + 2, aw, 12, fillColor, tone.ink, false);
                 centered(g, fit(amount, aw - 5), tx + aw / 2, y + 4, t.must ? 0xFFFFFFFF : VisualUiTheme.INK_TEXT);
                 tx += aw + 3;
             }
             if (ix > tx + 8) {
                 String dest = t.dest == null ? "" : t.dest;
-                g.drawString(font, fit(dest, ix - tx - 3), tx, y + 4, VisualUiTheme.INK_TEXT, false);
+                String label = fit(dest, ix - tx - 3);
+                inlineFields.add(new InlineField(t.id, "dest", rect(tx, y + 2, font.width(label), 12)));
+                g.drawString(font, label, tx, y + 4, VisualUiTheme.INK_TEXT, false);
             }
             return;
         }
@@ -1688,8 +1714,7 @@ public final class FactoryVisualScreen extends Screen {
         int x = inspX + 4;
         int[] y = {0};
         java.util.function.Consumer<IRow> add = r -> { r.x = x; r.w = innerW; r.y = y[0]; y[0] += r.h; rows.add(r); };
-        Node node = selectedId == null ? null : doc.findNode(selectedId);
-        add.accept(header(trs("inspector.title")));
+        Node node = selectionOnly || selectedId == null ? null : doc.findNode(selectedId);
         if (node == null) {
             add.accept(note(trs("inspector.none")));
             inspectorContentHeight = y[0];
@@ -1841,7 +1866,7 @@ public final class FactoryVisualScreen extends Screen {
 
     private void refreshWorkspaceSlotGeometry() {
         if (rawMode || doc == null || font == null || exprOpen) return;
-        if (compact && selectedId != null) return; // inspector overlay covers the workspace
+        if (inspectorOverlay()) return; // inspector overlay covers the workspace
         flattenWorkspace();
         int viewTop = workY + 14, viewBottom = workspaceViewBottom();
         Rect2i viewport = rect(workX + 1, viewTop, workW - 2, Math.max(0, viewBottom - viewTop));
@@ -1978,6 +2003,10 @@ public final class FactoryVisualScreen extends Screen {
     private void drawInspector(GuiGraphics graphics, int mouseX, int mouseY) {
         VisualUiTheme.drawAePanel(graphics, inspX, inspY, inspW, inspH, VisualUiTheme.AE_PANEL);
         String title = trs("inspector.title");
+        if (inspectorOverlay()) {
+            String back = trs("inspector.overview");
+            graphics.drawString(font, back, inspX + inspW - 5 - font.width(back), inspY + 5, VisualUiTheme.INK_MUTED, false);
+        }
         graphics.drawString(font, font.plainSubstrByWidth(title, inspW - 8), inspX + 5, inspY + 5, VisualUiTheme.INK_TEXT, false);
         graphics.fill(inspX + 4, inspY + 15, inspX + inspW - 4, inspY + 16, VisualUiTheme.AE_SH);
         graphics.fill(inspX + 4, inspY + 16, inspX + inspW - 4, inspY + 17, VisualUiTheme.AE_HI_SOFT);
@@ -2349,6 +2378,7 @@ public final class FactoryVisualScreen extends Screen {
         removeExprBoxes();
         closeSearchWidget();
         dropdownOpen = false; contextOpen = false;
+        exprOverview = true;
         exprOpen = true; exprNodeId = nodeId; exprDocPath = p; exprDialect = dialect; exprRoot = root;
         exprSelected = "root"; exprScroll = 0; exprMessage = ""; exprMessageError = false;
         // Drop any hovered widget tooltip/focus from the underlying page so nothing leaks over the modal.
@@ -2374,6 +2404,7 @@ public final class FactoryVisualScreen extends Screen {
     }
 
     private void closeExpression() {
+        operandGesture.cancel();
         removeExprBoxes();
         if (exprOpen) {
             String prefix = exprNodeId + "/" + exprDocPath + "#";
@@ -2395,6 +2426,7 @@ public final class FactoryVisualScreen extends Screen {
 
     private void exprRestore(ExprSnapshot snap) {
         exprRoot = snap.root().copy();
+        exprOverview = false;
         exprSelected = snap.selected();
         exprMessage = ""; exprMessageError = false;
         rebuildExprWidgets();
@@ -2522,6 +2554,7 @@ public final class FactoryVisualScreen extends Screen {
             }
         }
         if (target == null) return false;
+        exprOverview = false;
         exprSelected = full;
         exprMessage = ""; exprMessageError = false;
         rebuildExprWidgets();
@@ -3179,7 +3212,7 @@ public final class FactoryVisualScreen extends Screen {
         // Property editors for the selected block.
         VisualExpression.Target target = VisualExpression.resolve(exprRoot, exprSelected);
         exprPropBinding = "";
-        if (target == null) return;
+        if (exprOverview || target == null) return;
         int propX = exprPropArea.getX() + 2, propY = exprPropArea.getY() + 2, propW = exprPropArea.getWidth() - 4;
         if (target.sel instanceof VisualExpression.SelLeaf leaf) {
             exprPropBinding = "leaf";
@@ -3335,6 +3368,7 @@ public final class FactoryVisualScreen extends Screen {
             if (by + b.h() < exprTreeView.getY() || by > exprTreeView.getY() + exprTreeView.getHeight()) continue;
             drawExprBox(graphics, b, bx, by, mouseX, mouseY);
         }
+        drawOperandDrag(graphics, mouseX, mouseY);
         graphics.disableScissor();
         int contentH = exprLayout == null ? 0 : exprLayout.height;
         int viewH = exprTreeView.getHeight() - 4;
@@ -3359,10 +3393,17 @@ public final class FactoryVisualScreen extends Screen {
             graphics.drawString(font, font.plainSubstrByWidth(hit.label(), hit.area().getWidth() - 6), hit.area().getX() + 3, hit.area().getY() + 3, VisualUiTheme.INK_TEXT, false);
         }
         String note = exprMessage != null && !exprMessage.isEmpty() ? exprMessage : propNote();
+        if (operandGesture.held()) {
+            ExprHit target = operandAt(mouseX, mouseY);
+            boolean swap = target != null && VisualExpression.canSwap(exprRoot, operandGesture.id(), target.arg());
+            String key = !operandGesture.dragging() ? "operand" : swap ? "swap" : "cancel";
+            note = Component.translatable("gui.ae2lpt.factory.quick.move." + key).getString();
+        }
         int noteY = "sfm_compare".equals(exprPropBinding) ? exprPropArea.getY() + 43
                 : (exprPropBinding.isEmpty() ? exprPropArea.getY() + 13 : exprPropArea.getY() + 30);
         int maxLines = "sfm_compare".equals(exprPropBinding) ? 1 : (exprPropBinding.isEmpty() ? 4 : 2);
-        drawWrapped(graphics, note, exprPropArea.getX() + 4, noteY, exprPropArea.getWidth() - 8, maxLines, exprMessageError ? VisualUiTheme.INK_ERR : VisualUiTheme.INK_MUTED);
+        drawWrapped(graphics, note, exprPropArea.getX() + 4, noteY, exprPropArea.getWidth() - 8, maxLines,
+                operandGesture.held() ? VisualUiTheme.INK_TEXT : exprMessageError ? VisualUiTheme.INK_ERR : VisualUiTheme.INK_MUTED);
         for (ExprHit hit : exprHits) {
             if (hit.kind().equals("expr_palette") && inside(hit.area(), mouseX, mouseY))
                 drawHoverTip(graphics, trs("expr.block.tip." + hit.arg()), mouseX, mouseY, Math.min(exprPanel.getWidth() - 8, 280));
@@ -3401,7 +3442,7 @@ public final class FactoryVisualScreen extends Screen {
 
     private void drawExprBox(GuiGraphics g, VisualExpressionLayout.Box b, int x, int y, int mouseX, int mouseY) {
         int w = b.w(), h = b.h();
-        boolean selected = exprSelected.equals(b.path()) || exprSelected.equals(b.targetPath());
+        boolean selected = !exprOverview && (exprSelected.equals(b.path()) || exprSelected.equals(b.targetPath()));
         boolean hover = inside(exprTreeView, mouseX, mouseY) && inside(rect(x, y, w, h), mouseX, mouseY) && !exprDragging;
         boolean drop = exprDragging && b.dropTarget() && (b.path().equals(exprDragTargetPath) || b.targetPath().equals(exprDragTargetPath));
         VisualExpressionLayout.Shape shape = b.shape();
@@ -3535,6 +3576,7 @@ public final class FactoryVisualScreen extends Screen {
     }
 
     private String propNote() {
+        if (exprOverview) return trs("expr.prop.hint");
         VisualExpression.Target target = exprRoot == null ? null : VisualExpression.resolve(exprRoot, exprSelected);
         if (target == null) return trs("expr.prop.hint");
         if (target.sel instanceof VisualExpression.SelLeaf leaf) {
@@ -3549,10 +3591,81 @@ public final class FactoryVisualScreen extends Screen {
         return trs("expr.prop.hint");
     }
 
+    /** Tree parents are drawn before their children. Pick the innermost visible operand. */
+    private ExprHit operandAt(double mx, double my) {
+        for (int i = exprHits.size() - 1; i >= 0; i--) {
+            ExprHit hit = exprHits.get(i);
+            if (hit.kind().equals("row") && inside(hit.area(), mx, my)) return hit;
+        }
+        return null;
+    }
+
+    private void releaseOperand(double mx, double my) {
+        refreshExpressionGeometry();
+        ExprHit hit = operandAt(mx, my);
+        String from = operandGesture.id(), to = hit == null ? null : hit.arg();
+        switch (operandGesture.release(mx, my, to)) {
+            case TOGGLE -> {
+                exprOverview = !exprOverview && from.equals(exprSelected);
+                exprSelected = exprOverview ? "root" : from;
+                exprMessage = "";
+                exprMessageError = false;
+                rebuildExprWidgets();
+            }
+            case EDIT -> {
+                if (!expressionSelect(from)) return;
+                if (!exprBoxes.isEmpty()) {
+                    EditBox box = exprBoxes.getFirst();
+                    setFocused(box);
+                    box.setCursorPosition(box.getValue().length());
+                    box.setHighlightPos(0);
+                }
+            }
+            case DROP -> {
+                var next = VisualExpression.swap(exprRoot, from, to);
+                if (next == null) return;
+                exprPushUndo();
+                exprRoot = next;
+                expressionSelect(to);
+            }
+            case NONE -> { }
+        }
+    }
+
+    private void drawOperandDrag(GuiGraphics graphics, int mx, int my) {
+        if (!operandGesture.held()) return;
+        String from = operandGesture.id();
+        for (ExprHit hit : exprHits) {
+            if (!hit.kind().equals("row") || !from.equals(hit.arg())) continue;
+            Rect2i r = hit.area();
+            VisualUiTheme.outline(graphics, r.getX(), r.getY(), r.getWidth(), r.getHeight(), 0xFFFFDC79);
+            break;
+        }
+        if (!operandGesture.dragging()) return;
+        ExprHit target = operandAt(mx, my);
+        if (target != null && VisualExpression.canSwap(exprRoot, from, target.arg())) {
+            Rect2i r = target.area();
+            VisualUiTheme.drawReorderTarget(graphics, r.getX(), r.getY(), r.getWidth(), r.getHeight(), Drop.SWAP);
+        }
+    }
+
     private boolean handleExpressionClick(double mouseX, double mouseY, int button) {
         if (button != 0) return true;
         refreshExpressionGeometry();
         positionExprBoxes();
+        if (inside(exprTreeView, mouseX, mouseY)) {
+            ExprHit row = operandAt(mouseX, mouseY);
+            if (row != null) operandGesture.press(row.arg(), mouseX, mouseY);
+            else {
+                operandGesture.cancel();
+                exprOverview = true;
+                exprSelected = "root";
+                rebuildExprWidgets();
+            }
+            return true;
+        }
+        operandGesture.cancel();
+        exprOverview = false;
         // EditBox clicks go through normal widget routing first when over a box.
         for (EditBox box : exprBoxes) {
             if (box.visible && inside(rect(box.getX(), box.getY(), box.getWidth(), box.getHeight()), mouseX, mouseY)) {
@@ -3570,7 +3683,6 @@ public final class FactoryVisualScreen extends Screen {
                     exprDragging = false; exprDragTargetPath = null; exprDragMode = null;
                     return true;
                 }
-                case "row" -> { expressionSelect(hit.arg()); return true; }
                 case "expr_search" -> {
                     VisualExpression.Target target = VisualExpression.resolve(exprRoot, exprSelected);
                     if (target != null && target.sel instanceof VisualExpression.SelLeaf) openSearchForSlot(exprSlotKeyOf(target));
@@ -3606,8 +3718,102 @@ public final class FactoryVisualScreen extends Screen {
 
     /* ---------------- Input ---------------- */
 
+    private boolean inspectorOverlay() {
+        return compact && !selectionOnly && selectedId != null && doc != null && doc.findNode(selectedId) != null;
+    }
+
+    private Drop workspaceDrop(String id, WRow row, double my) {
+        if (row == null || row.kind() != 0) return null;
+        Drop drop = Drop.at(my, workY + 14 + row.y() - workspaceScroll, row.h());
+        return doc.canReorder(id, row.node().id, drop) ? drop : null;
+    }
+
+    private void drawReorder(GuiGraphics g, int mx, int my) {
+        if (!blockGesture.held()) return;
+        String id = blockGesture.id();
+        for (WRow row : workspaceRows) {
+            if (row.kind() != 0 || !id.equals(row.node().id)) continue;
+            int[] box = workspaceGeom(row, workY + 14);
+            VisualUiTheme.outline(g, box[0], box[1], box[2], row.h(), 0xFFFFDC79);
+            break;
+        }
+        if (!blockGesture.dragging()) return;
+        WRow target = workspaceRowAt(mx, my);
+        Drop drop = workspaceDrop(id, target, my);
+        if (drop == null) return;
+        int[] box = workspaceGeom(target, workY + 14);
+        int height = target.h();
+        if (drop == Drop.AFTER) {
+            for (WRow row : workspaceRows) {
+                if (row.node() == target.node() && row.kind() == 1) height = row.y() + row.h() - target.y();
+            }
+        }
+        VisualUiTheme.drawReorderTarget(g, box[0], box[1], box[2], height, drop);
+    }
+
+    private void releaseBlock(double mx, double my) {
+        String id = blockGesture.id();
+        WRow row = workspaceRowAt(mx, my);
+        switch (blockGesture.release(mx, my, row == null ? null : row.node().id)) {
+            case TOGGLE -> {
+                selectedId = id.equals(selectedId) ? null : id;
+                selectionOnly = selectedId != null;
+                inspectorScroll = 0;
+                rebuildInspectorWidgets();
+            }
+            case EDIT -> {
+                if (!selectNode(id)) return;
+                Node node = row.node();
+                if (node instanceof NativeIf || node instanceof NativeWhile) {
+                    openExpressionEditor(id, "condition");
+                } else if (node instanceof SfmIf sfm && !sfm.branches.isEmpty()) {
+                    int branch = 0;
+                    for (WRow candidate : workspaceRows) {
+                        if (candidate == row) break;
+                        if (candidate.node() == node && candidate.kind() != 1 && candidate.selectable()) branch++;
+                    }
+                    openExpressionEditor(id, "cond[" + Math.min(branch, sfm.branches.size() - 1) + "]");
+                } else {
+                    String preferred = "selector";
+                    for (InlineField field : inlineFields) {
+                        if (id.equals(field.id()) && inside(field.bounds(), mx, my)) { preferred = field.path(); break; }
+                    }
+                    EditBox first = null;
+                    for (EditBox box : inspectorBoxes) {
+                        if (!box.visible) continue;
+                        if (first == null) first = box;
+                        if (boxBindings.get(box).path().endsWith(preferred)) { first = box; break; }
+                    }
+                    if (first != null) {
+                        setFocused(first);
+                        first.setCursorPosition(first.getValue().length());
+                        first.setHighlightPos(0);
+                    }
+                }
+            }
+            case DROP -> {
+                Drop drop = workspaceDrop(id, row, my);
+                if (drop == null) return;
+                if (!doc.reorder(id, row.node().id, drop)) {
+                    setStatus(tr("status.action_failed"), true);
+                    return;
+                }
+                selectedId = id;
+                selectionOnly = true;
+                pendingSave = false;
+                afterMutation(true);
+                setStatus(tr("status.moved"), false);
+            }
+            case NONE -> { }
+        }
+    }
+
     @Override public boolean mouseClicked(double actualX, double actualY, int button) {
         double mouseX = vx(actualX), mouseY = vy(actualY);
+        if (button != 0 || exprOpen || searchOpen || dropdownOpen || contextOpen || rawMode
+                || !inside(rect(workX, workY + 14, workW, workspaceViewBottom() - workY - 14), mouseX, mouseY)) {
+            blockGesture.cancel();
+        }
         if (searchOpen) return handleSearchClick(mouseX, mouseY, button);
         if (exprOpen) return handleExpressionClick(mouseX, mouseY, button);
         if (dropdownOpen) return handleDropdownClick(mouseX, mouseY);
@@ -3632,9 +3838,10 @@ public final class FactoryVisualScreen extends Screen {
             return true;
         }
         refreshRowGeometry();
-        boolean compactOverlay = compact && doc != null && selectedId != null && doc.findNode(selectedId) != null;
+        boolean compactOverlay = inspectorOverlay();
         if (compactOverlay) {
             if (inside(rect(inspX, inspY, inspW, inspH), mouseX, mouseY)) {
+                if (button == 0 && mouseY < inspY + 17) { selectNode(null); return true; }
                 if (handleInspectorClick(mouseX, mouseY, button)) return true;
                 return super.mouseClicked(mouseX, mouseY, button);
             }
@@ -3646,6 +3853,7 @@ public final class FactoryVisualScreen extends Screen {
         }
         WRow wrow = workspaceRowAt(mouseX, mouseY);
         if (button == 1 && wrow != null) {
+            selectionOnly = true;
             selectedId = wrow.node().id;
             inspectorScroll = 0;
             rebuildInspectorWidgets();
@@ -3654,12 +3862,10 @@ public final class FactoryVisualScreen extends Screen {
         }
         if (button == 0 && inside(rect(workX, workY + 14, workW, workH - 14), mouseX, mouseY)) {
             if (wrow != null) {
-                if (!wrow.node().id.equals(selectedId)) { selectedId = wrow.node().id; inspectorScroll = 0; rebuildInspectorWidgets(); }
-                else { selectedId = wrow.node().id; }
-            } else if (workspaceRows.isEmpty()) {
-                // consume empty workspace clicks
-            } else if (!compact) {
-                if (selectedId != null) { selectedId = null; inspectorScroll = 0; rebuildInspectorWidgets(); }
+                blockGesture.press(wrow.node().id, mouseX, mouseY);
+            } else {
+                blockGesture.cancel();
+                selectNode(null);
             }
             return true;
         }
@@ -3671,6 +3877,8 @@ public final class FactoryVisualScreen extends Screen {
 
     @Override public boolean mouseReleased(double actualX, double actualY, int button) {
         double mx = vx(actualX), my = vy(actualY);
+        if (button == 0 && exprOpen && operandGesture.active()) { releaseOperand(mx, my); return true; }
+        if (button == 0 && blockGesture.active()) { releaseBlock(mx, my); return true; }
         if (exprOpen && exprDragType != null && button == 0) {
             String type = exprDragType;
             boolean dragged = exprDragging;
@@ -3702,6 +3910,8 @@ public final class FactoryVisualScreen extends Screen {
 
     @Override public boolean mouseDragged(double actualX, double actualY, int button, double dx, double dy) {
         double mx = vx(actualX), my = vy(actualY);
+        if (button == 0 && exprOpen && operandGesture.active()) { operandGesture.move(mx, my); return true; }
+        if (button == 0 && blockGesture.active()) { blockGesture.move(mx, my); return true; }
         if (exprOpen && exprDragType != null && button == 0) {
             if (!exprDragging && (Math.abs(mx - exprDragStartX) > 3 || Math.abs(my - exprDragStartY) > 3)) exprDragging = true;
             if (exprDragging) {
@@ -3980,6 +4190,8 @@ public final class FactoryVisualScreen extends Screen {
     }
 
     @Override public boolean mouseScrolled(double actualX, double actualY, double scrollX, double scrollY) {
+        if (!operandGesture.dragging()) operandGesture.cancel();
+        if (!blockGesture.dragging()) blockGesture.cancel();
         double mouseX = vx(actualX), mouseY = vy(actualY);
         if (searchOpen) {
             int rowH = 18, visible = Math.max(1, searchListRect.getHeight() / rowH);
@@ -3999,7 +4211,7 @@ public final class FactoryVisualScreen extends Screen {
             paletteScroll = Math.max(0, paletteScroll - (int) Math.signum(scrollY) * 16);
             return true;
         }
-        if (inside(rect(workX, workY, workW, workH), mouseX, mouseY)) {
+        if (!inspectorOverlay() && inside(rect(workX, workY, workW, workH), mouseX, mouseY)) {
             workspaceScroll = Math.max(0, workspaceScroll - (int) Math.signum(scrollY) * 18);
             return true;
         }
@@ -4015,16 +4227,25 @@ public final class FactoryVisualScreen extends Screen {
     }
 
     @Override public boolean keyPressed(int keyCode, int scanCode, int modifiers) {
-        // Native document history shortcuts (GLFW: Z=90, Y=89, CONTROL=2, SHIFT=1). Leave focused text boxes/tree editor own undo.
-        if ((modifiers & 2) != 0 && !rawMode && doc != null && !exprOpen && !(getFocused() instanceof EditBox)) {
-            if (keyCode == 90) { if ((modifiers & 1) != 0) redoVisual(); else undoVisual(); return true; }
-            if (keyCode == 89) { redoVisual(); return true; }
+        if (operandGesture.active()) { operandGesture.cancel(); return true; }
+        operandGesture.cancel();
+        if (blockGesture.active()) { blockGesture.cancel(); return true; }
+        blockGesture.cancel();
+        // The open condition has its own draft history. Do not mutate the underlying program.
+        if ((modifiers & 2) != 0 && !rawMode && doc != null && !(getFocused() instanceof EditBox)
+                && (keyCode == 90 || keyCode == 89)) {
+            boolean redo = keyCode == 89 || (modifiers & 1) != 0;
+            if (exprOpen) {
+                if (redo) expressionRedo(); else expressionUndo();
+            } else if (redo) redoVisual(); else undoVisual();
+            return true;
         }
         if (keyCode == 256) { // GLFW_KEY_ESCAPE
             if (searchOpen) { closeOverlays(); return true; }
             if (exprOpen) { expressionCancel(); return true; }
             if (dropdownOpen) { dropdownOpen = false; return true; }
             if (contextOpen) { contextOpen = false; return true; }
+            if (inspectorOverlay()) { selectNode(null); return true; }
         }
         if (searchOpen) {
             if (getFocused() != searchBox && searchBox != null) { setFocused(searchBox); searchBox.setFocused(true); }

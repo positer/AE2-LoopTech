@@ -606,6 +606,7 @@ public final class VisualParser {
                     List<SfmToken> resources = clause();
                     result.add(route(token, input, resources, destinations));
                 } else throw error(token.line, "Unknown SFM statement: " + token.text);
+                ((SfmNode) result.getLast()).endLine = tokens.get(cursor - 1).line;
             }
             return result;
         }

@@ -704,13 +704,14 @@ public final class VisualDocument {
         int n = 0; while (n < text.length() && text.charAt(n) == ' ') n++; return n;
     }
     private int blockEndLine(Node n) {
-        if (n instanceof NativeFunc fn) return fn.endLine > 0 ? fn.endLine : (fn.body.isEmpty() ? fn.line : blockEndLine(fn.body.get(fn.body.size() - 1)));
+        if (n instanceof SfmNode sfm && sfm.endLine > 0) return sfm.endLine;
+        if (n instanceof NativeFunc fn) return fn.endLine > fn.line ? fn.endLine : (fn.body.isEmpty() ? fn.line : blockEndLine(fn.body.get(fn.body.size() - 1)));
         if (n instanceof NativeIf nif) {
             if (nif.elseBody != null && !nif.elseBody.isEmpty()) {
                 Node lastElse = nif.elseBody.get(nif.elseBody.size() - 1);
                 return blockEndLine(lastElse);
             }
-            return nif.body.isEmpty() ? nif.line : blockEndLine(nif.body.get(nif.body.size() - 1));
+            return Math.max(nif.elseLine, nif.body.isEmpty() ? nif.line : blockEndLine(nif.body.get(nif.body.size() - 1)));
         }
         if (n instanceof NativeWhile w) return w.body.isEmpty() ? w.line : blockEndLine(w.body.get(w.body.size() - 1));
         if (n instanceof NativeChannel c) return c.body.isEmpty() ? c.line : blockEndLine(c.body.get(c.body.size() - 1));
@@ -1028,6 +1029,105 @@ public final class VisualDocument {
         String next = source.substring(0, s) + source.substring(e);
         commitSplice(next, work, counter[0]);
         return true;
+    }
+
+    /** A drop on the face exchanges two blocks. A seam inserts before or after the entire subtree. */
+    public enum Drop {
+        BEFORE, SWAP, AFTER;
+
+        public static Drop at(double y, int top, int height) {
+            int edge = Math.clamp(height / 4, 2, 5);
+            return y < top + edge ? BEFORE : y >= top + height - edge ? AFTER : SWAP;
+        }
+    }
+
+    private boolean accepts(Locator slot, Node node) {
+        return slot.parent == null ? allowedAtRoot(dialect, node.type()) : allowedInside(dialect, slot.parent, node.type());
+    }
+
+    /** Check the exact pair that will be spliced. An ancestor can never be dropped into itself. */
+    public boolean canReorder(String id, String target, Drop drop) {
+        if (!parsed() || id == null || target == null || id.equals(target) || drop == null) return false;
+        Locator a = locate(root, id), b = locate(root, target);
+        if (a == null || b == null || a.node instanceof SfmName || b.node instanceof SfmName) return false;
+        if (!accepts(b, a.node) || drop == Drop.SWAP && !accepts(a, b.node)) return false;
+        if (a.node.line <= blockEndLine(b.node) && b.node.line <= blockEndLine(a.node)) return false;
+        if (a.siblings == b.siblings && (drop == Drop.BEFORE && a.index + 1 == b.index
+                || drop == Drop.AFTER && a.index == b.index + 1)) return false;
+        return true;
+    }
+
+    /** Transfer the original source slices, including inline comments, in a single undo transaction. */
+    public boolean reorder(String id, String target, Drop drop) {
+        if (!canReorder(id, target, drop)) return false;
+        List<Node> work = copyNodes(root);
+        Locator a = locate(work, id), b = locate(work, target);
+        int first = a.node.line - 1, end = blockEndLine(a.node);
+        int other = b.node.line - 1, otherEnd = blockEndLine(b.node);
+        var lines = new ArrayList<>(java.util.Arrays.asList(source.split("\\r?\\n", -1)));
+        List<String> moved = shiftedBlock(lines, first, end, other);
+        if (drop == Drop.SWAP) {
+            List<String> replaced = shiftedBlock(lines, other, otherEnd, first);
+            // Replace the lower range first, since the blocks may have different heights.
+            if (first < other) {
+                lines.subList(other, otherEnd).clear();
+                lines.addAll(other, moved);
+                lines.subList(first, end).clear();
+                lines.addAll(first, replaced);
+            } else {
+                lines.subList(first, end).clear();
+                lines.addAll(first, replaced);
+                lines.subList(other, otherEnd).clear();
+                lines.addAll(other, moved);
+            }
+            a.siblings.set(a.index, b.node);
+            b.siblings.set(b.index, a.node);
+        } else {
+            int at = drop == Drop.BEFORE ? other : otherEnd;
+            lines.subList(first, end).clear();
+            lines.addAll(at >= end ? at - moved.size() : at, moved);
+            int index = drop == Drop.BEFORE ? b.index : b.index + 1;
+            a.siblings.remove(a.index);
+            if (a.siblings == b.siblings && a.index < index) index--;
+            b.siblings.add(index, a.node);
+        }
+
+        // Preserve the original line separators, including a missing final newline.
+        var text = new StringBuilder(source.length());
+        int pos = 0;
+        for (String line : lines) {
+            text.append(line);
+            int nl = source.indexOf('\n', pos);
+            if (nl < 0) break;
+            if (nl > pos && source.charAt(nl - 1) == '\r') text.append('\r');
+            text.append('\n');
+            pos = nl + 1;
+        }
+        if (text.length() > FactoryCompiler.MAX_SOURCE_LENGTH || source.contentEquals(text)) return false;
+        String next = text.toString();
+        var parsed = VisualParser.parse(next);
+        // A packed SFM line or an implicit else-if can share tokens with a neighbour.
+        // Reject the entire edit unless the parsed program matches the intended tree.
+        if (!parsed.ok() || parsed.dialect() != dialect
+                || !VisualEmitter.emit(dialect, work).equals(VisualEmitter.emit(dialect, parsed.root()))
+                || !assignIds(parsed.root(), idsOf(work))) return false;
+        pushUndo();
+        source = next;
+        root = parsed.root();
+        return true;
+    }
+
+    private static List<String> shiftedBlock(List<String> lines, int first, int end, int target) {
+        var block = new ArrayList<>(lines.subList(first, end));
+        String from = lines.get(first), to = lines.get(target);
+        int oldIndent = from.length() - from.stripLeading().length();
+        int newIndent = to.length() - to.stripLeading().length();
+        if (oldIndent != newIndent) {
+            String prefix = from.substring(0, oldIndent), replacement = to.substring(0, newIndent);
+            block.replaceAll(line -> !line.isBlank() && line.startsWith(prefix)
+                    ? replacement + line.substring(oldIndent) : line);
+        }
+        return block;
     }
 
     /** Swaps two adjacent sibling blocks while preserving the text of both and every line between them. */

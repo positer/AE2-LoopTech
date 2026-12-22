@@ -8,6 +8,8 @@
 
 - `client/FactoryEditorScreen.java` 接入原生样板面板的代码页、积木页和齿轮入口。`client/PrototypeBlocks.java` 负责快捷模板、通用语句、行内输入、拖动落点与撤销。`client/FactoryVisualScreen.java` 处理完整工作区、结构编辑、条件编辑和保存回读。
 - `client/visual/VisualUiTheme.java` 统一材质、图符与不同槽形。`client/FactoryEditorJeiPlugin.java` 向 JEI 提供面板尺寸快照和可接收物品的槽。`factory/FactoryEditorMenu.java` 同步配方上下文和保存结果。
+- 两代的 `client/visual/BlockGesture.java` 统一处理按下、位移、松开与取消。`VisualDocument.reorder` 按源代码行移动语句或整段子树，检查重新解析的结构并保存一次撤销快照。`VisualExpression` 与 `ConditionEditor` 分别负责各代条件操作数互换。`BlockGestureTest` 覆盖手势边界，`VisualReorderTest` 覆盖换位、插入、注释、跨行 SFM 和条件类型。
+- `mixin/LoopCondenserScreenMixin.java` 仅对循环物质聚合器覆盖 AE2 原生模板的 `dialog_title`，沿用机器的默认名或自定义名。由 `ae2lightoptimizer.mixins.json` 的客户端列表加载。
 - 两代的 `client/visual/` 均由 `VisualAst`、`VisualParser`、`VisualDocument`、`VisualEmitter` 维护语法树、解析、编辑与输出。1.21.1 用 `VisualExpression`、`VisualExpressionLayout` 排列条件，用 `client/VisualItemIndex`、`VisualFamilies`、`VisualSelector`、`VisualDropRules` 处理资源族和投放。26.1.2 用 `ConditionExpr`、`ConditionEditor`、`VisualGeometry` 处理表达式和几何，用 `VisualResourceIndex` 查询物品。
 - 界面锚点位于 `src/main/resources/assets/ae2/screens/ae2lightoptimizer_factory_editor.json`，文案在 `assets/ae2lpt/lang/{zh_cn,en_us}.json`。`src/test/java/com/example/ae2lightoptimizer/client/visual/` 与 `src/test/resources/` 保存模型、布局和逻辑用例。
 - 仓库根 `tools/runtime-factory-probe/<版本>/` 的 `VisualEditorAudit` 驱动客户端，`IdInsertionJeiObserver` 和 `ViewerIdInput` 读取真实 JEI 投放位置。探针独立打包。

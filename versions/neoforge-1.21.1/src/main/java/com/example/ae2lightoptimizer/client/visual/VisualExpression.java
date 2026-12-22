@@ -584,6 +584,41 @@ public final class VisualExpression {
         else throw new ExpressionEditException("Block has no resource selector");
     }
 
+    /** Only independent operands of compatible kinds may be exchanged. Never splice a field name. */
+    public static boolean canSwap(Node root, String first, String second) {
+        if (first == null || second == null || first.equals(second)
+                || first.startsWith(second + ".") || second.startsWith(first + ".")) return false;
+        Target a = resolve(root, first), b = resolve(root, second);
+        if (a == null || b == null) return false;
+        if (a.sel != null || b.sel != null) return a.sel != null && b.sel != null;
+        if (a.pinField != null || b.pinField != null) return false;
+        return acceptsOperand(root, first, b.expr) && acceptsOperand(root, second, a.expr);
+    }
+
+    private static boolean acceptsOperand(Node root, String path, Node candidate) {
+        Target parent = resolveParent(root, path);
+        if (parent == null || parent.expr == null) return false;
+        boolean scalar = parent.expr instanceof Compare;
+        if (candidate instanceof Hole h) return scalar == "scalar".equals(h.expected);
+        return !scalar || candidate instanceof Number || candidate instanceof Bool
+                || candidate instanceof HasAll || candidate instanceof HasIn || candidate instanceof TagHas;
+    }
+
+    /** Build a new tree so cancellation and undo cannot change the draft by aliasing its children. */
+    public static Node swap(Node root, String first, String second) {
+        if (!canSwap(root, first, second)) return null;
+        Node next = root.copy();
+        Target a = resolve(next, first), b = resolve(next, second);
+        if (a.sel != null) {
+            replaceSelAt(next, a, b.sel);
+            replaceSelAt(next, resolve(next, second), a.sel);
+        } else {
+            replaceExpr(next, first, b.expr);
+            replaceExpr(next, second, a.expr);
+        }
+        return next;
+    }
+
     /** Replaces the expression node at the given path (root path returns the new root). */
     public static Node replaceExpr(Node root, String path, Node replacement) {
         String p = normalizePath(path);

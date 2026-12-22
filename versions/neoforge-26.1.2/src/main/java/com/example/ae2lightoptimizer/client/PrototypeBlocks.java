@@ -1,5 +1,7 @@
 package com.example.ae2lightoptimizer.client;
 
+import com.example.ae2lightoptimizer.client.visual.BlockGesture;
+import com.example.ae2lightoptimizer.client.visual.VisualDocument.Drop;
 import com.example.ae2lightoptimizer.client.visual.VisualAst;
 import com.example.ae2lightoptimizer.client.visual.VisualAst.*;
 import com.example.ae2lightoptimizer.client.visual.VisualDocument;
@@ -38,6 +40,7 @@ public final class PrototypeBlocks {
     private final java.util.Map<String, String> captions = new java.util.HashMap<>();
     // The selected language code can change before Minecraft installs the new resource pack.
     private Object language;
+    private final BlockGesture<Integer> gesture = new BlockGesture<>();
     private int palettePress = -1;
     private int pressX, pressY;
     private boolean paletteDrag;
@@ -47,7 +50,7 @@ public final class PrototypeBlocks {
     final List<Row> rows = new ArrayList<>();
     final Deque<String> undo = new ArrayDeque<>();
     static final class Flat {
-        int depth, spanEnd = -1, h = 16; boolean foot;
+        int depth, spanEnd = -1, h = 16, width = 68; boolean foot;
         String label = "", summary = "", nodeId = "", icon = "blocks";
         String badge1 = "", chipA = "", arrowSym = "", chipB = "", resIconKey = "";
         int fill, ink;
@@ -87,6 +90,7 @@ public final class PrototypeBlocks {
 
     void updateLanguage(Object current) {
         if (current == language) return;
+        cancelGesture();
         language = current;
         captions.clear();
         if (complexDoc != null) {
@@ -275,6 +279,7 @@ public final class PrototypeBlocks {
     }
 
     public boolean dropItemToSlot(String key, String itemId) {
+        gesture.cancel();
         if (key == null || itemId == null || !itemId.matches("[a-z0-9_.-]+:[a-z0-9_./-]+")
                 || itemId.equals("minecraft:air") || textEdit || menuRow >= 0 || editRow >= 0) return false;
         int idx;
@@ -370,7 +375,7 @@ public final class PrototypeBlocks {
         cancelText();
         complexUndo.clear();
         sourceCounter = null;
-        cancelPalette();
+        cancelGesture();
         tagPage = 0;
         parts.clear();
         closeChoices();
@@ -490,6 +495,150 @@ public final class PrototypeBlocks {
         return true;
     }
 
+    private int blockX(int i) { return generic ? BOARD_X + 8 + flat.get(i).depth * 11 : rowX(i); }
+    private int blockY(int i) { return generic ? BOARD_Y + 4 + rowTops[i] - gscroll : rowY(i); }
+    private int blockW(int i) { return generic ? flat.get(i).width : rowW(i); }
+
+    private int blockAt(int x, int y, boolean dropping) {
+        if (!inside(x, y, BOARD_X, BOARD_Y, 329 - BOARD_X, BOARD_H)) return -1;
+        int i;
+        if (generic) {
+            int rel = y - BOARD_Y - 4 + gscroll;
+            i = java.util.Arrays.binarySearch(rowTops, rel);
+            if (i < 0) i = -i - 2;
+            if (i < 0 || i >= flat.size() || flat.get(i).foot) return -1;
+        } else {
+            i = Math.floorDiv(y - rowY(0), 16);
+            if (i < 0 || i >= rows.size()) return -1;
+        }
+        // A narrow wait block can be reached vertically from a wide resource slot.
+        return x >= blockX(i) && (dropping || x < blockX(i) + blockW(i)) ? i : -1;
+    }
+
+    private boolean directButton(int i, int x, int y) {
+        if (generic) return false;
+        Row r = rows.get(i);
+        int dx = x - rowX(i), dy = y - rowY(i);
+        if (dy < 2 || dy >= 14) return false;
+        if (r.k == K.GET || r.k == K.PUT) {
+            return dx >= TAG_X + TAG_W - ARROW_W && dx < TAG_X + TAG_W
+                    || dx >= itemEnd(i) - ARROW_W && dx < itemEnd(i);
+        }
+        if (r.k != K.IMP) return false;
+        int plus = plusX(r);
+        return dx >= plus && dx < plus + 14 || labels(r).size() > 4 && dx >= plus - 18 && dx < plus - 2;
+    }
+
+    void cancelGesture() {
+        gesture.cancel();
+        cancelPalette();
+    }
+
+    void press(int x, int y) {
+        if (menuRow >= 0 || x >= 329 || x < BOARD_X) {
+            gesture.cancel();
+            if (!pressPalette(x, y)) click(x, y);
+            return;
+        }
+        if ((textEdit || editRow >= 0) && !finishEdit()) return;
+        int i = blockAt(x, y, false);
+        if (i < 0) {
+            gesture.cancel();
+            selected = selectedFlat = -1;
+            inform(tr(generic ? flat.isEmpty() ? "help.raw" : "help.complex" : "help"));
+        } else if (directButton(i, x, y)) {
+            gesture.cancel();
+            click(x, y);
+        } else {
+            gesture.press(i, x, y);
+        }
+    }
+
+    boolean drag(int x, int y) {
+        if (!gesture.active()) return dragPalette(x, y);
+        gesture.move(x, y);
+        return true;
+    }
+
+    boolean release(int x, int y) {
+        if (!gesture.active()) return releasePalette(x, y);
+        int i = gesture.id();
+        switch (gesture.release(x, y, blockAt(x, y, false))) {
+            case TOGGLE -> {
+                if (generic) selectedFlat = selectedFlat == i ? -1 : i;
+                else selected = selected == i ? -1 : i;
+                boolean active = (generic ? selectedFlat : selected) >= 0;
+                inform(tr(active ? "help.selection" : generic ? "help.complex" : "help"));
+            }
+            case EDIT -> editBlock(i, x, y);
+            case DROP -> moveBlock(i, x, y);
+            case NONE -> { }
+        }
+        return true;
+    }
+
+    private void editBlock(int i, int x, int y) {
+        if (generic) { click(x, y); return; }
+        selected = i;
+        // A direct hit chooses the exact field. The rest of the face opens the primary value.
+        if (!directButton(i, x, y)) click(x, y);
+        if (textEdit || editRow >= 0) return;
+        Row r = rows.get(i);
+        switch (r.k) {
+            case GET, PUT -> openTemplateText(i, "res", r.res, tr("id"));
+            case WAIT -> beginNumber(i);
+            case IMP -> openTemplateText(i, "tag" + tagPage, labels(r).get(tagPage), tr("import_status", tagPage + 1));
+            case LOOP -> openTemplateText(i, "condition", "true", tr("condition"));
+        }
+    }
+
+    private Drop dropAt(int from, int to, int y) {
+        if (to < 0 || from == to) return null;
+        Drop drop = Drop.at(y, blockY(to), 16);
+        if (generic) {
+            String id = flat.get(from).nodeId, target = flat.get(to).nodeId;
+            return complexDoc != null && !id.isEmpty() && !target.isEmpty()
+                    && complexDoc.canReorder(id, target, drop) ? drop : null;
+        }
+        int first = firstStatement();
+        if (from < first || to < first) return null;
+        if (drop == Drop.BEFORE && from + 1 == to || drop == Drop.AFTER && from == to + 1) return null;
+        return drop;
+    }
+
+    private void moveBlock(int from, int x, int y) {
+        int to = blockAt(x, y, true);
+        Drop drop = dropAt(from, to, y);
+        if (drop == null) { inform(tr("drag_outside")); return; }
+        if (generic) {
+            String id = flat.get(from).nodeId;
+            String before = complexDoc.source();
+            if (!complexDoc.reorder(id, flat.get(to).nodeId, drop)) { inform(tr("drag_outside")); return; }
+            rememberComplex(before);
+            rebuildComplexView();
+            for (int i = 0; i < flat.size(); i++) {
+                if (id.equals(flat.get(i).nodeId)) { selectedFlat = i; break; }
+            }
+        } else {
+            pushUndo();
+            if (drop == Drop.SWAP) {
+                java.util.Collections.swap(rows, from, to);
+                selected = to;
+            } else {
+                selected = to + (drop == Drop.AFTER ? 1 : 0) - (from < to ? 1 : 0);
+                rows.add(selected, rows.remove(from));
+            }
+        }
+        markChanged();
+        inform(tr("moved"));
+    }
+
+    private void rememberComplex(String before) {
+        complexUndo.push(before);
+        if (complexUndo.size() > 64) complexUndo.removeLast();
+    }
+
+    /** Activate a control or an explicitly requested field edit. */
     boolean click(int x, int y) {
         if (choose(x, y)) return true;
         if (!inside(x, y, SEC_X, SEC_Y, SEC_W, SEC_H)) return false;
@@ -674,6 +823,8 @@ public final class PrototypeBlocks {
         pushUndo(); rows.remove(selected); selected = -1; editRow = -1; markChanged(); inform(tr("deleted"));
     }
     public boolean keyPressed(int keyCode, int modifiers) {
+        if (gesture.active()) { gesture.cancel(); return true; }
+        gesture.cancel();
         if (palettePress >= 0) {
             if (keyCode == 256) cancelPalette();
             return true;
@@ -768,7 +919,7 @@ public final class PrototypeBlocks {
 
     /** The user can change pages without losing a valid draft or hiding a validation error. */
     boolean finishEdit() {
-        cancelPalette();
+        cancelGesture();
         closeChoices();
         if (textEdit) commitText();
         if (editRow >= 0) {
@@ -852,7 +1003,45 @@ public final class PrototypeBlocks {
 
     void openComplexText(String nodeId, int flatIndex) { if (complexDoc == null || !complexDoc.parsed()) { warn(tr("unparsed")); return; } VisualAst.Node n = complexDoc.findNode(nodeId); if (n == null) { warn(tr("missing")); return; } java.util.List<String> fs = fieldPaths(n); if (fs.isEmpty()) { cancelText(); warn(tr("no_fields")); return; } cancelText(); textNodeId = nodeId; textFields = fs; textIndex = 0; textFlatIndex = flatIndex; startComplexField(nodeId); }
     void rebuildComplexView() { parts.clear(); flat.clear(); if (complexDoc != null && complexDoc.parsed()) for (VisualAst.Node n : complexDoc.rootNodes()) flatten(n, 0); reindex(); selectedFlat = -1; gscroll = Math.max(0, Math.min(gscroll, Math.max(0, totalH - (BOARD_H - 8)))); }
-    void undoComplex() { if (complexUndo.isEmpty()) { inform(tr("no_param_undo")); return; } VisualDocument restored = VisualDocument.parse(complexUndo.pop()); if (restored == null || !restored.parsed()) { warn(tr("undo_failed")); return; } complexDoc = restored; rebuildComplexView(); markChanged(); inform(tr("param_undone")); }
+    private void commitLoopCondition(String original, String value) {
+        if (value.equals("true")) { cancelText(); inform(tr("unchanged")); return; }
+        try {
+            VisualDocument doc = VisualDocument.parse(original);
+            var loop = doc.rootNodes().get(textRow);
+            if (!(loop instanceof NativeWhile) || !doc.setField(loop.id, "condition", value)) {
+                warn(tr("unparsed"));
+                return;
+            }
+            // A non-constant condition needs the full AST view. Retain the template's undo history.
+            complexUndo.addAll(undo);
+            rememberComplex(original);
+            cancelText();
+            loadGeneric(doc.source());
+            markChanged();
+            inform(tr("updated", tr("condition")));
+        } catch (RuntimeException ex) {
+            warn(tr("failed", ex.getMessage()));
+            textAll = true;
+        }
+    }
+
+    void undoComplex() {
+        if (complexUndo.isEmpty()) { inform(tr("no_param_undo")); return; }
+        String previous = complexUndo.peek();
+        VisualDocument restored = VisualDocument.parse(previous);
+        if (!restored.parsed()) { warn(tr("undo_failed")); return; }
+        complexUndo.pop();
+        if (parseCanonicalTemplate(previous, new ArrayList<>())) {
+            var history = new ArrayDeque<>(complexUndo);
+            loadFromSource(previous);
+            undo.addAll(history);
+        } else {
+            complexDoc = restored;
+            rebuildComplexView();
+        }
+        markChanged();
+        inform(tr("undone"));
+    }
     void commitComplexText() {
         String value = textBuf.strip();
         String before = complexDoc.source();
@@ -867,8 +1056,7 @@ public final class PrototypeBlocks {
             complexDoc.setField(textNodeId, textKey, value);
             if (complexDoc.source().length() > MAX_TEXT) throw new IllegalArgumentException(tr("limit.short"));
             if (!complexDoc.source().equals(before)) {
-                complexUndo.push(before);
-                if (complexUndo.size() > 64) complexUndo.removeLast();
+                rememberComplex(before);
                 rebuildComplexView();
                 markChanged();
             }
@@ -893,6 +1081,7 @@ public final class PrototypeBlocks {
         String value = textBuf.strip();
         if (value.isEmpty()) { warn(tr("empty")); textAll = true; return; }
         String original = source();
+        if (textKey.equals("condition")) { commitLoopCondition(original, value); return; }
         String oldResource = r.res, oldTag = r.tag, oldLabels = r.tags;
         if (textKey.equals("res")) {
             if (value.chars().anyMatch(Character::isWhitespace)) {
@@ -941,6 +1130,8 @@ public final class PrototypeBlocks {
     }
 
     public boolean escape() {
+        if (gesture.active()) { gesture.cancel(); return true; }
+        gesture.cancel();
         if (palettePress >= 0) { cancelPalette(); return true; }
         if (menuRow >= 0) { closeChoices(); inform(tr("help")); return true; }
         if (textEdit) { cancelText(); inform(tr("cancel")); return true; }
@@ -1037,6 +1228,7 @@ public final class PrototypeBlocks {
     }
 
     public boolean scroll(double delta) {
+        if (!gesture.dragging()) gesture.cancel();
         if (menuRow >= 0) {
             menuTop = Math.clamp(menuTop - (int) Math.signum(delta), 0, choices.size() - menuCount);
             return true;
@@ -1100,6 +1292,7 @@ public final class PrototypeBlocks {
                         + (!r.chipB.isEmpty() ? f.width(r.chipB) + 10 : 0) + 6) : (44 + f.width(txt));
                 boolean editing = textEdit && textFlatIndex == i;
                 int w = editing ? maxW : Math.min(maxW, Math.max(r.spanEnd > i ? 103 : 68, estW));
+                r.width = w;
                 if (ry + 16 >= clipY && ry <= clipB) {
                     drawBody(g, rx, ry, w, fill, r.ink, r.icon, i == selectedFlat || editing);
                     int rightEdge = rx + w - 3;
@@ -1185,6 +1378,7 @@ public final class PrototypeBlocks {
         int max = Math.max(0, totalH - (BOARD_H - 8));
         if (max > 0) VisualUiTheme.drawAeScrollbar(g, bx + BOARD_X + BOARD_W - 6, by + BOARD_Y + 3, BOARD_H - 6, gscroll, max, BOARD_H - 8, totalH);
         drawActionRail(g, bx, by, mx, my);
+        drawBlockDrag(g, f, bx, by, mx, my);
         drawFooter(g, bx, by, f);
     }
 
@@ -1264,6 +1458,41 @@ public final class PrototypeBlocks {
         return Math.clamp(mouse + (mouse - origin < 96 ? 10 : -25), origin + BOARD_Y + 1, origin + BOARD_Y + BOARD_H - 19);
     }
 
+    private void drawBlockDrag(GuiGraphicsExtractor g, Font f, int bx, int by, int mx, int my) {
+        if (!gesture.held()) return;
+        int from = gesture.id();
+        if (generic ? flat.get(from).nodeId.isEmpty() : from < firstStatement()) {
+            hoverHint = tr("help.structure");
+            return;
+        }
+        int to = blockAt(mx - bx, my - by, true);
+        Drop drop = dropAt(from, to, my - by);
+        boolean dragging = gesture.dragging();
+        hoverHint = tr(!dragging ? "move.held" : drop == null ? "move.cancel" : drop == Drop.SWAP ? "move.swap" : "move.insert");
+        g.enableScissor(bx + BOARD_X, by + BOARD_Y, bx + 329, by + BOARD_Y + BOARD_H);
+        try {
+            int sx = bx + blockX(from), sy = by + blockY(from);
+            VisualUiTheme.outline(g, sx, sy, blockW(from), 16, 0xFFFFDC79);
+            if (!dragging) return;
+            if (drop != null) {
+                int height = 16;
+                if (generic && drop == Drop.AFTER && flat.get(to).spanEnd > to) {
+                    height = rowTops[flat.get(to).spanEnd + 1] - rowTops[to];
+                }
+                VisualUiTheme.drawReorderTarget(g, bx + blockX(to), by + blockY(to), blockW(to), height, drop);
+            }
+            Flat r = generic ? flat.get(from) : null;
+            int k = generic ? 0 : rows.get(from).k.ordinal();
+            String label = VisualUiTheme.clipEllipsis(f, generic ? r.label : tr(PAL_LABEL[k]), 110);
+            int w = f.width(label) + 24, x = ghostX(bx, mx, w), y = ghostY(by, my);
+            int fill = generic ? r.fill : KIND_FILL[k];
+            g.fill(x + 1, y + 2, x + w + 2, y + 18, 0x770A1026);
+            drawBody(g, x, y, w, fill, generic ? r.ink : KIND_INK[k], generic ? r.icon : PAL_GLYPH[k], false);
+            g.text(f, label, x + 18, y + 4, VisualUiTheme.INK_TEXT, false);
+            drawSeamTongue(g, x, y + 16, fill);
+        } finally { g.disableScissor(); }
+    }
+
     private void drawPaletteDrag(GuiGraphicsExtractor g, Font f, int bx, int by, int mx, int my) {
         if (!paletteDrag || palettePress < 0) return;
         int i = palettePress;
@@ -1275,12 +1504,7 @@ public final class PrototypeBlocks {
             int x = bx + (kind == K.IMP || kind == K.LOOP ? 85 : 96);
             int y = by + rowY(slot);
             int width = kind == K.GET || kind == K.PUT ? 226 : kind == K.WAIT ? 84 : 103;
-            int bright = 0xFFFFDB75;
-            g.fill(x, y - 1, x + width, y + 2, 0xFF845B24);
-            g.fill(x, y, x + width, y + 1, bright);
-            g.fill(x + 5, y, x + 12, y + 2, bright);
-            g.fill(x + 6, y + 2, x + 11, y + 3, bright);
-            g.fill(x - 1, y - 2, x + 1, y + 3, bright);
+            VisualUiTheme.drawReorderTarget(g, x, y, width, 16, Drop.BEFORE);
         }
         int w = f.width(tr(PAL_LABEL[i])) + 24;
         int x = ghostX(bx, mx, w);
@@ -1415,6 +1639,7 @@ public final class PrototypeBlocks {
         if (tMax > 0) VisualUiTheme.drawAeScrollbar(g, bx + BOARD_X + BOARD_W - 6, by + BOARD_Y + 3, BOARD_H - 6, tscroll, tMax, BOARD_H - 8, tTemplateH);
         drawActionRail(g, bx, by, mouseX, mouseY);
         drawPaletteDrag(g, f, bx, by, mouseX, mouseY);
+        drawBlockDrag(g, f, bx, by, mouseX, mouseY);
         advanceClock(resourceHover || menuRow >= 0 || textEdit || paletteDrag);
         drawChoices(g, f, bx, by, mouseX, mouseY);
         drawFooter(g, bx, by, f);

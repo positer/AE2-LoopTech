@@ -100,7 +100,7 @@ A Blank Pattern and one Loop Crystal Powder make a Loop Factory Pattern. One Qua
 3. **Tag the machines.** Declare names with `import`, then hold Tab and scroll with the bound encoder to choose a tag. Use the encoder on a machine to bind it. Ctrl-use also marks connected machines of the same block type. A tag can address multiple machines, and a transfer’s quantity applies across the entire group.
 4. **Save and run.** Put a recipe-free pattern in the Network Terminal, or put a recipe-bound pattern in the Pattern Provider. The panel can upload the physical pattern to a provider on the main network. Fix any editor error before replacing a saved program. A changed terminal program or a redstone rising edge restarts terminal execution. Waits and unfinished transfers can resume when chunks reload.
 
-**Editing with blocks.** Use the blocks and code tabs above the pattern editor. On a narrow title bar, hover over the icons to read their names. Drag a statement to the gold insertion line, or click it to add it. Click a white field to edit the value. Press Enter to confirm or Esc to cancel. Drop a JEI item onto one resource field to replace just that item. Indexed tags cycle through their members and pause on hover.
+**Editing with blocks.** Use the blocks and code tabs above the pattern editor. On a narrow title bar, hover over the icons to read their names. Click a block to select it and click again to return to the overview. Double-click a block or a white field to edit. Hold a block, then drag it onto another block to swap them, or onto a gold seam to insert it. A loop carries its contents. Press Esc to cancel a drag. You can also swap compatible operands in a condition. Drop a JEI item onto one resource field to replace just that item. Indexed tags cycle through their members and pause on hover.
 
 Right-click the gear to edit branches, loops, functions and nested conditions. The colored side rails and closing pieces mark the scope of each block. For an existing program, you can also change parameters on the compact page. Switching views keeps your draft. Save the pattern before closing the editor.
 
@@ -256,7 +256,7 @@ With a Forge Energy storage key registered, the lightning button enables refill 
 3. **给机器打标签。** 在代码中用 `import` 声明标签。手持已绑定的编码器，按住 Tab 滚动选择标签，再对机器使用。按住 Ctrl 使用可同时标记相连的同类机器。一个标签可以指向多台机器，一条语句的搬运数量由整组机器共用。
 4. **保存并执行。** 将无配方样板安装到网络终端，或将含配方样板装入样板供应器。也可从编码面板把实体样板上传给主网供应器。终端已安装代码发生变化，或工厂接收到红石上升沿时，程序会从头运行。等待和未完成的搬运可在区块重载后继续。
 
-**用积木编辑。** 在样板编辑器顶部切换「积木」和「代码」。标题较长时，悬停在图标上可查看页签名称。把左栏语句拖到金色接缝处松手，或点击添加。点击白槽修改参数，按 Enter 确认，按 Esc 取消。把 JEI 物品拖进一个资源槽，只替换该槽的内容。可索引的物品族会轮换显示成员，悬停时暂停。
+**用积木编辑。** 在样板编辑器顶部切换「积木」和「代码」。标题较长时，悬停在图标上可查看页签名称。点击左栏语句或把它拖到金色接缝处即可添加。单击积木选中，再次单击回到总览。双击积木或白槽编辑参数。长按积木后拖到另一块中央可互换，拖到金色接缝可插入，按 Esc 取消拖动。循环会带着整个循环体移动。条件中的同类操作数也可互换。把 JEI 物品拖进一个资源槽，只替换该槽的内容。可索引的物品族会轮换显示成员，悬停时暂停。
 
 右键齿轮可编辑分支、循环、函数和嵌套条件。沿侧梁找到底部回钩，就能看清每段程序在哪里结束。已有的复杂程序也能在快捷页直接改参数。切页会保留草稿，关闭前请保存样板。
 

@@ -25,6 +25,8 @@ import com.example.ae2lightoptimizer.client.visual.VisualAst.SfmTrigger;
 import com.example.ae2lightoptimizer.client.visual.VisualDocument;
 import com.example.ae2lightoptimizer.client.visual.VisualGeometry;
 import com.example.ae2lightoptimizer.client.visual.VisualResourceIndex;
+import com.example.ae2lightoptimizer.client.visual.BlockGesture;
+import com.example.ae2lightoptimizer.client.visual.VisualDocument.Drop;
 import com.example.ae2lightoptimizer.client.visual.VisualUiTheme;
 import com.example.ae2lightoptimizer.factory.FactoryCompiler;
 import com.example.ae2lightoptimizer.factory.FactoryEditorMenu;
@@ -120,7 +122,7 @@ public final class FactoryVisualScreen extends Screen {
     }
 
     private static final class TextEdit {
-        String nodeId, path, buffer; int cursor;
+        String nodeId, path, buffer; int cursor; boolean selectAll;
         String exprPath, exprField;
         String key() { return nodeId + ":" + path; }
         boolean expression() { return exprPath != null; }
@@ -171,6 +173,7 @@ public final class FactoryVisualScreen extends Screen {
     private float scale = 1f, originX, originY;
     private int scroll, maxScroll;
     private String selectedId;
+    private final BlockGesture<String> blockGesture = new BlockGesture<>();
     private TextEdit edit;
     private DragState drag;
     private ContextState context;
@@ -189,6 +192,8 @@ public final class FactoryVisualScreen extends Screen {
 
     /* Condition block builder state. Document source/history change only on expressionConfirm(). */
     private ConditionEditor condEditor;
+    private final BlockGesture<String> operandGesture = new BlockGesture<>();
+    private boolean exprOverview;
     private TextEdit exprEdit;
     private final List<Hit> exprTopHits = new ArrayList<>();
     private final List<Hit> exprPaletteHits = new ArrayList<>();
@@ -215,6 +220,8 @@ public final class FactoryVisualScreen extends Screen {
     @Override public boolean isPauseScreen() { return false; }
 
     @Override protected void init() {
+        operandGesture.cancel();
+        blockGesture.cancel();
         layoutDirty = true;
         ensureLayout();
     }
@@ -409,6 +416,8 @@ public final class FactoryVisualScreen extends Screen {
         if (edit != null) commitEdit();
         try {
             ConditionExpr.Node root = document.conditionExpression(nodeId, path);
+            operandGesture.cancel();
+            exprOverview = true;
             condEditor = new ConditionEditor(document.dialect(), nodeId, path, root);
             exprEdit = null; exprScroll = 0; exprMaxScroll = 0; context = null; modalOpen = false; drag = null;
             selectedId = nodeId;
@@ -428,7 +437,7 @@ public final class FactoryVisualScreen extends Screen {
     public boolean expressionSelect(String path) {
         if (condEditor == null) return false;
         boolean ok = condEditor.select(path);
-        if (ok) { setStatus("expression-selected", false, "Selected %s", condEditor.selectedPath()); layoutDirty = true; ensureLayout(); }
+        if (ok) { exprOverview = false; setStatus("expression-selected", false, "Selected %s", condEditor.selectedPath()); layoutDirty = true; ensureLayout(); }
         return ok;
     }
 
@@ -608,6 +617,8 @@ public final class FactoryVisualScreen extends Screen {
 
     /** The single replacement path used by JEI ghost accept, the picker modal, and automation. */
     public boolean applyExternalItemDrop(String slotKey, String itemId) {
+        operandGesture.cancel();
+        blockGesture.cancel();
         // Rejections must leave any active field buffer, selection, source and undo stack untouched.
         ensureLayout();
         String normalized = VisualResourceIndex.normalizeItemId(itemId);
@@ -1615,6 +1626,7 @@ public final class FactoryVisualScreen extends Screen {
             } else if (hoveredHit != null && hoveredHit.kind.equals("condition")) {
                 pendingTooltip = List.of(tr("condition.tooltip"));
             }
+            drawReorder(g, vx, vy);
         } finally {
             g.disableScissor();
         }
@@ -1751,6 +1763,13 @@ public final class FactoryVisualScreen extends Screen {
             g.text(font, clip(shown, w - 6), x + 3, textY, color, false);
             return;
         }
+        TextEdit active = condEditor != null ? exprEdit : edit;
+        if (active != null && active.selectAll && !value.isEmpty()) {
+            String selection = clip(value, w - 6);
+            g.fill(x + 2, y + 2, x + 4 + font.width(selection), y + h - 2, 0xFFBAD6FA);
+            g.text(font, selection, x + 3, textY, INK, false);
+            return;
+        }
         int pos = Math.clamp(cursor, 0, value.length());
         String left = font.plainSubstrByWidth(value.substring(0, pos), Math.max(0, w - 7), true);
         int width = font.width(left);
@@ -1825,13 +1844,101 @@ public final class FactoryVisualScreen extends Screen {
         return false;
     }
 
+    private static boolean operandField(Hit hit) {
+        return hit != null && (hit.kind.equals("expr_text") || hit.kind.equals("expr_leaf_field"));
+    }
+
+    private static boolean operand(Hit hit) {
+        return operandField(hit) || hit != null && (hit.kind.equals("expr_node") || hit.kind.equals("expr_slot_preview"));
+    }
+
+    private void editOperand(Hit hit) {
+        if (!condEditor.select(hit.path)) return;
+        exprOverview = false;
+        layoutDirty = true;
+        if (!operandField(hit)) {
+            for (Hit field : exprTreeHits) {
+                if (operandField(field) && hit.path.equals(field.path)) { hit = field; break; }
+            }
+        }
+        if (!operandField(hit)) return;
+        exprEdit = new TextEdit();
+        exprEdit.nodeId = condEditor.nodeId();
+        exprEdit.path = condEditor.fieldPath();
+        exprEdit.exprPath = hit.path;
+        exprEdit.exprField = hit.kind.equals("expr_leaf_field") ? "text" : hit.arg;
+        ConditionExpr.Node node = ConditionExpr.at(condEditor.root(), hit.path);
+        exprEdit.buffer = hit.kind.equals("expr_leaf_field")
+                ? (node instanceof ConditionExpr.SelectorLeaf leaf
+                    ? (leaf.rawText == null || leaf.rawText.isBlank() ? leaf.text : leaf.rawText) : "")
+                : exprFieldValue(node, hit.arg);
+        exprEdit.cursor = exprEdit.buffer.length();
+        exprEdit.selectAll = true;
+    }
+
+    private void releaseOperand(double vx, double vy) {
+        ensureLayout();
+        Hit hit = exprHitAt(vx, vy);
+        String from = operandGesture.id(), to = operand(hit) ? hit.path : null;
+        switch (operandGesture.release(vx, vy, to)) {
+            case TOGGLE -> {
+                exprOverview = !exprOverview && from.equals(condEditor.selectedPath());
+                condEditor.select(exprOverview ? "root" : from);
+                layoutDirty = true;
+            }
+            case EDIT -> editOperand(hit);
+            case DROP -> {
+                if (condEditor.swap(from, to)) {
+                    exprOverview = false;
+                    layoutDirty = true;
+                    setStatus("block-moved", false, "Moved block");
+                }
+            }
+            case NONE -> { }
+        }
+        ensureLayout();
+    }
+
+    private void drawOperandDrag(GuiGraphicsExtractor g, float vx, float vy) {
+        if (!operandGesture.held()) return;
+        String from = operandGesture.id();
+        var a = exprBounds.get(from);
+        if (a != null) VisualUiTheme.outline(g, a.x(), a.y(), a.w(), a.h(), 0xFFFFDC79);
+        Hit hit = exprHitAt(vx, vy);
+        boolean swap = operand(hit) && condEditor.canSwap(from, hit.path);
+        if (operandGesture.dragging() && swap) {
+            var b = exprBounds.get(hit.path);
+            if (b != null) VisualUiTheme.drawReorderTarget(g, b.x(), b.y(), b.w(), b.h(), Drop.SWAP);
+        }
+        pendingTooltip = List.of(Component.translatable("gui.ae2lpt.factory.quick."
+                + (!operandGesture.dragging() ? "move.operand" : swap ? "move.swap" : "move.cancel")));
+    }
+
     private void handleExpressionClick(double vx, double vy, int button) {
         if (condEditor == null) return;
         Hit hit = exprHitAt(vx, vy);
         if (button != 0) return;
-        if (exprEdit != null && !exprClickMatchesEdit(hit)) commitExprEdit();
+        if (exprEdit != null && exprClickMatchesEdit(hit)) {
+            exprEdit.selectAll = false;
+            exprEdit.cursor = exprEdit.buffer.length();
+            return;
+        }
+        if (exprEdit != null && !commitExprEdit()) return;
         hit = exprHitAt(vx, vy);
-        if (hit == null) return;
+        if (operand(hit)) {
+            operandGesture.press(hit.path, vx, vy);
+            return;
+        }
+        operandGesture.cancel();
+        if (hit == null) {
+            if (vx >= exprTreeX && vx < exprTreeX + exprTreeW && vy >= exprTreeY && vy < exprTreeY + exprTreeH) {
+                exprOverview = true;
+                condEditor.select("root");
+                layoutDirty = true;
+            }
+            return;
+        }
+        exprOverview = false;
         switch (hit.kind) {
             case "expr_top" -> {
                 switch (hit.arg) {
@@ -1856,17 +1963,6 @@ public final class FactoryVisualScreen extends Screen {
                     case "toggle_bool" -> expressionToggleBool();
                     default -> { }
                 }
-            }
-            case "expr_node" -> { condEditor.select(hit.path); layoutDirty = true; ensureLayout(); }
-            case "expr_leaf_field", "expr_text" -> {
-                if (!condEditor.select(hit.path)) return;
-                exprEdit = new TextEdit(); exprEdit.nodeId = condEditor.nodeId(); exprEdit.path = condEditor.fieldPath();
-                exprEdit.exprPath = hit.path; exprEdit.exprField = hit.kind.equals("expr_leaf_field") ? "text" : hit.arg;
-                ConditionExpr.Node node = ConditionExpr.at(condEditor.root(), hit.path);
-                exprEdit.buffer = hit.kind.equals("expr_leaf_field") ? (node instanceof ConditionExpr.SelectorLeaf leaf ? (leaf.rawText == null || leaf.rawText.isBlank() ? leaf.text : leaf.rawText) : "")
-                        : exprFieldValue(node, hit.arg);
-                exprEdit.cursor = exprEdit.buffer.length();
-                layoutDirty = true; ensureLayout();
             }
             case "expr_search" -> {
                 if (hit.protectedSlot) { setStatus("drop-protected", true, "Drop rejected: protected selector field: %s", hit.arg); return; }
@@ -1895,6 +1991,8 @@ public final class FactoryVisualScreen extends Screen {
     private void insertExprEditText(String text) {
         if (exprEdit == null || text == null || text.isEmpty()) return;
         String clean = text.replace("\r", "").replace("\n", "").replace("\t", " ");
+        if (clean.isEmpty()) return;
+        if (exprEdit.selectAll) { exprEdit.buffer = ""; exprEdit.cursor = 0; exprEdit.selectAll = false; }
         int room = 4096 - exprEdit.buffer.length();
         if (room <= 0) return;
         if (clean.length() > room) clean = clean.substring(0, room);
@@ -2025,7 +2123,7 @@ public final class FactoryVisualScreen extends Screen {
             ConditionExpr.Node node = ConditionExpr.at(condEditor.root(), entry.getKey());
             if (node == null) continue;
             var tone = exprTone(node);
-            boolean selected = entry.getKey().equals(condEditor.selectedPath());
+            boolean selected = !exprOverview && entry.getKey().equals(condEditor.selectedPath());
             int edge = selected ? SELECT : tone.ink;
             int face = selected ? VisualUiTheme.mix(tone.fill, VisualUiTheme.AE_SELECTION, 0.36f) : tone.fill;
             int x = b.x(), y = b.y(), w = b.w(), h = b.h();
@@ -2155,7 +2253,7 @@ public final class FactoryVisualScreen extends Screen {
 
     private int layoutExprContents(ConditionExpr.Node node, int depth, int y, int xBase, int wBase, int x, int w,
             String docNode, String condPath) {
-        boolean selected = node.path.equals(condEditor.selectedPath());
+        boolean selected = !exprOverview && node.path.equals(condEditor.selectedPath());
         int color = exprColor(node);
         if (node instanceof ConditionExpr.SelectorLeaf leaf) {
             SlotMeta meta = makeConditionSlot(docNode, condPath, node, x + 2, y, w - 4, 14);
@@ -2344,6 +2442,7 @@ public final class FactoryVisualScreen extends Screen {
                 SlotMeta sm = exprSlots.get(hovered.arg);
                 if (sm != null) pendingTooltip = slotTooltip(sm, now);
             }
+            drawOperandDrag(g, vx, vy);
             if (exprDragging && exprDragType != null) {
                 Hit target = exprDropTarget(vx, vy, exprDragType);
                 if (target != null) {
@@ -2440,9 +2539,102 @@ public final class FactoryVisualScreen extends Screen {
         return null;
     }
 
+    private boolean onBoard(double vx, double vy) {
+        return vx >= WORK_X + 2 && vx < WORK_X + WORK_W - 2 && vy >= WORK_Y + 2 && vy < WORK_Y + WORK_H - 2;
+    }
+
+    private Card cardAt(double vx, double vy) {
+        if (!onBoard(vx, vy)) return null;
+        Card best = null;
+        for (Card card : cards) {
+            if (vx >= card.x && vx < card.x + card.w && vy >= card.y && vy < card.y + card.h) {
+                if (best == null || (long) card.w * card.h <= (long) best.w * best.h) best = card;
+            }
+        }
+        return best;
+    }
+
+    private Drop workspaceDrop(String id, Card target, double vy) {
+        if (target == null) return null;
+        Drop drop = Drop.at(vy, target.y, target.h);
+        return document.canReorder(id, target.nodeId, drop) ? drop : null;
+    }
+
+    private void drawReorder(GuiGraphicsExtractor g, float vx, float vy) {
+        if (!blockGesture.held()) return;
+        String id = blockGesture.id();
+        for (Card card : cards) {
+            if (id.equals(card.nodeId)) {
+                VisualUiTheme.outline(g, card.x, card.y, card.w, firstRailHeight(card), 0xFFFFDC79);
+                break;
+            }
+        }
+        Card target = cardAt(vx, vy);
+        Drop drop = workspaceDrop(id, target, vy);
+        if (blockGesture.dragging() && drop != null) {
+            int h = target.container && drop == Drop.SWAP ? firstRailHeight(target) : target.h;
+            VisualUiTheme.drawReorderTarget(g, target.x, target.y, target.w, h, drop);
+        }
+        String key = !blockGesture.dragging() ? "move.held" : drop == null ? "move.cancel"
+                : drop == Drop.SWAP ? "move.swap" : "move.insert";
+        pendingTooltip = List.of(Component.translatable("gui.ae2lpt.factory.quick." + key));
+    }
+
+    private static boolean editable(Hit field) {
+        return field != null && (field.kind.equals("condition") || field.kind.equals("text") || field.kind.equals("selector"));
+    }
+
+    private void editBlock(String id, double vx, double vy) {
+        selectedId = id;
+        layoutDirty = true;
+        Hit exact = hitAt(fieldHits, vx, vy);
+        if (editable(exact) && id.equals(exact.nodeId)) {
+            handleFieldClick(exact);
+            return;
+        }
+        Hit primary = null;
+        for (Hit field : fieldHits) {
+            if (!id.equals(field.nodeId) || !editable(field)) continue;
+            if (primary == null) primary = field;
+            if (field.kind.equals("condition") || field.kind.equals("selector")) { primary = field; break; }
+        }
+        if (primary != null) handleFieldClick(primary);
+        else selectCardAt(vx, vy, true);
+    }
+
+    private void releaseBlock(double vx, double vy) {
+        ensureLayout();
+        String id = blockGesture.id();
+        Card target = cardAt(vx, vy);
+        switch (blockGesture.release(vx, vy, target == null ? null : target.nodeId)) {
+            case TOGGLE -> {
+                selectedId = id.equals(selectedId) ? null : id;
+                layoutDirty = true;
+            }
+            case EDIT -> editBlock(id, vx, vy);
+            case DROP -> {
+                Drop drop = workspaceDrop(id, target, vy);
+                if (drop == null) return;
+                if (!document.reorder(id, target.nodeId, drop)) {
+                    setStatus("illegal-placement", true, "Block placement is not legal here");
+                    return;
+                }
+                selectedId = id;
+                layoutDirty = true;
+                scrollToSelected();
+                setStatus("block-moved", false, "Moved block");
+            }
+            case NONE -> { }
+        }
+        ensureLayout();
+    }
+
     @Override public boolean mouseClicked(MouseButtonEvent event, boolean doubleClick) {
         ensureLayout();
         double vx = (event.x() - originX) / scale, vy = (event.y() - originY) / scale;
+        if (event.button() != 0 || modalOpen || condEditor != null || context != null || !onBoard(vx, vy)) {
+            blockGesture.cancel();
+        }
         if (modalOpen) {
             if (event.button() == 0) handleModalClick(vx, vy);
             return true;
@@ -2467,13 +2659,17 @@ public final class FactoryVisualScreen extends Screen {
         if (event.button() != 0) return super.mouseClicked(event, doubleClick);
         Hit top = hitAt(topHits, vx, vy);
         Hit palette = hitAt(paletteHits, vx, vy);
-        Hit field = hitAt(fieldHits, vx, vy);
+        Hit field = onBoard(vx, vy) ? hitAt(fieldHits, vx, vy) : null;
         Hit inspector = hitAt(inspectorHits, vx, vy);
         // Clicking another valid control commits the active text edit. A rejected click keeps its buffer untouched.
         if (edit != null) {
             boolean sameEdit = field != null && field.nodeId != null && field.nodeId.equals(edit.nodeId) && field.path != null && field.path.equals(edit.path)
                     && (field.kind.equals("text") || field.kind.equals("selector"));
-            if (!sameEdit) {
+            if (sameEdit) {
+                edit.selectAll = false;
+                edit.cursor = edit.buffer.length();
+                return true;
+            } else {
                 if (field != null && field.kind.equals("search") && field.protectedSlot) {
                     setStatus("drop-protected", true, "Drop rejected: protected selector field: %s", field.arg);
                     return true;
@@ -2482,9 +2678,9 @@ public final class FactoryVisualScreen extends Screen {
                     setStatus("nothing-to-do", false, "Nothing to do");
                     return true;
                 }
-                commitEdit();
+                if (!commitEdit()) return true;
                 ensureLayout();
-                top = hitAt(topHits, vx, vy); palette = hitAt(paletteHits, vx, vy); field = hitAt(fieldHits, vx, vy); inspector = hitAt(inspectorHits, vx, vy);
+                top = hitAt(topHits, vx, vy); palette = hitAt(paletteHits, vx, vy); field = onBoard(vx, vy) ? hitAt(fieldHits, vx, vy) : null; inspector = hitAt(inspectorHits, vx, vy);
             }
         }
         if (top != null) {
@@ -2503,23 +2699,27 @@ public final class FactoryVisualScreen extends Screen {
             drag = new DragState(); drag.type = palette.arg; drag.startX = (int) vx; drag.startY = (int) vy; drag.vx = (int) vx; drag.vy = (int) vy;
             return true;
         }
-        if (field != null && !field.kind.equals("badge")) { handleFieldClick(field); return true; }
+        if (field != null && !field.kind.equals("badge") && !editable(field)) {
+            blockGesture.cancel();
+            handleFieldClick(field);
+            return true;
+        }
         if (inspector != null) {
             if (inspector.enabled) runInspectorAction(inspector.arg);
             else setStatus("nothing-to-do", false, "Nothing to do");
             return true;
         }
-        if (selectCardAt(vx, vy, false)) return true;
+        if (onBoard(vx, vy)) {
+            Card card = cardAt(vx, vy);
+            if (card != null) blockGesture.press(card.nodeId, vx, vy);
+            else { blockGesture.cancel(); selectedId = null; layoutDirty = true; }
+            return true;
+        }
         return super.mouseClicked(event, doubleClick);
     }
 
     private boolean selectCardAt(double vx, double vy, boolean rightClick) {
-        Card best = null;
-        for (Card card : cards) {
-            if (vx >= card.x && vx < card.x + card.w && vy >= card.y && vy < card.y + card.h) {
-                if (best == null || (long) card.w * card.h <= (long) best.w * best.h) best = card;
-            }
-        }
+        Card best = cardAt(vx, vy);
         if (best == null) return false;
         selectedId = best.nodeId; layoutDirty = true; ensureLayout();
         if (rightClick) {
@@ -2532,7 +2732,7 @@ public final class FactoryVisualScreen extends Screen {
         switch (hit.kind) {
             case "condition" -> openExpressionEditor(hit.nodeId, hit.path);
             case "text", "selector" -> {
-                edit = new TextEdit(); edit.nodeId = hit.nodeId; edit.path = hit.path; edit.buffer = fieldValue(document.findNode(hit.nodeId), hit.path); edit.cursor = edit.buffer.length();
+                edit = new TextEdit(); edit.nodeId = hit.nodeId; edit.path = hit.path; edit.buffer = fieldValue(document.findNode(hit.nodeId), hit.path); edit.cursor = edit.buffer.length(); edit.selectAll = true;
                 selectedId = hit.nodeId; layoutDirty = true;
             }
             case "stepMinus" -> stepField(hit.nodeId, hit.path, -1);
@@ -2577,6 +2777,14 @@ public final class FactoryVisualScreen extends Screen {
     }
 
     @Override public boolean mouseReleased(MouseButtonEvent event) {
+        if (event.button() == 0 && condEditor != null && operandGesture.active()) {
+            releaseOperand((event.x() - originX) / scale, (event.y() - originY) / scale);
+            return true;
+        }
+        if (event.button() == 0 && blockGesture.active()) {
+            releaseBlock((event.x() - originX) / scale, (event.y() - originY) / scale);
+            return true;
+        }
         if (condEditor != null && event.button() == 0) {
             double vx = (event.x() - originX) / scale, vy = (event.y() - originY) / scale;
             releaseExprPaletteDrag(vx, vy);
@@ -2594,6 +2802,14 @@ public final class FactoryVisualScreen extends Screen {
     }
 
     @Override public boolean mouseDragged(MouseButtonEvent event, double dragX, double dragY) {
+        if (event.button() == 0 && condEditor != null && operandGesture.active()) {
+            operandGesture.move((event.x() - originX) / scale, (event.y() - originY) / scale);
+            return true;
+        }
+        if (event.button() == 0 && blockGesture.active()) {
+            blockGesture.move((event.x() - originX) / scale, (event.y() - originY) / scale);
+            return true;
+        }
         if (condEditor != null && exprDragType != null && event.button() == 0) {
             double vx = (event.x() - originX) / scale, vy = (event.y() - originY) / scale;
             exprDragVX = (int) vx; exprDragVY = (int) vy;
@@ -2610,6 +2826,8 @@ public final class FactoryVisualScreen extends Screen {
     }
 
     @Override public boolean mouseScrolled(double mouseX, double mouseY, double scrollX, double scrollY) {
+        if (!operandGesture.dragging()) operandGesture.cancel();
+        if (!blockGesture.dragging()) blockGesture.cancel();
         double vx = (mouseX - originX) / scale, vy = (mouseY - originY) / scale;
         if (modalOpen) {
             int delta = (int) -Math.signum(scrollY) * 2;
@@ -2797,6 +3015,10 @@ public final class FactoryVisualScreen extends Screen {
     }
 
     @Override public boolean keyPressed(KeyEvent event) {
+        if (operandGesture.active()) { operandGesture.cancel(); return true; }
+        operandGesture.cancel();
+        if (blockGesture.active()) { blockGesture.cancel(); return true; }
+        blockGesture.cancel();
         int key = event.key();
         boolean ctrl = (event.modifiers() & GLFW.GLFW_MOD_CONTROL) != 0;
         boolean shift = (event.modifiers() & GLFW.GLFW_MOD_SHIFT) != 0;
@@ -2805,13 +3027,18 @@ public final class FactoryVisualScreen extends Screen {
         if (edit != null) {
             if (key == GLFW.GLFW_KEY_ESCAPE) { edit = null; layoutDirty = true; return true; }
             if (key == GLFW.GLFW_KEY_ENTER || key == GLFW.GLFW_KEY_KP_ENTER) { commitEdit(); return true; }
+            if (edit.selectAll && (key == GLFW.GLFW_KEY_BACKSPACE || key == GLFW.GLFW_KEY_DELETE)) {
+                edit.buffer = ""; edit.cursor = 0; edit.selectAll = false; return true;
+            }
+            if (key == GLFW.GLFW_KEY_LEFT || key == GLFW.GLFW_KEY_RIGHT || key == GLFW.GLFW_KEY_HOME
+                    || key == GLFW.GLFW_KEY_END) edit.selectAll = false;
             if (key == GLFW.GLFW_KEY_BACKSPACE) { if (edit.cursor > 0) { edit.buffer = edit.buffer.substring(0, edit.cursor - 1) + edit.buffer.substring(edit.cursor); edit.cursor--; } return true; }
             if (key == GLFW.GLFW_KEY_DELETE) { if (edit.cursor < edit.buffer.length()) edit.buffer = edit.buffer.substring(0, edit.cursor) + edit.buffer.substring(edit.cursor + 1); return true; }
             if (key == GLFW.GLFW_KEY_LEFT) { edit.cursor = Math.max(0, edit.cursor - 1); return true; }
             if (key == GLFW.GLFW_KEY_RIGHT) { edit.cursor = Math.min(edit.buffer.length(), edit.cursor + 1); return true; }
             if (key == GLFW.GLFW_KEY_HOME) { edit.cursor = 0; return true; }
             if (key == GLFW.GLFW_KEY_END) { edit.cursor = edit.buffer.length(); return true; }
-            if (ctrl && key == GLFW.GLFW_KEY_A) { edit.cursor = edit.buffer.length(); return true; }
+            if (ctrl && key == GLFW.GLFW_KEY_A) { edit.selectAll = true; edit.cursor = edit.buffer.length(); return true; }
             if (ctrl && key == GLFW.GLFW_KEY_V && minecraft != null && minecraft.keyboardHandler != null) {
                 String paste = minecraft.keyboardHandler.getClipboard();
                 if (paste != null) { paste = paste.replace("\r", "").replace("\n", " "); insertEditText(paste); }
@@ -2850,13 +3077,18 @@ public final class FactoryVisualScreen extends Screen {
         if (exprEdit != null) {
             if (key == GLFW.GLFW_KEY_ESCAPE) { exprEdit = null; layoutDirty = true; ensureLayout(); return; }
             if (key == GLFW.GLFW_KEY_ENTER || key == GLFW.GLFW_KEY_KP_ENTER) { commitExprEdit(); return; }
+            if (exprEdit.selectAll && (key == GLFW.GLFW_KEY_BACKSPACE || key == GLFW.GLFW_KEY_DELETE)) {
+                exprEdit.buffer = ""; exprEdit.cursor = 0; exprEdit.selectAll = false; return;
+            }
+            if (key == GLFW.GLFW_KEY_LEFT || key == GLFW.GLFW_KEY_RIGHT || key == GLFW.GLFW_KEY_HOME
+                    || key == GLFW.GLFW_KEY_END) exprEdit.selectAll = false;
             if (key == GLFW.GLFW_KEY_BACKSPACE) { if (exprEdit.cursor > 0) { exprEdit.buffer = exprEdit.buffer.substring(0, exprEdit.cursor - 1) + exprEdit.buffer.substring(exprEdit.cursor); exprEdit.cursor--; } return; }
             if (key == GLFW.GLFW_KEY_DELETE) { if (exprEdit.cursor < exprEdit.buffer.length()) exprEdit.buffer = exprEdit.buffer.substring(0, exprEdit.cursor) + exprEdit.buffer.substring(exprEdit.cursor + 1); return; }
             if (key == GLFW.GLFW_KEY_LEFT) { exprEdit.cursor = Math.max(0, exprEdit.cursor - 1); return; }
             if (key == GLFW.GLFW_KEY_RIGHT) { exprEdit.cursor = Math.min(exprEdit.buffer.length(), exprEdit.cursor + 1); return; }
             if (key == GLFW.GLFW_KEY_HOME) { exprEdit.cursor = 0; return; }
             if (key == GLFW.GLFW_KEY_END) { exprEdit.cursor = exprEdit.buffer.length(); return; }
-            if (ctrl && key == GLFW.GLFW_KEY_A) { exprEdit.cursor = exprEdit.buffer.length(); return; }
+            if (ctrl && key == GLFW.GLFW_KEY_A) { exprEdit.selectAll = true; exprEdit.cursor = exprEdit.buffer.length(); return; }
             if (ctrl && key == GLFW.GLFW_KEY_V && minecraft != null && minecraft.keyboardHandler != null) {
                 String paste = minecraft.keyboardHandler.getClipboard();
                 if (paste != null) insertExprEditText(paste.replace("\r", "").replace("\n", " "));
@@ -2873,6 +3105,8 @@ public final class FactoryVisualScreen extends Screen {
     private void insertEditText(String text) {
         if (edit == null || text == null || text.isEmpty()) return;
         String clean = text.replace("\r", "").replace("\n", "").replace("\t", " ");
+        if (clean.isEmpty()) return;
+        if (edit.selectAll) { edit.buffer = ""; edit.cursor = 0; edit.selectAll = false; }
         int room = FactoryCompiler.MAX_SOURCE_LENGTH - edit.buffer.length();
         if (room <= 0) return;
         if (clean.length() > room) clean = clean.substring(0, room);

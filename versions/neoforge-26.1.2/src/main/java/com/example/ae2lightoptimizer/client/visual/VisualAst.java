@@ -30,6 +30,8 @@ public final class VisualAst {
     }
 
     public abstract static class SfmNode extends Node {
+        // SFM statements may span several physical lines.
+        public int endLine;
         protected SfmNode(String id, int line) { super(id, line); }
     }
 
@@ -197,7 +199,6 @@ public final class VisualAst {
         public String offsetRaw;
         public Span offsetSpan;
         public List<Node> body = new ArrayList<>();
-        public int endLine;
         public SfmTrigger(String id, int line) { super(id, line); }
         @Override public SfmTrigger copy() {
             var c = new SfmTrigger(id, line); c.pulse = pulse; c.global = global; c.intervalRaw = intervalRaw;
@@ -240,7 +241,7 @@ public final class VisualAst {
         public SfmRoute copy() {
             var c = new SfmRoute(id, line); c.input = input; for (var clause : clauses) c.clauses.add(clause.copy());
             c.exclusionsRaw = exclusionsRaw; c.exclusionsCanonical = exclusionsCanonical; c.exclusionsSpan = exclusionsSpan;
-            for (var label : destinations) c.destinations.add(label.copy()); c.destinationsSpan = destinationsSpan; c.side = side; return c;
+            for (var label : destinations) c.destinations.add(label.copy()); c.destinationsSpan = destinationsSpan; c.side = side; c.endLine = endLine; return c;
         }
         @Override public String type() { return input ? "input" : "output"; }
     }
@@ -249,7 +250,7 @@ public final class VisualAst {
         public final List<SfmLabel> labels = new ArrayList<>();
         public Span labelsSpan;
         public SfmForget(String id, int line) { super(id, line); }
-        public SfmForget copy() { var c = new SfmForget(id, line); for (var l : labels) c.labels.add(l.copy()); c.labelsSpan = labelsSpan; return c; }
+        public SfmForget copy() { var c = new SfmForget(id, line); for (var l : labels) c.labels.add(l.copy()); c.labelsSpan = labelsSpan; c.endLine = endLine; return c; }
         @Override public String type() { return "forget"; }
     }
 
@@ -263,7 +264,6 @@ public final class VisualAst {
     public static final class SfmIf extends SfmNode {
         public final List<SfmBranch> branches = new ArrayList<>();
         public List<Node> otherwise;
-        public int endLine;
         public int otherwiseLine;
         public SfmIf(String id, int line) { super(id, line); }
         public SfmIf copy() {

@@ -218,6 +218,9 @@ public final class VisualEditorAudit {
          tasks.add(new QuickReferenceTask());
          tasks.add(new ControlLayoutTask());
          tasks.add(new QuickPaletteDragTask());
+         tasks.add(new QuickGestureTask());
+         tasks.add(new WorkspaceGestureTask());
+         tasks.add(new OperandGestureTask());
          tasks.add(new QuickIngredientTask());
          tasks.add(
             new VisualEditorAudit.ToVisualTask("native-code-to-visual", "Right-click configuration button and open FactoryVisualScreen", "visual-opened")
@@ -252,6 +255,7 @@ public final class VisualEditorAudit {
          tasks.add(new VisualEditorAudit.HoverPauseTask());
          tasks.add(new VisualEditorAudit.FamilySingleTask());
          tasks.add(new VisualEditorAudit.FamilySpecialTask());
+         tasks.add(new CondenserTitleTask());
          tasks.add(new VisualEditorAudit.CleanupTask());
          writeReport();
       }
@@ -5474,6 +5478,554 @@ private static final class CleanupTask extends VisualEditorAudit.Task {
       void idlePointer() {NativeIdInput.move(mc,4,4);}
    }
 
+   private static void doubleQuick(int x, int y) throws Exception {
+      hitQuick(x,y);
+      hitQuick(x,y);
+   }
+
+   private static final class QuickGestureTask extends QuickTask {
+      private long start;
+      private final String[] lines = QUICK_SAMPLE.split("\n");
+      private final String reordered = String.join("\n",lines[0],lines[1],lines[4],lines[3],lines[2]);
+      private final String inserted = String.join("\n",lines[0],lines[1],lines[4],lines[2],lines[3]);
+      private final String commented = QUICK_SAMPLE.replace("while true do","while true do\n    # keep");
+
+      QuickGestureTask() {
+         super("quick-block-gestures", "Test selection, inline edit, held exchange, insertion, Escape, short swipes and annotated source");
+      }
+
+      private Object property(String name) { return readMember(readMember(mc.screen, "blocks"), name); }
+      private void checkSelection(int index) {
+         report.check("selection " + phase, Integer.valueOf(index).equals(property("selected")), property("selected"));
+         report.check("no text edit " + phase, Boolean.FALSE.equals(property("textEdit")), property("textEdit"));
+         report.check("no numeric edit " + phase, Integer.valueOf(-1).equals(property("editRow")), property("editRow"));
+      }
+      private boolean elapsed() { return System.nanoTime() - start >= 430_000_000L; }
+
+      @Override Result tick(int age) throws Exception {
+         if (delay-- > 0) return null;
+         note = "quick gestures " + phase;
+         int x = offsetX(), y = offsetY();
+         switch (phase) {
+            case 0 -> {
+               if (!isQuickPage()) return Result.fail("quick page missing");
+               fixture(QUICK_SAMPLE);
+               idlePointer();
+               next(6);
+            }
+            case 1 -> {
+               hitQuick(258,74);
+               checkSelection(2);
+               start = System.nanoTime();
+               next(3);
+            }
+            case 2 -> {
+               if (!elapsed() || !snap("gesture-quick-selected")) return null;
+               hitQuick(258,74);
+               checkSelection(-1);
+               exact("single clicks do not edit",QUICK_SAMPLE,readQuick());
+               next(4);
+            }
+            case 3 -> {
+               if (!snap("gesture-quick-overview")) return null;
+               doubleQuick(258,90);
+               report.check("double click targets item ID", "res".equals(property("textKey"))
+                       && Integer.valueOf(3).equals(property("textRow")), property("textKey"));
+               quickType("minecraft:diamond");
+               idlePointer();
+               next(4);
+            }
+            case 4 -> {
+               if (!snap("gesture-quick-edit-id")) return null;
+               quickKey(257,0);
+               exact("type replaces only the second selector", QUICK_SAMPLE.replace("#c:ingots into","minecraft:diamond into"),readQuick());
+               sendUndoKey();
+               exact("undo inline change", QUICK_SAMPLE,readQuick());
+               doubleQuick(104,106);
+               report.check("double click on wait body opens amount",Integer.valueOf(4).equals(property("editRow")), property("editRow"));
+               quickKey(256,0);
+               doubleQuick(99,58);
+               report.check("double click loop opens condition", "condition".equals(property("textKey")),property("textKey"));
+               quickType("false");
+               quickKey(257,0);
+               exact("loop changes only condition",QUICK_SAMPLE.replace("while true","while false"),readQuick());
+               sendUndoKey();
+               exact("undo loop restores template",QUICK_SAMPLE,readQuick());
+               report.check("template still active",Boolean.FALSE.equals(property("generic")),property("generic"));
+               next(5);
+            }
+            case 5 -> {
+               NativeIdInput.press(mc,x+108,y+74,0);
+               NativeIdInput.drag(mc,x+108,y+106,0,0,32);
+               NativeIdInput.release(mc,x+108,y+106,0);
+               exact("short swipe never changes source",QUICK_SAMPLE,readQuick());
+               checkSelection(-1);
+               hitQuick(108,74);
+               hitQuick(280,111);
+               checkSelection(-1);
+               next(4);
+            }
+            case 6, 10, 13, 16, 19, 22 -> {
+               int py = phase == 10 ? 106 : 74;
+               NativeIdInput.press(mc,x+108,y+py,0);
+               start = System.nanoTime();
+               next(2);
+            }
+            case 7, 11, 14, 17, 20, 23 -> {
+               if (!elapsed()) return null;
+               if (phase == 7 && !snap("gesture-quick-held")) return null;
+               int py = phase == 11 ? 106 : 74;
+               int ty = phase == 11 ? 68 : phase == 14 ? 139 : phase == 23 ? 74 : 106;
+               if (phase != 23) NativeIdInput.drag(mc,x+108,y+ty,0,0,ty-py);
+               next(6);
+            }
+            case 8, 12, 15, 18, 21, 24 -> {
+               if (phase == 8 && !snap("gesture-quick-swap-preview")) return null;
+               if (phase == 12 && !snap("gesture-quick-insert-preview")) return null;
+               if (phase == 21 && !snap("gesture-complex-swap-preview")) return null;
+               exact("preview keeps source " + phase, phase == 21 ? commented : QUICK_SAMPLE, readQuick());
+               if (phase == 18) quickKey(256,0);
+               int ty = phase == 12 ? 68 : phase == 15 ? 139 : phase == 24 ? 74 : 106;
+               NativeIdInput.release(mc,x+108,y+ty,0);
+               idlePointer();
+               if (phase == 12) {
+                  exact("release at seam inserts",inserted,readQuick());
+                  sendUndoKey();
+                  exact("one undo restores insertion",QUICK_SAMPLE,readQuick());
+               }
+               if (phase == 15 || phase == 18 || phase == 24) exact("cancel or hold in place " + phase,QUICK_SAMPLE,readQuick());
+               if (phase == 18) fixture(commented);
+               if (phase == 21) {
+                  exact("annotated exchange retains comments",reordered.replace("while true do","while true do\n    # keep"),readQuick());
+                  sendUndoKey();
+                  exact("one undo restores annotated exchange",commented,readQuick());
+                  fixture(QUICK_SAMPLE);
+               }
+               next(6);
+            }
+            case 9 -> {
+               if (!snap("gesture-quick-swapped")) return null;
+               exact("non-adjacent face swap",reordered,readQuick());
+               checkSelection(4);
+               sendUndoKey();
+               exact("one undo restores both rows",QUICK_SAMPLE,readQuick());
+               next(4);
+            }
+            default -> {
+               report.check("Escape did not close editor",isQuickPage(),mc.screen.getClass().getName());
+               fixture(SEED_CODE);
+               idlePointer();
+               return report;
+            }
+         }
+         return null;
+      }
+   }
+
+   private static final class CondenserTitleTask extends QuickTask {
+      private CompletableFuture<?> pending;
+      private int index;
+      private final String[] names = {"loop-zh","native-zh","custom-zh","loop-en","native-en"};
+      private final String[] titles = {"循环物质聚合器","物质聚合器","测试机 07","Loop Matter Condenser","Matter Condenser"};
+      private BlockPos position(int slot) { return terminalPos.offset(slot == 0 ? 1 : slot == 1 ? -1 : 2,0,0); }
+
+      CondenserTitleTask() {
+         super("loop-condenser-titles","Open both AE2 menus on the integrated server and check default, original and named titles");
+      }
+
+      private void language(String code) {
+         mc.getLanguageManager().setSelected(code);
+         mc.options.languageCode = code;
+         pending = mc.reloadResourcePacks();
+      }
+
+      @Override Result tick(int age) throws Exception {
+         if (delay-- > 0) return null;
+         note = "condenser " + index + " stage " + phase;
+         if (pending != null) {
+            if (!pending.isDone() || mc.getOverlay() != null) return null;
+            pending.join();
+            pending = null;
+         }
+         switch (phase) {
+            case 0 -> {
+               idlePointer();
+               pending = runOnServer(p -> {
+                  p.closeContainer();
+                  ServerLevel level = p.serverLevel();
+                  for (int slot = 0; slot < 3; slot++) {
+                     var pos = position(slot);
+                     var block = slot == 1 ? appeng.core.definitions.AEBlocks.CONDENSER.block()
+                             : com.example.ae2lightoptimizer.block.ModBlocks.LOOP_CONDENSER.get();
+                     level.setBlockAndUpdate(pos, block.defaultBlockState());
+                     if (!(level.getBlockEntity(pos) instanceof appeng.blockentity.misc.CondenserBlockEntity host))
+                        throw new IllegalStateException("Condenser missing at " + pos);
+                     if (slot == 2) host.setName(titles[2]);
+                  }
+               });
+               next(12);
+            }
+            case 1 -> {
+               for (int slot = 0; slot < 3; slot++) {
+                  if (!(mc.level.getBlockEntity(position(slot)) instanceof appeng.blockentity.misc.CondenserBlockEntity)) return null;
+               }
+               if (index == 0 || index == 3) language(index == 0 ? "zh_cn" : "en_us");
+               next(7);
+            }
+            case 2 -> {
+               BlockPos pos = position(index % 3);
+               pending = runOnServer(p -> {
+                  var host = p.serverLevel().getBlockEntity(pos);
+                  if (!appeng.menu.MenuOpener.open(appeng.menu.implementations.CondenserMenu.TYPE,p,MenuLocators.forBlockEntity(host)))
+                     throw new IllegalStateException("AE2 refused condenser at " + pos);
+               });
+               next(12);
+            }
+            case 3 -> {
+               if (mc.screen == null || !mc.screen.getClass().getSimpleName().equals("CondenserScreen")) return null;
+               if (!snap("condenser-" + names[index])) return null;
+               // Use the same override/fallback pair as AEBaseScreen.drawText. The menu title alone
+               // does not prove what the style draws on screen.
+               Map<?,?> overrides = (Map<?,?>)readMember(mc.screen,"textOverrides");
+               Object replacement = overrides.get("dialog_title");
+               var style = (appeng.client.gui.style.ScreenStyle)call(mc.screen,"getStyle",new Class[0]);
+               Component fallback = style.getText().get("dialog_title").getText();
+               Component actual = replacement == null ? null : (Component)readMember(replacement,"getContent");
+               boolean hidden = replacement != null && Boolean.TRUE.equals(readMember(replacement,"isHidden"));
+               report.check(names[index]+" visible", !hidden && (index%3 == 1 ? actual == null : actual != null),
+                       "override=" + actual + ", hidden=" + hidden);
+               String text = (actual == null ? fallback : actual).getString();
+               exact(names[index],titles[index],text);
+               report.put(names[index]+"-menu-title",mc.screen.getTitle().getString());
+               pending = runOnServer(p -> { p.closeContainer(); });
+               next(5);
+            }
+            case 4 -> {
+               if (mc.screen instanceof appeng.client.gui.implementations.CondenserScreen) return null;
+               index++;
+               if (index < names.length) { phase = 1; return null; }
+               pending = runOnServer(p -> {
+                  ServerLevel level = p.serverLevel();
+                  for (int slot = 0; slot < 3; slot++) level.removeBlock(position(slot),false);
+               });
+               next(5);
+            }
+            default -> { return report; }
+         }
+         return null;
+      }
+   }
+
+   private static final class WorkspaceGestureTask extends QuickTask {
+      private final String[] lines = QUICK_SAMPLE.split("\n");
+      private long start;
+      private final String reordered = String.join("\n",lines[0],lines[1],lines[4],lines[3],lines[2]);
+      private final String inserted = String.join("\n",lines[0],lines[1],lines[4],lines[2],lines[3]);
+      private double[] from, to;
+
+      WorkspaceGestureTask() {
+         super("workspace-block-gestures","Use real pointer events on the full editor to toggle, reorder, undo and edit");
+      }
+
+      private int number(Object owner, String key) { return ((Number)readMember(owner,key)).intValue(); }
+
+      private double[] face(String id, boolean seam) {
+         Object screen = requireVisual();
+         double ox = ((Number)canvasNumber(screen,"originX")).doubleValue();
+         double oy = ((Number)canvasNumber(screen,"originY")).doubleValue();
+         double scale = ((Number)canvasNumber(screen,"scale")).doubleValue();
+         if (readMember(screen,"cards") instanceof List<?> cards) {
+            for (Object card : cards) {
+               if (!id.equals(readMember(card,"nodeId"))) continue;
+               return new double[]{ox + scale*(number(card,"x")+9),oy + scale*(number(card,"y")+
+                       (seam ? 1.5 : "n2".equals(id) ? 8 : number(card,"h")/2.0))};
+            }
+         } else {
+            for (Object row : (List<?>)readMember(screen,"workspaceRows")) {
+               if (!id.equals(readMember(readMember(row,"node"),"id")) || number(row,"kind") != 0) continue;
+               int x = number(screen,"workX") + 3 + number(row,"depth")*11;
+               int y = number(screen,"workY") + 14 + number(row,"y") - number(screen,"workspaceScroll");
+               return new double[]{ox + scale*(x+9), oy + scale*(y+(seam ? 1.5 : 8))};
+            }
+         }
+         throw new IllegalStateException("No workspace face for " + id);
+      }
+
+      private void click(String id) {
+         double[] xy = face(id,false);
+         NativeIdInput.click(mc,xy[0],xy[1],0);
+      }
+
+      private void selected(String id) {
+         Object actual = readMember(mc.screen,"selectedId");
+         report.check("selection " + phase,java.util.Objects.equals(id,actual),String.valueOf(actual));
+      }
+
+      @Override Result tick(int age) throws Exception {
+         if (delay-- > 0) return null;
+         note = "workspace gestures " + phase;
+         switch (phase) {
+            case 0 -> {
+               if (!isQuickPage()) return Result.fail("quick page missing");
+               fixture(QUICK_SAMPLE);
+               rightClickGear(findWidget("open"));
+               idlePointer();
+               next(10);
+            }
+            case 1 -> {
+               exact("opened fixture",QUICK_SAMPLE,readVisualSource());
+               click("n3");
+               selected("n3");
+               report.check("single click leaves text unfocused",readMember(mc.screen,"edit") == null
+                       && (!(readMember(mc.screen,"inspectorBoxes") instanceof List<?> boxes) || boxes.isEmpty()),readVisualStatus());
+               start = System.nanoTime();
+               idlePointer();
+               next(5);
+            }
+            case 2 -> {
+               if (System.nanoTime()-start < 410_000_000L || !snap("gesture-workspace-selected")) return null;
+               click("n3");
+               selected(null);
+               idlePointer();
+               next(5);
+            }
+            case 3 -> {
+               if (!snap("gesture-workspace-overview")) return null;
+               exact("toggle leaves program unchanged",QUICK_SAMPLE,readVisualSource());
+               next(3);
+            }
+            case 4, 8, 11 -> {
+               from = face(phase == 8 ? "n5" : "n3",false);
+               to = face(phase == 8 ? "n3" : "n5",phase == 8);
+               NativeIdInput.press(mc,from[0],from[1],0);
+               start = System.nanoTime();
+               next(4);
+            }
+            case 5, 9, 12 -> {
+               if (System.nanoTime()-start < 430_000_000L) return null;
+               NativeIdInput.drag(mc,to[0],to[1],0,to[0]-from[0],to[1]-from[1]);
+               next(6);
+            }
+            case 6, 10, 13 -> {
+               if (phase == 6 && !snap("gesture-workspace-swap-preview")) return null;
+               if (phase == 10 && !snap("gesture-workspace-insert-preview")) return null;
+               exact("preview untouched " + phase,QUICK_SAMPLE,readVisualSource());
+               if (phase == 13) quickKey(256,0);
+               NativeIdInput.release(mc,to[0],to[1],0);
+               idlePointer();
+               if (phase == 10) {
+                  exact("seam inserts",inserted,readVisualSource());
+                  sendUndoKey();
+                  exact("single undo restores insertion",QUICK_SAMPLE,readVisualSource());
+               } else if (phase == 13) {
+                  exact("Escape consumes held drag",QUICK_SAMPLE,readVisualSource());
+               }
+               next(6);
+            }
+            case 7 -> {
+               if (!snap("gesture-workspace-swapped")) return null;
+               selected("n3");
+               exact("exchange",reordered,readVisualSource());
+               sendUndoKey();
+               exact("single undo restores exchange",QUICK_SAMPLE,readVisualSource());
+               next(6);
+            }
+            case 14 -> {
+               click("n3"); click("n3");
+               selected("n3");
+               idlePointer();
+               next(6);
+            }
+            case 15 -> {
+               if (!snap("gesture-workspace-edit")) return null;
+               Object edit = readMember(mc.screen,"edit");
+               boolean editor = edit != null ? "selector".equals(readMember(edit,"path"))
+                       : mc.screen.getFocused() instanceof net.minecraft.client.gui.components.EditBox;
+               report.check("double click focuses a field",editor,readVisualStatus());
+               quickType("minecraft:diamond");
+               idlePointer();
+               next(5);
+            }
+            case 16 -> {
+               if (readMember(mc.screen,"edit") != null) quickKey(257,0);
+               exact("double click replaces selector",QUICK_SAMPLE.replace("#c:ingots from","minecraft:diamond from"),readVisualSource());
+               call(mc.screen,"switchToCode",new Class[0]);
+               next(7);
+            }
+            case 17 -> {
+               if (!isQuickPage()) return Result.fail("return from full editor failed");
+               exact("full editor wrote back to quick page",QUICK_SAMPLE.replace("#c:ingots from","minecraft:diamond from"),readQuick());
+               fixture(QUICK_SAMPLE);
+               rightClickGear(findWidget("open"));
+               next(8);
+            }
+            case 18 -> {
+               click("n2"); click("n2");
+               idlePointer();
+               next(7);
+            }
+            case 19 -> {
+               if (!snap("gesture-workspace-logic")) return null;
+               boolean logic = Boolean.TRUE.equals(readMember(mc.screen,"exprOpen")) || readMember(mc.screen,"condEditor") != null;
+               report.check("double click loop edits logic",logic,readVisualStatus());
+               if (logic) quickKey(256,0);
+               exact("logic cancelled without mutation",QUICK_SAMPLE,readVisualSource());
+               call(mc.screen,"switchToCode",new Class[0]);
+               next(7);
+            }
+            default -> {
+               fixture(SEED_CODE);
+               idlePointer();
+               return report;
+            }
+         }
+         return null;
+      }
+   }
+
+   private static final class OperandGestureTask extends QuickTask {
+      private static final String ORIGINAL = QUICK_SAMPLE.replace("while true do", "while 2 < 9 do");
+      private long start;
+      private double[] from, to;
+
+      OperandGestureTask() {
+         super("condition-block-gestures","Use pointer gestures on numeric operands and commit exactly one condition change");
+      }
+
+      private int number(Object owner, String key) { return ((Number)readMember(owner,key)).intValue(); }
+
+      private double[] operand(String path) {
+         Object screen = requireVisual();
+         double ox = ((Number)canvasNumber(screen,"originX")).doubleValue();
+         double oy = ((Number)canvasNumber(screen,"originY")).doubleValue();
+         double scale = ((Number)canvasNumber(screen,"scale")).doubleValue();
+         if (readMember(screen,"exprTreeHits") instanceof List<?> hits) {
+            for (Object hit : hits) {
+               if ("expr_text".equals(readMember(hit,"kind")) && path.equals(readMember(hit,"path"))) {
+                  return new double[]{ox + scale*(number(hit,"x")+number(hit,"w")/2.0),
+                          oy + scale*(number(hit,"y")+number(hit,"h")/2.0)};
+               }
+            }
+         } else {
+            for (Object hit : (List<?>)readMember(screen,"exprHits")) {
+               if ("row".equals(readMember(hit,"kind")) && path.equals(readMember(hit,"arg"))) {
+                  Object r = readMember(hit,"area");
+                  return new double[]{ox + scale*(number(r,"getX")+number(r,"getWidth")/2.0),
+                          oy + scale*(number(r,"getY")+number(r,"getHeight")/2.0)};
+               }
+            }
+         }
+         throw new IllegalStateException("No operand " + path + " on " + readVisualStatus());
+      }
+
+      private void click(String path) {
+         double[] xy = operand(path);
+         NativeIdInput.click(mc,xy[0],xy[1],0);
+      }
+
+      private String emitted() {
+         return stringOf(optionalCall(mc.screen,"expressionEmittedText"));
+      }
+
+      @Override Result tick(int age) throws Exception {
+         if (delay-- > 0) return null;
+         note = "condition gestures " + phase;
+         switch (phase) {
+            case 0 -> {
+               if (!isQuickPage()) return Result.fail("quick page missing");
+               fixture(ORIGINAL);
+               rightClickGear(findWidget("open"));
+               idlePointer();
+               next(8);
+            }
+            case 1 -> {
+               exact("opened numeric fixture",ORIGINAL,readVisualSource());
+               Object opened = call(mc.screen,"openExpressionEditor",new Class[]{String.class,String.class},"n2","condition");
+               report.check("opened comparison",Boolean.TRUE.equals(opened),readVisualStatus());
+               next(7);
+            }
+            case 2 -> {
+               exact("initial draft","2 < 9",emitted());
+               click("root.left");
+               report.check("selected the left number only",Boolean.FALSE.equals(readMember(mc.screen,"exprOverview"))
+                       && readMember(mc.screen,"exprEdit")==null && !(mc.screen.getFocused() instanceof net.minecraft.client.gui.components.EditBox),emitted());
+               idlePointer();
+               start = System.nanoTime();
+               next(6);
+            }
+            case 3 -> {
+               if (System.nanoTime()-start < 410_000_000L || !snap("gesture-operand-selected")) return null;
+               click("root.left");
+               report.check("returned to overview",Boolean.TRUE.equals(readMember(mc.screen,"exprOverview")),emitted());
+               idlePointer();
+               next(5);
+            }
+            case 4 -> {
+               if (!snap("gesture-operand-overview")) return null;
+               from = operand("root.left");
+               to = operand("root.right");
+               NativeIdInput.press(mc,from[0],from[1],0);
+               start = System.nanoTime();
+               next(4);
+            }
+            case 5 -> {
+               if (System.nanoTime()-start < 430_000_000L) return null;
+               NativeIdInput.drag(mc,to[0],to[1],0,to[0]-from[0],to[1]-from[1]);
+               next(6);
+            }
+            case 6 -> {
+               if (!snap("gesture-operand-swap-preview")) return null;
+               exact("preview preserves draft","2 < 9",emitted());
+               NativeIdInput.release(mc,to[0],to[1],0);
+               idlePointer();
+               next(6);
+            }
+            case 7 -> {
+               if (!snap("gesture-operand-swapped")) return null;
+               exact("swapped both operands","9 < 2",emitted());
+               exact("draft isolated",ORIGINAL,readVisualSource());
+               sendUndoKey();
+               exact("draft undo","2 < 9",emitted());
+               quickKey(89,2);
+               exact("draft redo","9 < 2",emitted());
+               sendUndoKey();
+               exact("undo again","2 < 9",emitted());
+               next(7);
+            }
+            case 8 -> {
+               click("root.right"); click("root.right");
+               idlePointer();
+               next(5);
+            }
+            case 9 -> {
+               if (!snap("gesture-operand-edit")) return null;
+               report.check("double click entered number editor",readMember(mc.screen,"exprEdit")!=null
+                       || mc.screen.getFocused() instanceof net.minecraft.client.gui.components.EditBox,emitted());
+               quickType("7");
+               if (readMember(mc.screen,"exprEdit")!=null) quickKey(257,0);
+               next(5);
+            }
+            case 10 -> {
+               exact("replace only right number","2 < 7",emitted());
+               exact("edit remains in draft",ORIGINAL,readVisualSource());
+               Object committed = call(mc.screen,"expressionConfirm",new Class[0]);
+               report.check("commit valid draft",Boolean.TRUE.equals(committed),readVisualStatus());
+               exact("write only changed condition",ORIGINAL.replace("2 < 9","2 < 7"),readVisualSource());
+               sendUndoKey();
+               exact("one document undo",ORIGINAL,readVisualSource());
+               call(mc.screen,"switchToCode",new Class[0]);
+               next(7);
+            }
+            default -> {
+               fixture(SEED_CODE);
+               idlePointer();
+               return report;
+            }
+         }
+         return null;
+      }
+   }
+
    private static final class QuickPaletteDragTask extends QuickTask {
       QuickPaletteDragTask() {
          super("quick-palette-drag", "Release wait on a seam, outside the board and after Escape");
@@ -5585,7 +6137,7 @@ private static final class CleanupTask extends VisualEditorAudit.Task {
                exact("append imported label",QUICK_SAMPLE.replace("Input,Output","Input,Output,Buffer"),readQuick());
                sendUndoKey();
                exact("restore imports",QUICK_SAMPLE,readQuick());
-               hitQuick(229,74);
+               doubleQuick(229,74);
                quickKey(49,0); quickKey(50,0); quickKey(51,0); quickKey(52,0);
                idlePointer();
                next(5);
@@ -5599,7 +6151,7 @@ private static final class CleanupTask extends VisualEditorAudit.Task {
                next(8);
             }
             case 8 -> {
-               hitQuick(180,89);
+               doubleQuick(180,89);
                quickKey(258,0);
                quickType("Inpt");
                quickKey(263,0);
@@ -5629,7 +6181,7 @@ private static final class CleanupTask extends VisualEditorAudit.Task {
                next(6);
             }
             case 12 -> {
-               hitQuick(229,74);
+               doubleQuick(229,74);
                quickKey(48,0);
                hitQuick(232,15);
                idlePointer();
@@ -5664,7 +6216,7 @@ private static final class CleanupTask extends VisualEditorAudit.Task {
                next(5);
             }
             case 16 -> {
-               hitQuick(229,74);
+               doubleQuick(229,74);
                for (int digit=0;digit<11;digit++) quickKey(49,0);
                quickKey(257,0);
                exact("overflow does not commit the first ten digits",QUICK_SAMPLE,readQuick());
@@ -5733,7 +6285,7 @@ private static final class CleanupTask extends VisualEditorAudit.Task {
             case 3 -> {
                exact("latest code visible on left click", QUICK_SAMPLE, readQuick());
                if (!snap("quick-template-after-typing")) return null;
-               hitQuick(141,105);
+               doubleQuick(141,105);
                quickKey(51,0);
                quickKey(55,0);
                quickKey(257,0);
@@ -5769,7 +6321,7 @@ private static final class CleanupTask extends VisualEditorAudit.Task {
             }
             case 8 -> {
                if (!snap("quick-id-duplicates-before")) return null;
-               hitQuick(258,89);
+               doubleQuick(258,89);
                quickKey(65,2);
                quickType(QUICK_ID);
                next(6);
@@ -5784,7 +6336,7 @@ private static final class CleanupTask extends VisualEditorAudit.Task {
                if (!snap("quick-id-duplicates-after")) return null;
                exact("only second item changed",QUICK_CHANGED,readQuick());
                report.check("edited item compiles",compiles(readQuick()),readQuick());
-               hitQuick(257,73);
+               doubleQuick(257,73);
                quickKey(65,2);
                quickType("minecraft:gold_ingot");
                quickKey(256,0);
@@ -5794,7 +6346,7 @@ private static final class CleanupTask extends VisualEditorAudit.Task {
                exact("escape discards resource edit",QUICK_CHANGED,readQuick());
                sendUndoKey();
                exact("ID edit undo restores every character",QUICK_REPEAT,readQuick());
-               hitQuick(258,89);
+               doubleQuick(258,89);
                quickKey(65,2);
                quickType("#minecraft:planks");
                quickKey(257,0);
@@ -5814,7 +6366,7 @@ private static final class CleanupTask extends VisualEditorAudit.Task {
             }
             case 14 -> {
                if (!snap("quick-complex-before")) return null;
-               hitQuick(180,89);
+               doubleQuick(180,89);
                quickKey(65,2);
                quickType(QUICK_ID);
                next(8);

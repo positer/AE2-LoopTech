@@ -185,6 +185,21 @@ public final class VisualUiTheme {
         return mix(c, 0xFF000000, amount);
     }
 
+    /** Amber outlines exchange blocks. A lit joint marks the insertion boundary. */
+    public static void drawReorderTarget(GuiGraphics g, int x, int y, int w, int h, VisualDocument.Drop drop) {
+        if (drop == VisualDocument.Drop.SWAP) {
+            outline(g, x, y, w, h, 0xFF865315);
+            outline(g, x + 1, y + 1, w - 2, h - 2, 0xFFFFDC79);
+        } else {
+            int seam = drop == VisualDocument.Drop.BEFORE ? y : y + h;
+            g.fill(x, seam - 1, x + w, seam + 2, 0xFF845B24);
+            g.fill(x, seam, x + w, seam + 1, 0xFFFFDB75);
+            g.fill(x + 5, seam, x + 12, seam + 2, 0xFFFFDB75);
+            g.fill(x + 6, seam + 2, x + 11, seam + 3, 0xFFFFDB75);
+            g.fill(x - 1, seam - 2, x + 1, seam + 3, 0xFFFFDB75);
+        }
+    }
+
     public static void outline(GuiGraphics g, int x, int y, int w, int h, int color) {
         if (w <= 0 || h <= 0) return;
         g.fill(x, y, x + w, y + 1, color);

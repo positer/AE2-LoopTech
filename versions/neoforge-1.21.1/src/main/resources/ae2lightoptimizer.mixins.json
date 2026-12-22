@@ -105,6 +105,7 @@
   },
   "client": [
     "LoopControllerStatusScreenMixin",
+    "LoopCondenserScreenMixin",
     "EntropyFluidTooltipMixin",
     "WidgetContainerAccessor",
     "MultiLineEditBoxAccess",
