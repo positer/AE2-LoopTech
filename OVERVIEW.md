@@ -20,6 +20,8 @@
 
 0.1.6 的引力科技兼容位于 `versions/neoforge-1.21.1`。其中 `hub/addon/gravity/HubGravityStructures.java` 管理实体成员和独立端口归属，`LuminaStructures.java` 调用 Lumina 引擎验证紧凑实例。 `mixin/gravity/` 接入按控制器坐标的成型查询、重试、聚变外观更新和量子控制器频道余量。 `hub/network/` 与 `HubChannelNodeMixin` 负责贡献、冲突判定及原生频道中继。
 
+虚相科技（AE2VE 1.1.1）中枢兼容位于 `versions/neoforge-1.21.1`。其中 `hub/addon/virtual/VirtualLayout.java` 实现无外部依赖的四大多方块槽位独占分配，`VirtualApi.java` 一次性解析并校验可选反射符号（不含已退役的 `machine_chamber`），`HubVirtualStructures.java` 维护中枢壳体租约、反向查询与自加载占地。`mixin/virtual/` 下 8 个 `@Pseudo` 可选 Mixin（由 `OptionalCompatMixinPlugin` 按 `dev.ae2virtualexecutor.` 命名空间门控）接管蓝图校验、自动建造拦截、端口归属、剥离模块/回流总成查询与客户端同步。
+
 中枢适配层待修问题见 [AE2LpT 自身派工单](../Minecraft%20Forge%20Workspace/tasks/ae2lpt-0.1.5-internal-blockers.md)。
 
 剩余真实阻断及实机结案条件见 [兼容性派工单](../Minecraft%20Forge%20Workspace/tasks/ae2lpt-0.1.5-upstream-blockers.md)。

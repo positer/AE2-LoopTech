@@ -12,6 +12,8 @@ Build a Loop Integration Hub with each dimension between 3 and 13 blocks. Use fr
 
 With AE2 Gravity Tech on 1.21.1, a formed Loop Integration Hub can house a Twin-Star Hub, Fusion Generator or Space Elevator. Give the Twin-Star Hub a Structure Port and install its normal crafting and computing units to use those services. Give the Fusion Generator a separate Structure Port and six Gravity Constrainers. Energy Ports are optional. A Quantum Controller in the hub supplies 192 base channels in local or master mode. A paired slave relays channels from the same pool.
 
+With AE2VE (Virtual Executor) on 1.21.1, a formed Loop Integration Hub can also house the Stellar Executor (1–8 ME Pattern Assemblies, up to 2 Dimensional Modules / Confluence Cores with at most 1 Confluence Core per executor), Mundane Stripping Hub (1–2 ME Stripping Hatches and up to 1 of each stripping module), Starweb Controller, and Celestial Starweb Controller (paired with a same-owner Starweb Controller, sharing up to 8 ME Pattern Assemblies and Dimensional Modules). Sockets are assigned exclusively within the hub, active or unloaded external bindings are preserved, and chunk self-loading stays within the hub's footprint.
+
 ### Loop Crystals and materials
 
 Loop Crystal items, fragments, powder, purified crystals, circuit boards and processors use an animated silver highlight. Purified crystals reference the texture supplied by the installed AE2 Crystal Science mod, and LoopTech adds the synchronized silver sweep at client resource load time; no copy of that texture is bundled.
@@ -165,6 +167,8 @@ With a Forge Energy storage key registered, the lightning button enables refill 
 1.21.1 同装万象构序与 Applied Enhancements 时，使用万象构序规划器前需启用 `crafting.aelis.enable_automatic_planner` 并重启游戏。
 
 在 1.21.1 同装引力科技时，循环集成中枢可容纳双星中枢、聚变发电机和太空电梯。双星中枢至少需要一个结构端口，启用合成和计算还需装入各自原生单元。聚变发电机至少需要一个独立的结构端口和六个引力约束器，能量端口按需放置。中枢内的量子控制器在本地或主机模式提供 192 个基础频道，同频从机使用同一频道池。
+
+在 1.21.1 同装 AE2VE（虚相科技）时，循环集成中枢还可容纳虚相视界中枢（1–8 个虚相 ME 样板总成，最多 2 个升维核心/虚质汇流核心且每台中枢最多 1 个虚质汇流核心）、凡尘剥离枢纽（1–2 个 ME 凡尘回流总成及四种剥离模块各最多 1 个）、星网主控和穹宇星网主控（需与同一所有者的星网主控配对，共用最多 8 个虚相 ME 样板总成与升维核心）。实体槽位在中枢内按最近位置独占分配，不抢占外部活跃或未加载结构的绑定，自加载范围收敛至中枢自身所在区块。
 
 ### 循环水晶与材料
 

@@ -47,3 +47,14 @@ The **Loop Integration Hub** consolidates single-block ME machines and supported
 * **Network & Channels**: The formed hub itself consumes **1 channel**. Standard internal ME Controllers provide a **6 × 32 = 192** base channel budget shared across all shell faces.
 * **Crafting & Patterns**: Vanilla crafting CPU parts on the faces and in the interior form a single native AE2 CPU cluster. Supported add-on multiblocks also use eligible members in both locations. Standard pattern providers expose their pattern slots through the shell. Independent multiblock addon systems keep their native rules inside the hub volume.
 * **Disassembly**: Breaking any shell block cleanly unbinds the hub without copying, emptying, or destroying internal machines or their stored inventories. Rebuilding the shell reconnects the original block entities.
+
+## AE2VE (Virtual Executor) Multiblocks (1.21.1)
+
+When **AE2VE** is installed on 1.21.1, a formed Loop Integration Hub can house its four multiblock structures without building the fixed blueprints:
+
+* **Stellar Executor**: Requires at least 1 **ME Pattern Assembly** (up to 8) and accepts up to 2 upgrade slots (**Dimensional Module** or **Confluence Core**, at most 1 Confluence Core per executor; exceeding the total executor count disables formation).
+* **Mundane Stripping Hub**: Requires at least 1 **ME Stripping Hatch** (up to 2) and optionally accepts up to 1 each of the **Stripping Overclock Pylon**, **Mob Stripping Module**, **Terrain Stripping Module**, and **Fluid Drilling Module**.
+* **Starweb Controller**: Forms with the controller alone.
+* **Celestial Starweb Controller (Starweb T2)**: Must pair with a **Starweb Controller** owned by the same player and optionally shares up to 8 **ME Pattern Assemblies** and **Dimensional Modules**.
+
+Each physical socket is assigned exclusively to the nearest eligible controller inside the hub, active or unloaded external bindings are not stolen, and chunk self-loading is clamped to the hub's own chunks.

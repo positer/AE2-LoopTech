@@ -31,6 +31,7 @@ public final class HubContent {
         bus.addListener((net.neoforged.neoforge.capabilities.RegisterCapabilitiesEvent event) -> event.registerBlockEntity(net.neoforged.neoforge.capabilities.Capabilities.ItemHandler.BLOCK,ModBlockEntities.INTEGRATION_HUB.get(),(host,side)->com.example.ae2lightoptimizer.hub.crafting.HubCrafting.patternPort(host,side).toItemHandler()));
         bus.addListener((FMLCommonSetupEvent e)->e.enqueueWork(()->{
             com.example.ae2lightoptimizer.hub.addon.HubOmniSequence.register();
+            com.example.ae2lightoptimizer.hub.addon.virtual.HubVirtualStructures.register();
             var type=ModBlockEntities.INTEGRATION_HUB.get();
             for(var b:java.util.List.of(ModBlocks.HUB_FRAME,ModBlocks.HUB_GLASS,ModBlocks.HUB_PLACEHOLDER))
                 b.get().setBlockEntity(HubBlockEntity.class,type,null,null);

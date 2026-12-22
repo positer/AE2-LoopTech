@@ -45,6 +45,7 @@
 
 - 可更换的磁盘按标称容量为原生合成 CPU 提供资源，换盘只更新贡献值，保留现有集群和订单。
 - 定向 FE 验收使用同代原生能力并比较模拟、提交及真实可抽取 AE，聚合储能表读数可能延迟。
+- 虚相科技（AE2VE）中枢兼容只以壳体替代固定蓝图，真实方块实体继续执行原生 tick；实体槽位按确定顺序独占分配，跳过已退役自毁方块（`machine_chamber`）。不抢占外部活跃或未加载结构的绑定，但允许接管已失效外部遗留绑定；自加载范围收敛至集成中枢占地，区块卸载不得抹除剥离枢纽运行进度。
 
 - Prefer small, explicit version adapters over conditional branches scattered through feature code.
 - Keep registry names stable, lowercase, and namespaced under the final mod ID.
