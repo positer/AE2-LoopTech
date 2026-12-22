@@ -1,5 +1,29 @@
 # Changelog
 
+## 0.1.9
+
+### English
+
+- Added a visual block editor for Loop Factory patterns on Minecraft 1.21.1 and 26.1.2. Switch between the Blocks and Code tabs above the pattern editor, or right-click the gear to edit branches, loops, functions and nested conditions in the full workspace.
+- In the block editor, click a block to select it and click again to return to the overview. Double-click a block or white field to edit its parameters. Hold a block and drag it onto another block to swap them, or onto a gold seam to insert it; loops move with their bodies and Esc cancels a drag. Compatible condition operands can be swapped, JEI and EMI entries can be dropped onto a single resource field, and indexed resource families cycle their icons while pausing on hover.
+- Fixed Loop Factory code editor condition and trailing-comment parsing, separating `# ` comments from `#namespace:tag` resource tags. Multi-line selections keep their direction across Tab and Shift+Tab indentation, and saving code with an unrecognized resource ID reports the line number while keeping the saved program.
+- Fixed the Loop Matter Condenser screen title so it displays the full machine name and preserves custom names.
+- Expanded non-portable Infinite Loop Storage Cells to store exact quantities beyond `long`, up to 64 decimal digits per resource, with tooltips showing exact balances for up to four overflowed entries. On 1.21.1 with AE2 Gravity Tech installed, the same cell bridges to TwinStar big-number storage. Added dedicated nine-level bulk compression and decompression orders on the Loop Integrated CPU using paper named `pack` or `unpack` alongside an adjacent ME Drive and Crafting Ripper.
+- Optimized bulk insertion performance for Loop Storage Cells on Minecraft 1.21.1 and 26.1.2. Non-portable cells mounted in a drive or compatible host defer component persistence until host save or slot access, infinite cells use a fast `long` path within standard bounds, and repeated nested-cell checks are skipped on hot writes.
+- On Minecraft 1.21.1 with AE2VE (Virtual Executor) 1.1.1 installed, a formed Loop Integration Hub can house the Stellar Executor (1–8 ME Pattern Assemblies and up to 2 Dimensional Modules or Confluence Cores, with at most 1 Confluence Core per executor), Mundane Stripping Hub (1–2 ME Stripping Hatches and up to 1 of each stripping module), Starweb Controller, and Celestial Starweb Controller (paired with a same-owner Starweb Controller, sharing up to 8 ME Pattern Assemblies and Dimensional Modules). Sockets are assigned exclusively inside the hub, active or unloaded external bindings are preserved, and chunk self-loading stays within the hub footprint. Updated the bilingual GuideME pages and compatibility matrix.
+- Purified Loop Crystals now render directly from the installed AE2 Crystal Science texture with the synchronized silver highlight at client resource load time, without bundling a copy of that texture.
+
+### 简体中文
+
+- Minecraft 1.21.1 与 26.1.2 为循环工厂样板编辑器新增可视化积木界面。可在顶部切换「积木」和「代码」页签，右键齿轮进入完整工作区编辑分支、循环、函数与嵌套条件。
+- 在积木页中，单击积木选中，再次单击回到总览；双击积木或白色参数槽进行编辑；长按积木拖到另一块中央可互换，拖到金色接缝可插入，循环会连同循环体一起移动，按 Esc 取消拖动。条件中的同类操作数支持互换，可从 JEI 或 EMI 拖入条目替换单个资源槽，可索引的资源族会轮换显示图标并在悬停时暂停。
+- 修复循环工厂代码编辑器的条件与行尾注释解析，明确区分 `# ` 注释与 `#namespace:tag` 资源标签。多行选区在使用 Tab 与 Shift+Tab 缩进时保留方向；保存包含未识别资源 ID 的程序时会保留已保存代码并提示核对对应行号。
+- 修复循环物质聚合器界面标题，恢复显示完整机器名称并保留自定义名称。
+- 非便携无限循环存储磁盘支持超过 `long` 的精确库存，每种资源最高保存 64 位十进制数，悬浮提示列出最多四种超限资源的精确数量；1.21.1 同装引力科技时接入 TwinStar 大数库存。循环集成 CPU 新增九重整链专用压缩与解压订单，搭配相邻 ME 驱动器首槽无限盘与合成撕裂者，手持改名纸 `pack` 或 `unpack` 即可一次结算原料、产物与回归熵。
+- 优化 Minecraft 1.21.1 与 26.1.2 循环存储磁盘的批量写入性能：位于驱动器等宿主内的非便携磁盘改为按宿主保存或读取时机延迟落盘，无限盘在常规 `long` 数量区间走零 `BigInteger` 快路径，并减少热路径上的重复嵌套盘检查。
+- 在 Minecraft 1.21.1 同装虚相科技（AE2VE 1.1.1）时，循环集成中枢免蓝图支持虚相视界中枢（1–8 个虚相 ME 样板总成、最多 2 个升维核心/虚质汇流核心且每台最多 1 个虚质汇流核心）、凡尘剥离枢纽（1–2 个 ME 凡尘回流总成及四种剥离模块各最多 1 个）、星网主控与穹宇星网主控（需与同一所有者的星网主控配对，共用最多 8 个虚相 ME 样板总成与升维核心）。实体槽位在中枢内按最近位置独占分配，不抢占外部活跃或未加载结构的绑定，自加载范围收敛至中枢自身所在区块，并同步更新中英文 GuideME 指南与兼容性模组矩阵。
+- 纯净循环水晶改为在客户端资源加载时直接引用已安装的 AE2 Crystal Science 贴图并叠加同步灰白扫光，不再随包附带第三方贴图副本。
+
 ## 0.1.8
 
 ### English
