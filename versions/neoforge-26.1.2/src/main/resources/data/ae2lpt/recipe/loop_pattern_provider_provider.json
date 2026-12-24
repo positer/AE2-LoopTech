@@ -1,0 +1,20 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "pattern": [
+    "IOI",
+    "LPL",
+    "ICI"
+  ],
+  "key": {
+    "I": "minecraft:iron_ingot",
+    "O": "ae2lpt:omnidirectional_connector",
+    "L": "ae2lpt:loop_processor",
+    "P": "ae2:pattern_provider",
+    "C": "ae2lpt:loop_crystal"
+  },
+  "result": {
+    "id": "ae2lpt:loop_pattern_provider_provider",
+    "count": 1
+  }
+}

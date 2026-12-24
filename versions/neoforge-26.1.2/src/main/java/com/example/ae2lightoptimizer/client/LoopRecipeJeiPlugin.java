@@ -3,8 +3,14 @@ package com.example.ae2lightoptimizer.client;
 import com.example.ae2lightoptimizer.Ae2LightOptimizer;
 import com.example.ae2lightoptimizer.item.ModItems;
 import appeng.client.AppEngClient;
+import appeng.core.definitions.AEBlocks;
 import appeng.recipes.AERecipeTypes;
-import net.minecraft.world.item.ItemStackTemplate;
+import appeng.recipes.handlers.InscriberRecipe;
+import appeng.recipes.transform.TransformRecipe;
+import java.util.ArrayList;
+import java.util.LinkedHashMap;
+import net.minecraft.world.item.Items;
+import net.minecraft.world.item.crafting.Ingredient;
 import java.util.List;
 import mezz.jei.api.IModPlugin;
 import mezz.jei.api.JeiPlugin;
@@ -14,6 +20,7 @@ import mezz.jei.api.gui.ingredient.IRecipeSlotsView;
 import mezz.jei.api.helpers.IGuiHelper;
 import mezz.jei.api.recipe.IFocusGroup;
 import mezz.jei.api.recipe.types.IRecipeType;
+import mezz.jei.api.registration.IRecipeCatalystRegistration;
 import mezz.jei.api.recipe.category.IRecipeCategory;
 import mezz.jei.api.registration.IRecipeCategoryRegistration;
 import mezz.jei.api.registration.IRecipeRegistration;
@@ -27,6 +34,10 @@ import net.minecraft.world.item.ItemStack;
 public final class LoopRecipeJeiPlugin implements IModPlugin {
     private static final IRecipeType<Display> DISASSEMBLY =
             IRecipeType.create(Ae2LightOptimizer.NAMESPACE, "cell_disassembly", Display.class);
+    private static final IRecipeType<Display> INSCRIBER =
+            IRecipeType.create(Ae2LightOptimizer.NAMESPACE, "inscriber", Display.class);
+    private static final IRecipeType<Display> EXPLOSION =
+            IRecipeType.create(Ae2LightOptimizer.NAMESPACE, "explosion", Display.class);
 
     @Override
     public Identifier getPluginUid() {
@@ -36,8 +47,10 @@ public final class LoopRecipeJeiPlugin implements IModPlugin {
     @Override
     public void registerCategories(IRecipeCategoryRegistration registration) {
         var gui = registration.getJeiHelpers().getGuiHelper();
-        registration.addRecipeCategories(new Category(DISASSEMBLY, "cell_disassembly",
-                ModItems.INFINITE_LOOP_STORAGE_CELL.get().getDefaultInstance(), gui));
+        registration.addRecipeCategories(
+                new Category(DISASSEMBLY, "cell_disassembly", ModItems.INFINITE_LOOP_STORAGE_CELL.get().getDefaultInstance(), gui),
+                new Category(INSCRIBER, "inscriber", AEBlocks.INSCRIBER.stack(), gui),
+                new Category(EXPLOSION, "explosion", Items.TNT.getDefaultInstance(), gui));
     }
 
     @Override
@@ -46,16 +59,62 @@ public final class LoopRecipeJeiPlugin implements IModPlugin {
         if (level == null) {
             return;
         }
-        var type = AERecipeTypes.CELL_DISASSEMBLY;
-        var recipes = AppEngClient.instance().getRecipeMapForType(level, type).byType(type).stream()
+        var disassembly = AppEngClient.instance().getRecipeMapForType(level, AERecipeTypes.CELL_DISASSEMBLY)
+                .byType(AERecipeTypes.CELL_DISASSEMBLY).stream()
                 .filter(holder -> holder.id().identifier().getNamespace().equals(Ae2LightOptimizer.NAMESPACE))
                 .filter(holder -> holder.value().canDisassemble())
                 .map(holder -> new Display(holder.id().identifier(),
                         List.of(List.of(holder.value().storageCell().getDefaultInstance())),
-                        holder.value().cellDisassemblyItems().stream().map(ItemStackTemplate::create).toList()))
+                        holder.value().cellDisassemblyItems().stream().map(net.minecraft.world.item.ItemStackTemplate::create).toList()))
                 .toList();
-        registration.addRecipes(DISASSEMBLY, recipes);
+        var inscriber = AppEngClient.instance().getRecipeMapForType(level, AERecipeTypes.INSCRIBER)
+                .byType(AERecipeTypes.INSCRIBER).stream()
+                .filter(holder -> holder.id().identifier().getNamespace().equals(Ae2LightOptimizer.NAMESPACE))
+                .map(holder -> {
+                    InscriberRecipe recipe = holder.value();
+                    var inputs = new ArrayList<List<ItemStack>>();
+                    recipe.getTopOptional().ifPresent(ingredient -> addIngredient(inputs, ingredient));
+                    addIngredient(inputs, recipe.getMiddleInput());
+                    recipe.getBottomOptional().ifPresent(ingredient -> addIngredient(inputs, ingredient));
+                    return new Display(holder.id().identifier(), inputs, List.of(recipe.result().create()));
+                })
+                .toList();
+        var explosion = AppEngClient.instance().getRecipeMapForType(level, AERecipeTypes.TRANSFORM)
+                .byType(AERecipeTypes.TRANSFORM).stream()
+                .filter(holder -> holder.id().identifier().getNamespace().equals(Ae2LightOptimizer.NAMESPACE))
+                .filter(holder -> holder.value().circumstance().isExplosion())
+                .map(holder -> new Display(holder.id().identifier(), stackRepeatedIngredients(holder.value()),
+                        List.of(holder.value().result().create())))
+                .toList();
+        registration.addRecipes(DISASSEMBLY, disassembly);
+        registration.addRecipes(INSCRIBER, inscriber);
+        registration.addRecipes(EXPLOSION, explosion);
     }
+
+    @Override
+    public void registerRecipeCatalysts(IRecipeCatalystRegistration registration) {
+        registration.addRecipeCatalyst(AEBlocks.INSCRIBER.stack(), INSCRIBER);
+        registration.addRecipeCatalyst(Items.TNT.getDefaultInstance(), EXPLOSION);
+    }
+
+    private static void addIngredient(List<List<ItemStack>> inputs, Ingredient ingredient) {
+        var stacks = ingredient.items().map(holder -> holder.value().getDefaultInstance()).toList();
+        if (!stacks.isEmpty()) {
+            inputs.add(stacks);
+        }
+    }
+
+    private static List<List<ItemStack>> stackRepeatedIngredients(TransformRecipe recipe) {
+        var quantities = new LinkedHashMap<List<net.minecraft.world.item.Item>, Integer>();
+        for (Ingredient ingredient : recipe.ingredients()) {
+            var options = ingredient.items().map(holder -> holder.value()).toList();
+            quantities.merge(options, 1, Integer::sum);
+        }
+        return quantities.entrySet().stream()
+                .map(entry -> entry.getKey().stream().map(item -> new ItemStack(item, entry.getValue())).toList())
+                .toList();
+    }
+
     private record Display(Identifier id, List<List<ItemStack>> inputs, List<ItemStack> outputs) {}
 
     private static final class Category implements IRecipeCategory<Display> {

@@ -52,6 +52,9 @@ public final class ModItems {
     public static final DeferredItem<BlockItem> CRAFTING_RIPPER =
             ITEMS.registerSimpleBlockItem("crafting_ripper", ModBlocks.CRAFTING_RIPPER);
 
+    public static final DeferredItem<BlockItem> LOOP_PATTERN_PROVIDER_PROVIDER =
+            ITEMS.registerSimpleBlockItem("loop_pattern_provider_provider", ModBlocks.LOOP_PATTERN_PROVIDER_PROVIDER);
+
     public static final DeferredItem<BlockItem> LOOP_CONDENSER =
             ITEMS.registerSimpleBlockItem("loop_condenser", ModBlocks.LOOP_CONDENSER);
     public static final DeferredItem<com.example.ae2lightoptimizer.factory.FactoryPatternItem> LOOP_FACTORY_PATTERN = ITEMS.registerItem("loop_factory_pattern", com.example.ae2lightoptimizer.factory.FactoryPatternItem::new);

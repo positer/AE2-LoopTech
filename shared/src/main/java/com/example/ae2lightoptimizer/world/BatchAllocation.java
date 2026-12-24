@@ -4,9 +4,22 @@ import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
 
-/** Allocates inventory against overlapping ingredient predicates, including retained catalysts. */
+/**
+ * Allocates inventory against overlapping ingredient predicates with the simulator's three roles:
+ * raw materials (deducted once per batch), fuel (deducted once per settlement), and catalysts
+ * (deducted never; shared catalysts need one copy per plan while per-batch catalysts need one copy per batch).
+ */
 final class BatchAllocation {
-    record Demand(int slots, int consumed, int retained) {}
+    record Demand(int slots, int raw, int fuel, int catalyst, int catalystPerBatch) {
+        Demand(int slots, int consumed, int retained) {
+            this(slots, consumed, 0, retained, 0);
+        }
+
+        Demand(int slots, int consumed, int retained, int retainedPerBatch) {
+            this(slots, consumed, 0, retained, retainedPerBatch);
+        }
+    }
+
     record Result(int batches, int[] consumed) {}
 
     static Result maximum(int[] stock, List<Demand> demands, int limit) {
@@ -29,9 +42,9 @@ final class BatchAllocation {
         int source = 0;
         int firstSlot = 1;
         int firstDemand = firstSlot + stock.length;
-        int sink = firstDemand + 2 * demands.size();
+        int sink = firstDemand + 3 * demands.size();
         var edges = new ArrayList<List<Integer>>(sink + 1);
-        var capacity = new int[sink + 1][sink + 1];
+        int[][] capacity = new int[sink + 1][sink + 1];
         for (int vertex = 0; vertex <= sink; vertex++) {
             edges.add(new ArrayList<>());
         }
@@ -41,16 +54,18 @@ final class BatchAllocation {
         }
         for (int i = 0; i < demands.size(); i++) {
             Demand demand = demands.get(i);
-            int consumed = demand.consumed * batches;
-            int retained = demand.retained;
-            int target = firstDemand + 2 * i;
-            total += consumed + retained;
-            edge(edges, capacity, target, sink, consumed);
-            edge(edges, capacity, target + 1, sink, retained);
-            for (int slot = 0; slot < stock.length; slot++) {
-                if ((demand.slots & (1 << slot)) != 0) {
-                    edge(edges, capacity, firstSlot + slot, target, consumed);
-                    edge(edges, capacity, firstSlot + slot, target + 1, retained);
+            // [0] raw × batches + fuel once, [1] shared catalyst once, [2] per-batch catalyst × batches.
+            int[] flows = {demand.raw * batches + demand.fuel, demand.catalyst, demand.catalystPerBatch * batches};
+            for (int role = 0; role < flows.length; role++) {
+                int amount = flows[role];
+                if (amount <= 0) continue;
+                int target = firstDemand + 3 * i + role;
+                total += amount;
+                edge(edges, capacity, target, sink, amount);
+                for (int slot = 0; slot < stock.length; slot++) {
+                    if ((demand.slots & (1 << slot)) != 0) {
+                        edge(edges, capacity, firstSlot + slot, target, amount);
+                    }
                 }
             }
         }
@@ -87,7 +102,8 @@ final class BatchAllocation {
         int[] consumed = new int[stock.length];
         for (int slot = 0; slot < stock.length; slot++) {
             for (int i = 0; i < demands.size(); i++) {
-                consumed[slot] += capacity[firstDemand + 2 * i][slot + firstSlot];
+                // Only the first target is actually deducted; catalysts are accounted for but retained.
+                consumed[slot] += capacity[firstDemand + 3 * i][slot + firstSlot];
             }
         }
         return consumed;

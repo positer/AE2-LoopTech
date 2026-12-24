@@ -55,6 +55,7 @@ public final class Ae2LightOptimizer {
         output.accept(ModItems.SUPERCOMPUTING_CRAFTING_OPTIMIZER_INTERFACE.get());
         output.accept(ModItems.RECIPE_RING_SOLVER_TERMINAL.get());
         output.accept(ModItems.CRAFTING_RIPPER.get());
+        output.accept(ModItems.LOOP_PATTERN_PROVIDER_PROVIDER.get());
 
         // Factory networking, execution and pattern authoring.
         output.accept(FactoryContent.CABLE_ITEM.get());
@@ -102,6 +103,8 @@ public final class Ae2LightOptimizer {
                 com.example.ae2lightoptimizer.block.CraftingRipperLogic::onDatapackSync);
         net.neoforged.neoforge.common.NeoForge.EVENT_BUS.addListener(
                 com.example.ae2lightoptimizer.block.CraftingRipperLogic::onServerTick);
+        net.neoforged.neoforge.common.NeoForge.EVENT_BUS.addListener(
+                com.example.ae2lightoptimizer.block.LoopPatternProviderProviderLogic::onServerTick);
         com.example.ae2lightoptimizer.LegacyNamespace.bind(ModBlocks.BLOCKS, modEventBus);
         com.example.ae2lightoptimizer.factory.FactoryContent.register(modEventBus);
         net.neoforged.neoforge.common.NeoForge.EVENT_BUS.addListener(com.example.ae2lightoptimizer.factory.FactoryServer::tick);
@@ -111,6 +114,7 @@ public final class Ae2LightOptimizer {
         com.example.ae2lightoptimizer.LegacyNamespace.bind(com.example.ae2lightoptimizer.factory.FactoryPatternData.COMPONENTS, modEventBus);
         com.example.ae2lightoptimizer.LegacyNamespace.bind(CREATIVE_TABS, modEventBus);
         com.example.ae2lightoptimizer.LegacyNamespace.bind(com.example.ae2lightoptimizer.menu.CraftingRipperMenu.MENUS, modEventBus);
+        com.example.ae2lightoptimizer.LegacyNamespace.bind(com.example.ae2lightoptimizer.menu.LoopPatternProviderProviderMenu.MENUS, modEventBus);
         com.example.ae2lightoptimizer.LegacyNamespace.bind(com.example.ae2lightoptimizer.menu.LoopTickerMenu.MENUS, modEventBus);
         com.example.ae2lightoptimizer.LegacyNamespace.bind(ModBlockEntities.BLOCK_ENTITIES, modEventBus);
         LegacyNamespace.bind(com.example.ae2lightoptimizer.menu.LoopIntegratedCpuMenu.MENUS, modEventBus);
@@ -147,6 +151,8 @@ public final class Ae2LightOptimizer {
         event.registerBlockEntity(AECapabilities.IN_WORLD_GRID_NODE_HOST, com.example.ae2lightoptimizer.factory.FactoryContent.ENTITY.get(), (host, side) -> host);
         event.registerBlockEntity(AECapabilities.IN_WORLD_GRID_NODE_HOST,
                 ModBlockEntities.CRAFTING_RIPPER.get(), (ripper, side) -> ripper);
+        event.registerBlockEntity(AECapabilities.IN_WORLD_GRID_NODE_HOST,
+                ModBlockEntities.LOOP_PATTERN_PROVIDER_PROVIDER.get(), (host, side) -> host);
         event.registerBlockEntity(
                 AECapabilities.IN_WORLD_GRID_NODE_HOST,
                 ModBlockEntities.RECIPE_RING_SOLVER_TERMINAL.get(),
@@ -173,6 +179,11 @@ public final class Ae2LightOptimizer {
             ModBlocks.CRAFTING_RIPPER.get().setBlockEntity(
                     com.example.ae2lightoptimizer.block.CraftingRipperBlockEntity.class,
                     ModBlockEntities.CRAFTING_RIPPER.get(), null, null);
+            ModBlocks.LOOP_PATTERN_PROVIDER_PROVIDER.get().setBlockEntity(
+                    com.example.ae2lightoptimizer.block.LoopPatternProviderProviderBlockEntity.class,
+                    ModBlockEntities.LOOP_PATTERN_PROVIDER_PROVIDER.get(), null, null);
+            appeng.blockentity.AEBaseBlockEntity.registerBlockEntityItem(
+                    ModBlockEntities.LOOP_PATTERN_PROVIDER_PROVIDER.get(), ModItems.LOOP_PATTERN_PROVIDER_PROVIDER.get());
             Upgrades.add(ModItems.LOOP_CARD.get(), ModBlocks.CRAFTING_RIPPER.get(), 1);
             @SuppressWarnings({"unchecked", "rawtypes"})
             var condenserType = (net.minecraft.world.level.block.entity.BlockEntityType)

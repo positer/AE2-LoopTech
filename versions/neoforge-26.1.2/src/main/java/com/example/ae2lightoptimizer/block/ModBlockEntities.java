@@ -30,6 +30,12 @@ public final class ModBlockEntities {
             CRAFTING_RIPPER = BLOCK_ENTITIES.register("crafting_ripper",
                     () -> new BlockEntityType<>(CraftingRipperBlockEntity::new, ModBlocks.CRAFTING_RIPPER.get()));
 
+    public static final DeferredHolder<BlockEntityType<?>, BlockEntityType<LoopPatternProviderProviderBlockEntity>>
+            LOOP_PATTERN_PROVIDER_PROVIDER = BLOCK_ENTITIES.register("loop_pattern_provider_provider",
+                    () -> new BlockEntityType<>(
+                            LoopPatternProviderProviderBlockEntity::new,
+                            ModBlocks.LOOP_PATTERN_PROVIDER_PROVIDER.get()));
+
     public static final DeferredHolder<BlockEntityType<?>, BlockEntityType<LoopCondenserBlockEntity>>
             LOOP_CONDENSER = BLOCK_ENTITIES.register("loop_condenser",
                     () -> new BlockEntityType<>(

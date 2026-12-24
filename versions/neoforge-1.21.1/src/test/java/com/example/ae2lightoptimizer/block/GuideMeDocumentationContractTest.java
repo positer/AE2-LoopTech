@@ -25,6 +25,7 @@ class GuideMeDocumentationContractTest {
             "items-blocks-machines/supercomputing_crafting_optimizer_interface.md",
             "items-blocks-machines/recipe_ring_solver_terminal.md",
             "items-blocks-machines/crafting_ripper.md",
+            "items-blocks-machines/loop_pattern_provider_provider.md",
             "items-blocks-machines/loop_factory.md",
             "items-blocks-machines/loop_ticker.md",
             "items-blocks-machines/loop_condenser.md",
@@ -132,6 +133,82 @@ class GuideMeDocumentationContractTest {
         }
     }
 
+
+    @Test
+    void shipsCompleteBilingualWorldSimulatorGuide() throws IOException {
+        String english = read("items-blocks-machines/loop_world_simulator.md");
+        String chinese = read("_zh_cn/items-blocks-machines/loop_world_simulator.md");
+        for (String required : List.of("1,000 mB", "ae2lpt:concrete_solidification", "ae2lpt:crystal_growth",
+                "ae2:certus_quartz_crystal", "neoecoprototype:grette_crystal", "unrefined_t2",
+                "refined_t2", "unstable_portal_fluid_source", "portal_fluid_source",
+                "justdirethings:goospreadrecipe", "justdirethings:fluiddroprecipe", "TNT",
+                "ae2:matter_ball", "ae2:singularity")) {
+            assertTrue(english.contains(required), "English simulator guide missing: " + required);
+            assertTrue(chinese.contains(required), "Chinese simulator guide missing: " + required);
+        }
+        for (String required : List.of("Concrete solidification", "Crystal growth", "Parallel plans", "Direct ME Network Access", "goo spreading", "Recurrence entropy immersion", "four Singularities", "fixed 1,000 mB of water", "ExtendedAE entro yields 4 entro crystals per batch", "Three input roles: raw materials, fuel and catalysts", "charged once at a fixed amount per settlement round", "Food is fuel", "explosion transformations (AE2 transform explosions and Gravity Tech explosions) consume one TNT/Tiny TNT from the explosives tag as fuel", "the Overload TNT Mysterious Cell recipe consumes one Overload TNT as fuel", "returns exactly the same 1,000 mB of water once per settlement", "no extra water is generated", "Input rules (?)", "crafting-aware ME storage inventory", "2 Speed Cards = 5 ticks", "Lava renewal with dripstone and cauldron", "Pointed Dripstone", "1,250 mB of lava", "ae2lpt:lava_renewal", "actual 1,250 mB lava output")) {
+            assertTrue(english.contains(required), "English simulator guide missing topic: " + required);
+        }
+        for (String required : List.of("混凝土固化", "水晶母岩生长", "并行计划与直接 ME 输出", "直接与 ME 网络交互", "凝胶蔓延", "回归熵浸入", "4 个奇点", "每轮固定消耗 1,000 mB 水", "ExtendedAE 恩特罗每批产出 4 个恩特罗水晶", "三类投入：原材料、燃料与催化剂", "每个计划每次结算只扣一次固定量", "食物是燃料", "以 1 个爆炸物标签中的 TNT/迷你 TNT 为燃料", "过载 TNT 的神秘元件配方以 1 个过载 TNT 为燃料", "不额外生水", "不会多出水", "投入规则（?）", "带合成结算能力的 ME 存储", "2 张加速卡为 5 tick", "滴水石锥与炼药锅岩浆再生", "滴水石锥", "1,250 mB 岩浆", "ae2lpt:lava_renewal", "实际的 1,250 mB 岩浆输出")) {
+            assertTrue(chinese.contains(required), "Chinese simulator guide missing topic: " + required);
+        }
+        assertFalse(english.contains("sends products to ME after trying adjacent outputs"));
+        assertFalse(english.contains("producing four matching crystal cluster blocks"));
+        assertFalse(english.contains("Immerse one Singularity"));
+        assertFalse(chinese.contains("将一个奇点浸入"));
+        assertFalse(chinese.contains("64 个奇点"));
+        assertFalse(chinese.contains("每轮产出 4 个对应晶簇方块"));
+        assertFalse(chinese.contains("产物先送向相邻面，再送入 ME"));
+        String providerEn = read("items-blocks-machines/loop_pattern_provider_provider.md");
+        String providerZh = read("_zh_cn/items-blocks-machines/loop_pattern_provider_provider.md");
+        assertTrue(providerEn.contains("Clicking a member row opens that machine's native UI directly"));
+        assertTrue(providerZh.contains("点击成员条目主体直接打开该机器原生界面"));
+    }
+
+    @Test
+    void languageTablesKeepBilingualParityAndCompleteJeiKeys() throws IOException {
+        for (String namespace : List.of("ae2lpt", "ae2lpt_hub")) {
+            var english = com.google.gson.JsonParser.parseString(readLang(namespace, "en_us")).getAsJsonObject();
+            var chinese = com.google.gson.JsonParser.parseString(readLang(namespace, "zh_cn")).getAsJsonObject();
+            assertEquals(english.keySet(), chinese.keySet(), namespace + " translation key mismatch");
+            assertFalse(english.keySet().isEmpty(), namespace + " English translations are empty");
+            for (String key : english.keySet()) {
+                assertFalse(english.get(key).getAsString().isBlank(), namespace + " blank en_us value: " + key);
+                assertFalse(chinese.get(key).getAsString().isBlank(), namespace + " blank zh_cn value: " + key);
+            }
+        }
+        var english = com.google.gson.JsonParser.parseString(readLang("ae2lpt", "en_us")).getAsJsonObject();
+        var chinese = com.google.gson.JsonParser.parseString(readLang("ae2lpt", "zh_cn")).getAsJsonObject();
+        for (String jeiKey : List.of("jei.ae2lpt.cell_disassembly", "jei.ae2lpt.cell_disassembly.hint",
+                "jei.ae2lpt.inscriber", "jei.ae2lpt.explosion")) {
+            assertTrue(english.has(jeiKey), "Missing English JEI key: " + jeiKey);
+            assertTrue(chinese.has(jeiKey), "Missing Chinese JEI key: " + jeiKey);
+        }
+    }
+
+    @Test
+    void loopRecipeJeiPluginRegistersAllLoopCategories() throws IOException {
+        String plugin = Files.readString(Path.of("src/main/java/com/example/ae2lightoptimizer/client/LoopRecipeJeiPlugin.java"));
+        assertTrue(plugin.contains("RecipeType.create(Ae2LightOptimizer.NAMESPACE, \"cell_disassembly\""));
+        assertTrue(plugin.contains("RecipeType.create(Ae2LightOptimizer.NAMESPACE, \"inscriber\""));
+        assertTrue(plugin.contains("RecipeType.create(Ae2LightOptimizer.NAMESPACE, \"explosion\""));
+        assertTrue(plugin.contains("new Category(INSCRIBER, \"inscriber\""));
+        assertTrue(plugin.contains("new Category(EXPLOSION, \"explosion\""));
+        assertTrue(plugin.contains("registration.addRecipes(INSCRIBER"));
+        assertTrue(plugin.contains("registration.addRecipes(EXPLOSION"));
+        assertTrue(plugin.contains("registerRecipeCatalysts"));
+        assertTrue(plugin.contains("AEBlocks.INSCRIBER.stack()"));
+        assertTrue(plugin.contains("Items.TNT"));
+        assertTrue(plugin.contains(".isExplosion()"));
+    }
+
+    private String readLang(String namespace, String language) throws IOException {
+        URL resource = getClass().getClassLoader().getResource("assets/" + namespace + "/lang/" + language + ".json");
+        assertNotNull(resource, namespace + "/" + language + " translation resource");
+        try (var input = resource.openStream()) {
+            return new String(input.readAllBytes(), StandardCharsets.UTF_8);
+        }
+    }
     private static void assertSubpageMigrated(String page, String label) {
         assertFalse(page.startsWith("\uFEFF"), label + " has UTF-8 BOM");
         assertFalse(page.contains("<!--"), label + " has HTML comment");

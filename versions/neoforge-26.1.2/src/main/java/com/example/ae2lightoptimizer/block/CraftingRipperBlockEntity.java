@@ -27,7 +27,7 @@ import net.minecraft.world.level.block.state.BlockState;
 
 /** Native provider settings and inventory, with CPU-owned atomic execution. */
 public final class CraftingRipperBlockEntity extends AENetworkedBlockEntity
-        implements PatternProviderLogicHost, IUpgradeableObject {
+        implements PatternProviderLogicHost, IUpgradeableObject, com.example.ae2lightoptimizer.menu.DynamicPatternHost {
     public static final int VISIBLE_PATTERN_SLOTS = com.example.ae2lightoptimizer.crafting.RipperPatternLayout.VISIBLE_SLOTS;
     private final CraftingRipperLogic logic;
     private final IUpgradeInventory upgrades;
@@ -73,6 +73,9 @@ public final class CraftingRipperBlockEntity extends AENetworkedBlockEntity
 
     @Override public IUpgradeInventory getUpgrades() { return upgrades; }
     @Override public CraftingRipperLogic getLogic() { return logic; }
+    @Override public RipperPatternInventory getDynamicPatternInv() { return logic.getPatternInv(); }
+    @Override public boolean acceptsDynamicPattern(ItemStack stack) { return logic.acceptsPattern(stack); }
+    @Override public boolean isDynamicClientSide() { return logic.isClientSide(); }
     @Override public EnumSet<Direction> getTargets() { return EnumSet.noneOf(Direction.class); }
     @Override public Set<Direction> getGridConnectableSides(BlockOrientation orientation) {
         return EnumSet.allOf(Direction.class);

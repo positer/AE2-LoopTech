@@ -1,0 +1,87 @@
+{
+  "includes": [
+    "common/common.json",
+    "common/player_inventory.json"
+  ],
+  "generatedBackground": {
+    "width": 195,
+    "height": 228
+  },
+  "slots": {
+    "ENCODED_PATTERN": {
+      "left": 8,
+      "top": 41,
+      "grid": "BREAK_AFTER_9COLS"
+    },
+    "STORAGE": {
+      "hidden": true
+    },
+    "PLAYER_INVENTORY": {
+      "left": 8,
+      "top": 145,
+      "grid": "BREAK_AFTER_9COLS"
+    },
+    "PLAYER_HOTBAR": {
+      "left": 8,
+      "top": 203,
+      "grid": "HORIZONTAL"
+    }
+  },
+  "text": {
+    "dialog_title": {
+      "text": {
+        "translate": "block.ae2lpt.loop_pattern_provider_provider"
+      },
+      "position": {
+        "left": 8,
+        "top": 6
+      }
+    },
+    "interface_config": {
+      "text": {
+        "translate": "gui.ae2lpt.broadcaster.channels"
+      },
+      "position": {
+        "left": 8,
+        "top": 25
+      }
+    },
+    "player_inventory_title": {
+      "text": {
+        "translate": "container.inventory"
+      },
+      "position": {
+        "left": 8,
+        "top": 134
+      }
+    }
+  },
+  "widgets": {
+    "openPriority": {
+      "left": 170,
+      "top": 0,
+      "width": 20,
+      "height": 20
+    },
+    "lockReason": {
+      "left": 8,
+      "top": 18
+    },
+    "hideMembers": {
+      "left": 82,
+      "top": 21,
+      "width": 86,
+      "height": 16
+    },
+    "addChannel": {
+      "left": 172,
+      "top": 21
+    },
+    "patternScroll": {
+      "left": 175,
+      "top": 41,
+      "width": 12,
+      "height": 88
+    }
+  }
+}

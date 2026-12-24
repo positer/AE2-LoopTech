@@ -105,13 +105,13 @@ public final class EntropyContent {
             }
         }
         if (!(entity instanceof ItemEntity item) || !item.isAlive()
-                || !item.getItem().is(AEItems.SINGULARITY.asItem())) return;
+                || !item.getItem().is(AEItems.MATTER_BALL.asItem())) return;
         var pos = item.blockPosition();
         if (!level.getBlockState(pos).is(BLOCK.get()) || !level.getFluidState(pos).isSource()) return;
         if (!level.setBlock(pos, Blocks.AIR.defaultBlockState(), Block.UPDATE_ALL)) return;
         item.getItem().shrink(1);
         if (item.getItem().isEmpty()) item.discard();
-        var output = new ItemEntity(level, item.getX(), item.getY(), item.getZ(), AEItems.SINGULARITY.stack(64));
+        var output = new ItemEntity(level, item.getX(), item.getY(), item.getZ(), AEItems.SINGULARITY.stack(4));
         output.setDefaultPickUpDelay();
         level.addFreshEntity(output);
     }

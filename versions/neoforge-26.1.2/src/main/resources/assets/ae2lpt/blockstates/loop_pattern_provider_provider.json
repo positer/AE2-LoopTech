@@ -1,0 +1,49 @@
+{
+  "variants": {
+    "facing=north,state=offline": {
+      "model": "ae2lpt:block/loop_pattern_provider_provider_offline"
+    },
+    "facing=north,state=online": {
+      "model": "ae2lpt:block/loop_pattern_provider_provider_online"
+    },
+    "facing=north,state=broadcasting": {
+      "model": "ae2lpt:block/loop_pattern_provider_provider_broadcasting"
+    },
+    "facing=east,state=offline": {
+      "model": "ae2lpt:block/loop_pattern_provider_provider_offline",
+      "y": 90
+    },
+    "facing=east,state=online": {
+      "model": "ae2lpt:block/loop_pattern_provider_provider_online",
+      "y": 90
+    },
+    "facing=east,state=broadcasting": {
+      "model": "ae2lpt:block/loop_pattern_provider_provider_broadcasting",
+      "y": 90
+    },
+    "facing=south,state=offline": {
+      "model": "ae2lpt:block/loop_pattern_provider_provider_offline",
+      "y": 180
+    },
+    "facing=south,state=online": {
+      "model": "ae2lpt:block/loop_pattern_provider_provider_online",
+      "y": 180
+    },
+    "facing=south,state=broadcasting": {
+      "model": "ae2lpt:block/loop_pattern_provider_provider_broadcasting",
+      "y": 180
+    },
+    "facing=west,state=offline": {
+      "model": "ae2lpt:block/loop_pattern_provider_provider_offline",
+      "y": 270
+    },
+    "facing=west,state=online": {
+      "model": "ae2lpt:block/loop_pattern_provider_provider_online",
+      "y": 270
+    },
+    "facing=west,state=broadcasting": {
+      "model": "ae2lpt:block/loop_pattern_provider_provider_broadcasting",
+      "y": 270
+    }
+  }
+}

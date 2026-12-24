@@ -1,0 +1,7 @@
+modLoader="javafml"
+loaderVersion="[1,)"
+license="MIT"
+[[mods]]
+modId="ae2hubprobe"
+version="1"
+displayName="Isolated Hub Visual Fixture"

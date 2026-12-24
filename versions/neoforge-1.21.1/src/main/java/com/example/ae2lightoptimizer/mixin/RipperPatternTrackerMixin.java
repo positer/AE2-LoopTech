@@ -2,7 +2,7 @@ package com.example.ae2lightoptimizer.mixin;
 
 import appeng.api.inventories.InternalInventory;
 import appeng.helpers.patternprovider.PatternContainer;
-import com.example.ae2lightoptimizer.block.CraftingRipperBlockEntity;
+import com.example.ae2lightoptimizer.menu.DynamicPatternHost;
 import com.example.ae2lightoptimizer.menu.RipperPatternTracker;
 import org.spongepowered.asm.mixin.Final;
 import org.spongepowered.asm.mixin.Mixin;
@@ -16,6 +16,6 @@ public abstract class RipperPatternTrackerMixin implements RipperPatternTracker 
     @Shadow @Final private InternalInventory server;
     @Shadow @Final private InternalInventory client;
     @Override public boolean ae2lf$patternSizeChanged() {
-        return container instanceof CraftingRipperBlockEntity && server.size() != client.size();
+        return container instanceof DynamicPatternHost && server.size() != client.size();
     }
 }

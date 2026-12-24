@@ -106,8 +106,9 @@ public final class WorldSimulatorJeiPlugin implements IModPlugin {
             if (!recipe.fluidInputs().isEmpty()) {
                 var slot = layout.addInputSlot(65, 20);
                 slot.setBackground(slotBackground, -1, -1);
-                slot.setFluidRenderer(1000, false, 16, 16);
-                recipe.fluidInputs().forEach(fluid -> slot.addFluidStack(fluid, 1000));
+                int fluidAmount = Math.max(1, recipe.fluidInputAmount());
+                slot.setFluidRenderer(fluidAmount, false, 16, 16);
+                recipe.fluidInputs().forEach(fluid -> slot.addFluidStack(fluid, fluidAmount));
             }
             if (!recipe.output().isEmpty()) {
                 var slot = layout.addOutputSlot(119, recipe.fluidOutputs().isEmpty() ? 20 : 11);
@@ -117,8 +118,9 @@ public final class WorldSimulatorJeiPlugin implements IModPlugin {
             if (!recipe.fluidOutputs().isEmpty()) {
                 var slot = layout.addOutputSlot(119, recipe.output().isEmpty() ? 20 : 29);
                 slot.setBackground(slotBackground, -1, -1);
-                slot.setFluidRenderer(1000, false, 16, 16);
-                recipe.fluidOutputs().forEach(fluid -> slot.addFluidStack(fluid, 1000));
+                int fluidOutputAmount = Math.max(1, recipe.fluidOutputAmount());
+                slot.setFluidRenderer(fluidOutputAmount, false, 16, 16);
+                recipe.fluidOutputs().forEach(fluid -> slot.addFluidStack(fluid, fluidOutputAmount));
             }
         }
     }

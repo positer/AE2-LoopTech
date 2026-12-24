@@ -31,6 +31,10 @@ public final class ModBlocks {
             "crafting_ripper", CraftingRipperBlock::new,
             () -> BlockBehaviour.Properties.of().strength(3.5F).sound(SoundType.METAL));
 
+    public static final DeferredBlock<LoopPatternProviderProviderBlock> LOOP_PATTERN_PROVIDER_PROVIDER = BLOCKS.registerBlock(
+            "loop_pattern_provider_provider", LoopPatternProviderProviderBlock::new,
+            () -> BlockBehaviour.Properties.of().strength(3.5F).sound(SoundType.METAL));
+
     public static final DeferredBlock<LoopCondenserBlock> LOOP_CONDENSER = BLOCKS.registerBlock(
             "loop_condenser", LoopCondenserBlock::new,
             () -> BlockBehaviour.Properties.of().strength(3.5F).sound(SoundType.METAL));

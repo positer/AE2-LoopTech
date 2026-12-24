@@ -26,12 +26,12 @@ final class WorldRecipeCatalogLightningContractTest {
         assertTrue(strikeStart >= 0 && strikeEnd > strikeStart);
         String strikeMethod = source.substring(strikeStart, strikeEnd);
         assertEquals(1, countOccurrences(strikeMethod, "Items.LIGHTNING_ROD"));
-        assertTrue(strikeMethod.contains("requirements.add(item(Items.LIGHTNING_ROD, false));"));
+        assertTrue(strikeMethod.contains("requirements.add(Requirement.catalyst(stack -> stack.is(Items.LIGHTNING_ROD), 1));"));
 
         String transformMethod = source.substring(strikeEnd, source.indexOf("private static Item blockItem("));
         assertEquals(1, countOccurrences(transformMethod, "Items.LIGHTNING_ROD"));
-        assertTrue(transformMethod.contains("requirements.add(item(Items.LIGHTNING_ROD, false));"));
-        assertTrue(transformMethod.contains("new Requirement(ingredient::test, true, count)"));
+        assertTrue(transformMethod.contains("requirements.add(Requirement.catalyst(stack -> stack.is(Items.LIGHTNING_ROD), 1));"));
+        assertTrue(transformMethod.contains("Requirement.raw(ingredient::test, count)"));
     }
 
     private static int countOccurrences(String haystack, String needle) {

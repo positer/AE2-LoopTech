@@ -15,7 +15,7 @@ import net.minecraft.world.inventory.MenuType;
 import net.neoforged.neoforge.registries.DeferredHolder;
 import net.neoforged.neoforge.registries.DeferredRegister;
 
-public final class CraftingRipperMenu extends PatternProviderMenu {
+public final class CraftingRipperMenu extends PatternProviderMenu implements DynamicPatternMenu {
     public static final DeferredRegister<MenuType<?>> MENUS =
             DeferredRegister.create(Registries.MENU, Ae2LightOptimizer.NAMESPACE);
     public static final DeferredHolder<MenuType<?>, MenuType<CraftingRipperMenu>> TYPE = MENUS.register(
@@ -42,6 +42,7 @@ public final class CraftingRipperMenu extends PatternProviderMenu {
             new appeng.menu.guisync.ClientActionKey<>("ripperImportPatterns");
 
     /** Called by the narrow native-constructor adapter before the subclass constructor body. */
+    @Override
     public appeng.api.inventories.InternalInventory createPatternViewport(appeng.helpers.patternprovider.PatternProviderLogic logic) {
         viewport = new RipperPatternViewport((com.example.ae2lightoptimizer.block.CraftingRipperLogic)logic);
         return viewport;

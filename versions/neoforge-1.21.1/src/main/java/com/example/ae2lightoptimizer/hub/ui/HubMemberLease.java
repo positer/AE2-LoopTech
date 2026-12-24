@@ -12,11 +12,12 @@ import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.neoforged.neoforge.event.tick.ServerTickEvent;
 
-/** Native menus keep their own host and inventory; the shell additionally limits their lifetime
- * and allows remote member access while the player remains within reach of the integrated hub shell. */
+/** Native menus keep their own host and inventory; the opening anchor (a Loop Integration Hub
+ * shell or another machine such as a broadcaster) limits their lifetime and allows remote member
+ * access while the player remains within reach of that anchor. */
 public final class HubMemberLease {
-    private record Access(HubBlockEntity shell, BlockEntity member, int menuId) {}
-    private record Opening(HubBlockEntity shell, BlockEntity member) {}
+    private record Access(BlockEntity anchor, BlockEntity member, int menuId) {}
+    private record Opening(BlockEntity anchor, BlockEntity member) {}
 
     private static final Map<ServerPlayer, Access> ACTIVE = new WeakHashMap<>();
     private static final Map<ServerPlayer, Opening> OPENING = new WeakHashMap<>();
@@ -25,13 +26,15 @@ public final class HubMemberLease {
 
     private HubMemberLease() {}
 
-    static void begin(ServerPlayer actor, HubBlockEntity shell, BlockEntity member) {
-        ACTIVE.put(actor, new Access(shell, member, actor.containerMenu.containerId));
+    public static void begin(ServerPlayer actor, BlockEntity anchor, BlockEntity member) {
+        if (actor != null && anchor != null && member != null) {
+            ACTIVE.put(actor, new Access(anchor, member, actor.containerMenu.containerId));
+        }
     }
 
-    static void beginOpening(ServerPlayer actor, HubBlockEntity shell, BlockEntity member) {
-        if (actor != null && member != null) {
-            OPENING.put(actor, new Opening(shell, member));
+    static void beginOpening(ServerPlayer actor, BlockEntity anchor, BlockEntity member) {
+        if (actor != null && anchor != null && member != null) {
+            OPENING.put(actor, new Opening(anchor, member));
         }
     }
 
@@ -64,7 +67,7 @@ public final class HubMemberLease {
         RESOLVING.set(Boolean.TRUE);
         try {
             var lease = resolveTarget(player);
-            return lease != null && matchesLeasedPos(lease.shell, lease.member, pos);
+            return lease != null && matchesLeasedPos(lease.anchor(), lease.member(), pos);
         } finally {
             RESOLVING.remove();
         }
@@ -76,7 +79,7 @@ public final class HubMemberLease {
         RESOLVING.set(Boolean.TRUE);
         try {
             var lease = resolveTarget(player);
-            return lease != null && matchesLeasedCoords(lease.shell, lease.member, x, y, z);
+            return lease != null && matchesLeasedCoords(lease.anchor(), lease.member(), x, y, z);
         } finally {
             RESOLVING.remove();
         }
@@ -85,7 +88,7 @@ public final class HubMemberLease {
     private static Opening resolveTarget(ServerPlayer player) {
         var opening = OPENING.get(player);
         if (opening != null) {
-            return validateShellAndMember(player, opening.shell, opening.member) ? opening : null;
+            return validateAnchorAndMember(player, opening.anchor(), opening.member()) ? opening : null;
         }
         var active = ACTIVE.get(player);
         if (active == null) return null;
@@ -94,41 +97,43 @@ public final class HubMemberLease {
                 && !(player.containerMenu instanceof AEBaseMenu ae && ae.getBlockEntity() == active.member))) {
             return null;
         }
-        return validateShellAndMember(player, active.shell, active.member)
-                ? new Opening(active.shell, active.member)
+        return validateAnchorAndMember(player, active.anchor(), active.member())
+                ? new Opening(active.anchor(), active.member())
                 : null;
     }
 
     /** Must NOT call player.distanceToSqr or HubUi.accessible here to prevent infinite recursion via DistanceMixin. */
-    private static boolean validateShellAndMember(ServerPlayer player, HubBlockEntity shell, BlockEntity member) {
+    private static boolean validateAnchorAndMember(ServerPlayer player, BlockEntity anchor, BlockEntity member) {
         if (member == null || member.isRemoved() || player.level() != member.getLevel()) return false;
-        if (shell == null) return true;
-        if (shell.isRemoved() || player.level() != shell.getLevel()) return false;
-        if (!isWithinShellReach(player.getX(), player.getY(), player.getZ(), shell.getBlockPos())) return false;
+        if (anchor == null || anchor.isRemoved() || player.level() != anchor.getLevel()) return false;
+        if (!isWithinShellReach(player.getX(), player.getY(), player.getZ(), anchor.getBlockPos())) return false;
         if (player.level() instanceof ServerLevel sl) {
-            if (sl.getBlockEntity(shell.getBlockPos()) != shell || sl.getBlockEntity(member.getBlockPos()) != member) {
+            if (sl.getBlockEntity(anchor.getBlockPos()) != anchor || sl.getBlockEntity(member.getBlockPos()) != member) {
                 return false;
             }
-            HubStructure form = HubStructures.find(sl, shell.getBlockPos());
-            return form != null && form.contains(member.getBlockPos());
+            if (anchor instanceof HubBlockEntity shell) {
+                HubStructure form = HubStructures.find(sl, shell.getBlockPos());
+                return form != null && form.contains(member.getBlockPos());
+            }
+            return true;
         }
-        return true;
+        return anchor instanceof HubBlockEntity;
     }
 
-    private static boolean matchesLeasedPos(HubBlockEntity shell, BlockEntity member, BlockPos pos) {
+    private static boolean matchesLeasedPos(BlockEntity anchor, BlockEntity member, BlockPos pos) {
         BlockPos memberPos = member.getBlockPos();
         if (pos.equals(memberPos)) return true;
-        if (shell != null && shell.getLevel() instanceof ServerLevel sl) {
+        if (anchor instanceof HubBlockEntity shell && shell.getLevel() instanceof ServerLevel sl) {
             HubStructure form = HubStructures.find(sl, shell.getBlockPos());
             return form != null && form.contains(pos);
         }
         return false;
     }
 
-    private static boolean matchesLeasedCoords(HubBlockEntity shell, BlockEntity member, double x, double y, double z) {
+    private static boolean matchesLeasedCoords(BlockEntity anchor, BlockEntity member, double x, double y, double z) {
         BlockPos memberPos = member.getBlockPos();
         if (matchesBlockCoords(memberPos, x, y, z)) return true;
-        if (shell != null && shell.getLevel() instanceof ServerLevel sl) {
+        if (anchor instanceof HubBlockEntity shell && shell.getLevel() instanceof ServerLevel sl) {
             HubStructure form = HubStructures.find(sl, shell.getBlockPos());
             if (form != null) {
                 return form.contains(BlockPos.containing(x, y, z));
@@ -137,10 +142,10 @@ public final class HubMemberLease {
         return false;
     }
 
-    static boolean isWithinShellReach(double px, double py, double pz, BlockPos shellPos) {
-        double dx = px - (shellPos.getX() + 0.5D);
-        double dy = py - (shellPos.getY() + 0.5D);
-        double dz = pz - (shellPos.getZ() + 0.5D);
+    static boolean isWithinShellReach(double px, double py, double pz, BlockPos anchorPos) {
+        double dx = px - (anchorPos.getX() + 0.5D);
+        double dy = py - (anchorPos.getY() + 0.5D);
+        double dz = pz - (anchorPos.getZ() + 0.5D);
         return dx * dx + dy * dy + dz * dz <= 64.0D;
     }
 
@@ -158,12 +163,23 @@ public final class HubMemberLease {
                     || (actor.containerMenu.containerId != a.menuId && !(actor.containerMenu instanceof AEBaseMenu ae && ae.getBlockEntity() == a.member))) {
                 it.remove(); continue;
             }
-            var form = HubUi.accessible(actor, a.shell); var pos = a.member.getBlockPos();
-            if (form == null || a.member.isRemoved() || !form.contains(pos)
-                    || !(a.shell.getLevel() instanceof ServerLevel level)
-                    || !HubUi.permitted(actor, level, pos) || level.getBlockEntity(pos) != a.member) {
+            if (!validForTick(actor, a)) {
                 it.remove(); actor.closeContainer();
             }
         }
+    }
+
+    private static boolean validForTick(ServerPlayer actor, Access lease) {
+        if (lease.anchor() instanceof HubBlockEntity shell) {
+            var form = HubUi.accessible(actor, shell); var pos = lease.member().getBlockPos();
+            return form != null && !lease.member().isRemoved() && form.contains(pos)
+                    && shell.getLevel() instanceof ServerLevel level
+                    && HubUi.permitted(actor, level, pos) && level.getBlockEntity(pos) == lease.member();
+        }
+        if (lease.member().isRemoved() || actor.level() != lease.member().getLevel()) return false;
+        if (!(lease.anchor().getLevel() instanceof ServerLevel level) || actor.level() != level) return false;
+        if (level.getBlockEntity(lease.anchor().getBlockPos()) != lease.anchor()
+                || level.getBlockEntity(lease.member().getBlockPos()) != lease.member()) return false;
+        return isWithinShellReach(actor.getX(), actor.getY(), actor.getZ(), lease.anchor().getBlockPos());
     }
 }

@@ -1,0 +1,70 @@
+allprojects { p ->
+    p.plugins.withId('net.neoforged.moddev') {
+        def gen = p.property('minecraft_version')
+        // NeoForge's 3-KiB launch trampoline may exist in this machine's artifact cache
+        // without the repository-id metadata required for --offline. Use the verified artifact
+        // for this one exact module only; the rest of both mod dependency graphs are untouched.
+        def launchDir = new File(p.gradle.gradleUserHomeDir, 'caches/modules-2/files-2.1/net.neoforged/DevLaunch/1.0.2/2e0e9a67793d5bfdedee4f9ea00934dbf3f2e22d')
+        def launchJar = new File(launchDir, 'DevLaunch-1.0.2.jar')
+        if(launchJar.isFile() && java.security.MessageDigest.getInstance('SHA-1').digest(launchJar.bytes).encodeHex().toString() == launchDir.name) {
+            p.repositories.exclusiveContent {
+                forRepository { p.repositories.flatDir { name='hubVerifiedOfflineDevLaunch'; dirs launchDir } }
+                filter { includeVersion 'net.neoforged', 'DevLaunch', '1.0.2' }
+            }
+        }
+        def dir = new File(p.rootDir, "../../tools/runtime-hub-visual-probe/${gen}/src/main")
+        def frozen = System.getProperty('ae2hub.frozen')
+        def smoke = p.sourceSets.create('hubVisualProbe') {
+            java.srcDir(new File(dir,'java')); resources.srcDir(new File(dir,'resources'))
+            compileClasspath += p.sourceSets.main.compileClasspath + (frozen!=null ? p.files(frozen) : p.sourceSets.main.output)
+            if(frozen==null) runtimeClasspath += p.sourceSets.main.runtimeClasspath
+        }
+        def fixtureJar = p.tasks.register('hubVisualFixtureJar', Jar) {
+            dependsOn p.tasks.named('hubVisualProbeClasses')
+            from smoke.output
+            archiveFileName.set('ae2hubprobe.jar')
+            destinationDirectory.set(new File(p.layout.buildDirectory.get().asFile, 'hubVisualFixture'))
+        }
+        p.neoForge.mods.create('ae2hubprobe') { sourceSet smoke }
+        p.afterEvaluate {
+            def evidence = System.getProperty('ae2hub.evidence')
+            if(evidence != null) {
+                p.neoForge.runs.named('client').configure {
+                    gameDirectory.set(new File(evidence, 'game'))
+                    if(frozen!=null){
+                        // Shipping jar and compiled test helper live in this one fresh instance /mods.
+                        loadedMods.set([])
+                        systemProperty 'ae2hub.requireFrozen', 'true'
+                    }
+                    systemProperty 'ae2hub.evidence', evidence
+                    systemProperty 'ae2hub.onlyProbes', System.getProperty('ae2hub.onlyProbes','')
+                    systemProperty 'ae2hub.ringAfterUi', System.getProperty('ae2hub.ringAfterUi','false')
+                    systemProperty 'ae2hub.cpuRestart', System.getProperty('ae2hub.cpuRestart','')
+                    systemProperty 'ae2hub.resumeFromEvidence', System.getProperty('ae2hub.resumeFromEvidence','')
+                    systemProperty 'ae2hub.fastCpuProbe', System.getProperty('ae2hub.fastCpuProbe','false')
+                    systemProperty 'ae2hub.expectPack', System.getProperty('ae2hub.expectPack','false')
+                    systemProperty 'ae2hub.visualsOnly', System.getProperty('ae2hub.visualsOnly','false')
+                    jvmArgument "-javaagent:" + new File(p.rootDir, '../../tools/runtime-factory-probe/background-agent/hidden-window-agent.jar').absolutePath
+                    programArguments.addAll '--width','1280','--height','800'
+                }
+            }
+            p.tasks.named('runClient').configure { task ->
+                if(evidence!=null && frozen!=null) {
+                    dependsOn fixtureJar
+                    doFirst {
+                        def mods = new File(evidence, 'game/mods'); mods.mkdirs()
+                        def tested = new File(frozen)
+                        if(!tested.isFile()) throw new GradleException('Missing frozen production jar')
+                        p.copy { from tested; into mods; rename { 'ae2lpt-frozen.jar' } }
+                        p.copy { from fixtureJar.get().archiveFile.get().asFile; into mods }
+                        [new File(mods,'ae2lpt-frozen.jar'),new File(mods,'ae2hubprobe.jar')].each { f ->
+                            def md=java.security.MessageDigest.getInstance('SHA-256')
+                            new File(evidence,f.name+'.sha256').text=md.digest(f.bytes).encodeHex().toString()
+                        }
+                        println 'Frozen production and fixture jars: '+mods
+                    }
+                } else { dependsOn p.tasks.named('hubVisualProbeClasses') }
+            }
+        }
+    }
+}

@@ -20,6 +20,10 @@ displayName="${mod_name}"
 logoFile="ae2lightoptimizer.png"
 description='''Programmable factories, wireless ME links, universal storage and recipe planning for Applied Energistics 2. 应用能源：循环科技。'''
 
+# Older Radium/CaffeineConfig reads the per-mod table instead of the file-level table.
+[mods."lithium:options"]
+"mixin.block.fluid.flow" = false
+
 [[dependencies.${mod_id}]]
 modId="neoforge"
 type="required"
@@ -54,3 +58,9 @@ modId="ae2lightoptimizer"
 version="${mod_version}"
 displayName="AE2 LoopTech Legacy ID"
 description="Compatibility identifier provided by AE2 LoopTech."
+
+# EntropyFlowMixin reverses vertical fluid flow. Lithium's FlowingFluidMixin
+# overwrites isWaterHole and related vanilla targets, making these injections unsafe.
+# Keep every other Lithium optimization enabled; no dependency on Lithium is required.
+["lithium:options"]
+"mixin.block.fluid.flow" = false

@@ -115,7 +115,9 @@ public final class HubCrafting {
     public static boolean isHubManagedProvider(BlockEntity be) {
         if (be == null || be.isRemoved()) return false;
         if (!(be instanceof PatternProviderLogicHost host) || !(be instanceof PatternContainer container)) return false;
-        if (be instanceof CraftingRipperBlockEntity || be instanceof ICraftingMachine || be instanceof IAEMultiBlock<?>) return false;
+        if (be instanceof CraftingRipperBlockEntity
+                || be instanceof com.example.ae2lightoptimizer.block.LoopPatternProviderProviderBlockEntity
+                || be instanceof ICraftingMachine || be instanceof IAEMultiBlock<?>) return false;
         PatternProviderLogic logic = host.getLogic();
         if (logic == null || logic instanceof HubSelfAssembler) return false;
         var inv = logic.getPatternInv();
@@ -200,7 +202,9 @@ public final class HubCrafting {
         var hub=structure(from);
         if(hub==null || !isHubManagedProvider(from)) return null;
         if(!crafting(pattern) || !(provider instanceof PatternProviderLogic logic) || logic.isBusy()
-                || logic.getCraftingLockedReason()!=LockCraftingMode.NONE || !logic.getAvailablePatterns().contains(pattern)) return false;
+                || logic.getCraftingLockedReason()!=LockCraftingMode.NONE
+                || (!logic.getAvailablePatterns().contains(pattern)
+                        && !com.example.ae2lightoptimizer.crafting.BroadcastDispatchContext.allows(logic, pattern))) return false;
         // Rippers execute atomically inside the existing CPU chain. Never push the same job a second time.
         if(from instanceof CraftingRipperBlockEntity) return null;
         var level=(ServerLevel)from.getLevel();

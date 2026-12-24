@@ -65,6 +65,34 @@ class LoopComponentRecipesTest {
                 """), recipes.get("molecularmanipulator:research").getAsJsonObject().get("unlocks"));
     }
 
+    @Test
+    void rewritesAe2veConstructionAndCraftingEngineeringProcessorIngredients() {
+        var recipes = new LinkedHashMap<String, JsonElement>();
+        recipes.put("ae2ve:me_pattern_assembly", json("""
+                {"type":"ae2ve:stable_construction",
+                "ingredients":[{"item":"ae2:engineering_processor","count":8},{"item":"ae2:pattern_provider","count":8}],
+                "result":{"id":"ae2ve:me_pattern_assembly","count":1},"ticks":1600,"ae_per_tick":128}
+                """));
+        recipes.put("ae2ve:stable_construction_chamber", json("""
+                {"type":"minecraft:crafting_shaped","category":"misc","pattern":["IPI","FSF","IPI"],
+                "key":{"I":{"item":"minecraft:iron_block"},"P":{"item":"ae2:engineering_processor"},"F":{"item":"ae2:fluix_block"},"S":{"item":"ae2:singularity"}},
+                "result":{"id":"ae2ve:stable_construction_chamber","count":1}}
+                """));
+
+        LoopComponentRecipes.extend(recipes, id -> id);
+
+        assertEquals(json("""
+                {"type":"ae2ve:stable_construction",
+                "ingredients":[{"tag":"ae2lpt:engineering_processors","count":8},{"item":"ae2:pattern_provider","count":8}],
+                "result":{"id":"ae2ve:me_pattern_assembly","count":1},"ticks":1600,"ae_per_tick":128}
+                """), recipes.get("ae2ve:me_pattern_assembly"));
+        assertEquals(json("""
+                {"type":"minecraft:crafting_shaped","category":"misc","pattern":["IPI","FSF","IPI"],
+                "key":{"I":{"item":"minecraft:iron_block"},"P":{"tag":"ae2lpt:engineering_processors"},"F":{"item":"ae2:fluix_block"},"S":{"item":"ae2:singularity"}},
+                "result":{"id":"ae2ve:stable_construction_chamber","count":1}}
+                """), recipes.get("ae2ve:stable_construction_chamber"));
+    }
+
     private static JsonElement json(String source) {
         return JsonParser.parseString(source);
     }

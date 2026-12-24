@@ -294,3 +294,79 @@ Recipe output references: O1, O2, ... select native recipe outputs in order, ind
 - 计量以实际执行的追加刻或配方次数为准。进刻在网络入库成功后执行，撕裂在配方提交后持久化单次产物的待入库余额。
 - 发电机的被动输入输出独立于主动物流、红石和 ME 开关。FE 缓存用长整数保存，界面最左侧以和流体槽等高的纵条显示，悬停显示精确储量与上限。
 - 对外送电先处理六面主动输出。向 ME 送电先存入 Applied Flux FE 键，剩余部分再转为 AE，留存未接收的余量。发电机换色保留对应档位的色系，配方使用同档循环存储核心。
+
+## 2026-12-23 世界模拟器可选协议与成员管理页行为
+
+- 可选模组（JDT / Just Dyna Things / 兼容矩阵水晶模组）没有稳定编译期 API 时：ID、等级、产出与输入映射归共享纯规则类并单测；版本适配器只读实际已加载的配方、方块标签与注册表，不建立硬依赖、不复制上游素材。
+- 配方注册类型 ID（`justdirethings:goospreadrecipe`、`_tag`）与 JSON serializer ID（`justdirethings:goospread`、`_tag`）分开核对；`allow`/`deny` 按配方类型与原始配方 ID，生成变体 ID 只用于展示唯一性。
+- 世界模拟器所有输入流体按每份 `fluidInputAmount` 结算（默认 1000 mB；FE 凝胶 10 mB），`Entry.plan` 的份数上限、`finish` 的扣除量、JEI/EMI 显示共用该字段；新增适配器优先级必须低于既有配方，避免在输入重叠时抢占旧行为。
+- 水晶母岩从运行时 `#c:budding_blocks` 枚举，再按家族映射到终态晶簇方块（每份 4 个；已由 2026-12-23 后续追加取代：产物改为成熟簇普通破坏基础掉落物，按家族数量），母岩级要求 `consumed=false` 保留当前等级，不实现退化。
+- 远程打开成员 UI 时，客户端只发动作与编码成员键；服务端重新校验当前是否为该频道管理页、成员仍绑定、机器仍在线可发现、原生菜单存在，再以打开者的方块实体为锚点、成员为目标建立租约（锚点 8 格内、方块实体身份与成员一致，失效即关闭）。
+- 「不准添改UI」按不改屏幕布局、控件、图标与语言键执行：已有 `[移除]` 徽章区域继续解绑，成员行其余区域改为打开原生 UI；不新增按钮或界面。
+
+## 2026-12-23 追加：整合包配方注入自动对齐与不冲突并行
+
+- 整合包/数据包通过 KubeJS 或覆盖注入、删除、改写配方（包括输入/标签、输出、`tierRequirement`）时，适配器必须在运行时从 `RecipeManager` 重建并让缓存随配方管理器实例/数据包同步失效；不得把上游配方列表或产出写死到代码。`tierRequirement` ≤0 表示任意凝胶可执行，高等级催化只能由自身等级与对应食物/FE 成本驱动；输出推断先精确表后按已注册物品校验通用粗矿命名，未命中保持 1:1 或跳过，客户端展示与服务端逻辑共用同一纯规则。
+- 世界模拟器同轮并行调度以资源账本定义「不冲突」：消耗品与输入流体逐计划扣减，保留型催化剂不扣减可复用；非直连模式累计可见输出槽/罐同产物容量（不同类型互斥），直连 ME 允许多产物进入 `pendingOutputs`；多个可行性配方共享输入流体时用共享 `fairFluidBudgets` 按批量最大最小公平分配（0 配额候选跳过），其余冲突按既有排序先到先得。`prepareResult` 异常仅回滚当前计划新增输出，不吞掉同轮其他计划产物。
+- 自动对齐的配套测试应包含：实时配方管理器缓存身份断言、注入输出动态推断、0/负等级凝胶边界、公平预算纯算法行为测试与双代契约测试；版本继续固定 `0.1.10` 未发布，不改 UI 资源/语言键。
+
+## 2026-12-23 追加：混凝土每轮固定水与同 tick 直送 ME
+
+- 「每次处理消耗 1,000 mB 水 + 全量粉末 → 1,000 mB 水 + 全量混凝土」属于**每轮固定量**配方而非逐份乘水量：用 `Entry.fluidPerCycle=true` 区分固定每轮与普通逐份流体；`plan` 只要求本轮输入槽≥1,000 mB，结算只扣一次/返一次、非直连只校验一次输出罐空间，`findPlans` 账本扣一次并累计一次，`fairFluidCaps` 以 1 个预算单位参与公平分配；JEI/EMI 显示 1,000 mB 水进出。
+- 直连 ME 输出不排队、不占可见槽：`finish` 将每个计划产物（含返回水）通过 `deliver` 直接 `MEStorage.insert`，仅拒绝余量才写入 `pendingOutputs`；`process` 接收 `MEStorage`，`tick` 保持「同 tick 先 ME 补货→处理→直送」的顺序；`flushOutputs` 对积压输出优先重试 ME，再允许面/可见槽。只有 ME 接受全部产物时才能宣称极限 1 tick 不阻塞。
+- 矩阵新增行必须写明双代核对来源与范围；PCL 部署必须先验证基线哈希/构建哈希、备份旧包、原子替换并回读新包/旧包哈希与其余模组、saves、实例根不变；部署结果与未实机边界写入新归档与 `pcl-verify.txt`。
+
+## 2026-12-23 实机探针纪律：固定水量/直送ME与issue#2优化器栈
+
+- 新增功能实机验收优先用测试专用独立 JAR 挂在隔离 fixture，不污染生产 JAR/PCL；验证时用真实方块实体与真实 AE2 Drive/存储元件/能量单元，按实际服务器 tick 记录 ME 库存、输入/输出罐、可见输出槽和输入槽，必须覆盖 1 tick 极限加速连续多轮且可见槽为空，才能声称「同 tick 补入+直出、不阻塞」。
+- 流体返还边界要明示：只有物品存储元件的 ME 夹具中，物品直送 ME，返回水进入输出罐；不要把此说成已测流体 ME 存储。探针自身状态机清理（每色输出清槽）和日志通道（stdout vs latest.log）也要验证，探针失败先区分探针 bug 与产品 bug。
+- issue 回归复用历史最小复现栈与原生探针，但只替换为当前 PCL 部署哈希一致的被测 JAR；每例检查 160 tick 实际方块状态、优化器 Force-disabling 规则日志、无 Mixin FAILED/crash-reports、正常保存退出；7/7 全过后才报告回归通过，并注明本机 NeoForge 版本与 issue 报告的差异。
+
+## 2026-12-23 追加：水晶母岩产出为成熟簇基础掉落与全模组环境防崩溃
+
+- 母岩水晶生长产物必须是**破坏成熟簇后的基础掉落物**，不是晶簇方块本身：每个 `CrystalFamily` 明确 `outputItemId + outputCount`，按上游 `loot_tables` 无精准采集/时运基础数量逐族配置（固定数量按表；`grette_cluster` 原随机 2–4 取保底 2，需在文档和测试明示）；禁止再加统一 4 个方块/物品假设。改掉落时同步共享映射、双代目录 `family.outputCount()`、共享单测与文档/JEI/EMI（显示自动来自 `Entry.result`）。
+- 配方发现必须防御第三方数据：`BuiltInRegistries.RECIPE_TYPE.getKey(recipe.getType())` 可能为 null（未注册的原版注册表类型/其他模组自定义持有者），在调用 `type.toString()`、`permits` 或解析前 `continue`；契约测试锁住该防护。最小夹具永远无法替代完整 PCL 模组集的实机启动/探针，完整环境更早暴露此类 NPE。
+- 部署 JDT 必须使用官方发布包并记录真实版本与哈希：1.21.1 当前 PCL 用官方 1.5.6（1.5.7 CDN 403/404 不可得；矩阵区分源码核对版本与实机部署版本），26.1.2 用官方 1.6.11；实机探针记录 `ModList` 实际加载版本与已注册 JDT 配方类型数量，Just Dyna Things 为可选附属未部署不冒充。
+
+## 2026-12-23 追加：凝胶流体源块转化建模
+
+- JDT `goospread` 的流体源块配方输入/输出方块是 `LiquidBlock`（无物品形态），不能复用固体物品 `gooInputRequirement`/`optionalItem`；`gooSpread` 必须先把源/目标 `FluidState.isSource()` 分支为流体→流体条目：普通达标凝胶催化剂保留、对应等级食物消耗 1、1,000 mB 源液→1,000 mB 目标液、结果物品为空，并让 JEI/EMI 通过既有 fluidInputs/fluidOutputs 显示 1,000 mB。
+- 流体转化同样受等级/gel 规则约束：低于配方所需等级的凝胶不得转化，探针必须验证低阶拒绝、源液消耗、目标液量与类型、催化剂保留与食物消耗；同时对既有 `fluiddroprecipe` 做回归。FE 凝胶流体→流体因单输入罐不能同时放源液和 10 mB 熵不支持时，要在文档/矩阵/归档明确边界，不宣称全 FE。
+
+## 2026-12-23 追加：JEI / GuideME 写全与双语验收
+
+- 每代 JEI/EMI 世界模拟器共用 `WorldSimulatorRecipeViews.get()`；运行态探针必须分别核对混凝土 16、水晶已装族数、凝胶流体变体 8、fluiddrop 6 等显示条目，不能只查插件类存在。26.1.2 客户端全量配方经 AE2 `AppEngClient.getRecipeMapForType(level, type).byType(type)` 获取；移植 JEI 插件不能只保留最小分类，须与另一代对齐压印器/爆炸转化/拆解等全部循环配方类别与催化剂、注册键。
+- 新 JEI 分类必须同时给 `en_us.json` 与 `zh_cn.json` 补键（本轮 26.1.2 的 `jei.ae2lpt.inscriber`/`explosion` 就是漏项）；语言文件键集合与空值用契约测试锁住，GuideME 每个页面必须有中英镜像、同结构标题与最新玩法内容，旧版「相邻输出优先于 ME」等过时文案必须删除或改写。
+- GuideME 不能只检查文件存在：要用真实客户端的 GuideME 页面集合在 `en_us` 与 `zh_cn` 两种语言下检查页面加载数量、模拟器页面 parsed/compiled ok；新增界面行为（如成员行点击打开原生 UI）同步写进对应中英指南并加断言。
+
+- 新增转化必须用完整 PCL 模组集（实际 JDT 已部署）实机探针验证并重新构建、部署、`deploy.py verify`；旧与中间包备份，JDT 保留哈希校验，探针只存归档/fixture。
+
+## 2026-12-23 追加：同一世界交互配方的双实现同步（物质球→奇点）
+
+- 回归熵浸入同时存在于双代 `EntropyContent.entityTick`（世界物品实体交互）与 `WorldRecipeCatalog.discover`（模拟器/JEI/EMI）；修改任一输入/产物时必须两处同 tick 同步，并同步 `README.md` 英中、`docs/world-simulator.md`、双代中英四份 GuideME 指南与 `CHANGELOG.md` 中英文条目（历史条目加注 superseded 而非静默改写）。
+- 配方改动验收必须包含旧输入拒绝：世界探针同时放物质球与旧奇点到各自熵源，验证只有物质球转化（源块变空气、生成 1 个实体恰含 4 奇点），旧奇点物品+熵源保留且不产出；模拟器验证物质球+1,000 mB 回归熵产 4 奇点，旧奇点输入不产出且材料保留；JEI/EMI 共用视图用反射核对 `ae2lpt:singularity_recurrence` 的 inputItems/inputFluids/amount/output/count。
+- 模拟器自定义条目修改无需新增 JEI/EMI 代码，展示数据自动跟随 `Display`；但必须实机核对两代 view 数据、跑全量测试并重新部署 PCL (`deploy.py verify` 全 PASS、JDT 保留、旧包备份)。
+
+## 2026-12-23 追加：固定每轮水耗下保留型催化剂必须按批限制
+
+- 将配方改为 `fluidPerCycle=true` 后，水不再限制批次数；若保留型催化剂仍按 `retained` 单次计数，一个母岩会被 `BatchAllocation` 重复用于多批直至输出槽满（实测 1 母岩+1000mB 水产出 64 个而非 10 个）。必须区分「每计划只需一份、可跨批复用」的 retained（凝胶方块等）与「每批需要一件、但用后不消耗」的 `retainedPerBatch`（母岩：`Requirement(..., false, 1, true)` / `Demand.retainedPerBatch`，allocate 中 `retained + retainedPerBatch*batches`）。
+- 母岩生长的正确语义：每个家族计划每轮固定只扣 1,000 mB 水（`incoming>=1000`，不按批次数倍增），库存每件母岩支撑本轮 1 批且母岩保留；批次数 = min(母岩库存、输出容量/直连 ME 上限)。探针必须同时验证单母岩产 4、多母岩（4 件）同轮产 4 批且只耗 1,000 mB、其他家族同样固定水、水量 <1000 拒绝、JEI/EMI 输出×4 与 fluid 1000。
+- 发现初始固定水改动导致 64 输出的中间缺陷时，先修算法/语义并重建测试部署，保留中间包与失败报告在 `evidence/` 与 `intermediate-pcl/`；文档/GuideME/README/CHANGELOG 英中同步写明「每件母岩支撑一批」「固定 1,000 mB 水」，不得只写「每轮 1,000 mB」而漏掉批次上限来源。
+
+## 2026-12-23 追加：世界合成模拟器三类投入（原材料/燃料/催化剂）
+
+- 投入角色统一由 `ConsumptionRole` 定义并同时用于物品槽与流体槽：原材料 `RAW_MATERIAL` 按批次数整倍率消耗；燃料 `FUEL` 每个计划一次结算只扣一次固定量（不随批次数倍增）；催化剂 `CATALYST` 只校验存在永不扣除。禁止再引入 `fluidPerCycle`/`returnFluid`/`retainedPerBatch` 之类散落布尔标志；新配方必须在 `Requirement`/`FluidInput` 显式标角色，输出按 `OutputTiming.PER_BATCH|PER_SETTLEMENT` 声明。
+- 分配与结算分工：`BatchAllocation` 只处理物品角色（raw×batches + fuel一次；共享 catalyst 一次、每批 catalyst×batches且不计入 consumed）；`Entry.plan` 用原材料流体限制批量、校验燃料/催化剂流体存在，输出容量按 PER_BATCH/PER_SETTLEMENT 限制，产物 `Plan.fluidOutput` 存本轮总量，`finish` 仅按 `consumedFor(count)` 扣输入并按总量交付，不得在实体里再写死 1000 倍率。
+- 当前燃料归属：混凝土水（1,000 mB/轮，同轮只返还 1,000 mB 一次、不增水）、水晶水（1,000 mB/轮/家族）、凝胶普通食物（1 个/轮，不随转化批次数倍增；FE 凝胶熵仍为每批 10 mB 原材料）、AE2/引力科技爆炸物标签 TNT/迷你 TNT（1 个/轮）、过载 TNT 神秘元件配方的过载 TNT（1 个/轮）。流体滴落配方字段名为 catalyst 的物品实际按批消耗，归原材料而非催化剂。
+- 迁移验收：全目录反射审计按谓词核对所有物品燃料（食物/TNT/过载 TNT）与流体燃料（16 混凝土+已装水晶族）、无旧 flags；实机同时跑固体凝胶多批（4 批只扣 1 食物+保留凝胶）、混凝土多批（4 批返还 1,000 mB 不增水）、水晶多批、流体滴落按批、凝胶流体转化按批+固定食物、爆炸转化 4 批只扣 1 TNT；GuideME 双语/README/docs/CHANGELOG/兼容矩阵同步。
+
+## 2026-12-24 追加：加速取料-处理-输出与 UI 规则指示验收
+
+- 加速验收必须使用真实 `LoopTickerBlockEntity`（FACING 指向模拟器、真实 rate 与正常块实体 tick 并存），而非只手动重复调用 tick：四张加速卡（周期1）在直接 ME + 预设缓存下每个服务端 tick 应产出 `(1+rate) × 单次产出`（本轮 rate4 → 每 tick 5 批×4=20 粗核源铁且各 tick 增量 20）；非极限两张加速卡（周期5）配 rate4 时 1 正常+4 追加=5 次调用/tick，应恰好每 tick 一批（+4/粗核源铁每 tick）且不丢累计进度。探针还须核对原材料/燃料实际扣量、共享催化剂保留、可见输出槽为空；进刻器每次追加调用会向 ME 存入 1 mB 回归熵（不是消耗）。
+- 样板任务结算验收需搭真实 AE2 控制器+驱动/存储元+致密能源+合成存储 CPU+朝向正确的样板供应器（注意 AE2 Drive 的正面不提供网络连接，布局不可让相邻能量元件落在其正面）：编码处理样板并提交真实合成计划，确认 CPU 从 busy/requesting 变为空闲、产物在 ME 中、可见输出槽未使用。直连输出必须保持使用 `grid.getStorageService().getInventory()`（挂载 `CraftingServiceStorage`），不得绕过改用裸驱动器存储，否则任务无法结算。
+- UI 投入规则需同时可发现且双语：世界模拟器左侧工具栏加独立图标规则按钮（不要与 GuideME `?` 重复）、输入罐悬浮提示追加同一组规则，重结晶器界面不显示；语言键英中成对新增并由契约测试锁定精确文字，GuideME 写明同一入口及加速/样板任务行为。
+
+## 2026-12-24 追加：模拟器流体产出量展示不得写死 1000mB
+
+- 新增/修改任何非 1,000 mB 流体产出的模拟器配方时，必须把实际每次结算量放入 `Display.fluidOutputAmount`，JEI `setFluidRenderer`/`addFluidStack` 与 EMI `EmiStack.of(fluid, amount)` 都读取该字段；禁止在插件里继续写死 1000。契约测试要同时断言配方声明、Display 字段与两个插件使用 `recipe.fluidOutputAmount()` 且不再含 old 1000 硬编码。
+- 岩浆再生配方按三类角色归属：岩浆 1,000 mB/批为原材料流体（`FluidInput.raw`），滴水石锥与炼药锅各 1 个为共享催化剂（`Requirement.catalyst`，不消耗），岩浆 1,250 mB/批为按批流体产出（`FluidOutput.perBatch`），无物品产出；ID/过滤类型 `ae2lpt:lava_renewal`、优先级 -1。GuideME 双语、docs/README/CHANGELOG 同步；实机必须核对多批/单批数量、两催化剂保留、缺任一催化剂或不足 1,000 mB 拒绝、JEI/EMI 视图 fluidOutputAmount=1250 与显示计数增量。

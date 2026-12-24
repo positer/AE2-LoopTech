@@ -69,4 +69,35 @@ final class BatchAllocationTest {
         assertEquals(2, twoBatches.batches());
         assertArrayEquals(new int[]{128, 128, 128, 0}, twoBatches.consumed());
     }
+
+    @Test
+    void retainedPerBatchCatalystCapsBatchesWithoutBeingConsumed() {
+        var demand = List.of(new BatchAllocation.Demand(0b001, 0, 0, 1));
+        var one = BatchAllocation.maximum(new int[]{1}, demand, 16);
+        assertEquals(1, one.batches());
+        assertArrayEquals(new int[]{0}, one.consumed());
+        var four = BatchAllocation.maximum(new int[]{4}, demand, 16);
+        assertEquals(4, four.batches());
+        assertArrayEquals(new int[]{0}, four.consumed());
+        assertNull(BatchAllocation.maximum(new int[]{0}, demand, 16));
+    }
+
+    @Test
+    void rawMaterialsScaleWithBatchesWhileFuelIsDeductedOncePerSettlement() {
+        var rawAndFuel = List.of(
+                new BatchAllocation.Demand(0b01, 1, 0, 0, 0),
+                new BatchAllocation.Demand(0b10, 0, 1, 0, 0));
+        var three = BatchAllocation.maximum(new int[]{3, 1}, rawAndFuel, 8);
+        assertEquals(3, three.batches());
+        assertArrayEquals(new int[]{3, 1}, three.consumed());
+        assertNull(BatchAllocation.maximum(new int[]{3, 0}, rawAndFuel, 8));
+
+        var fuelAndCatalyst = List.of(
+                new BatchAllocation.Demand(0b01, 0, 1, 0, 0),
+                new BatchAllocation.Demand(0b10, 0, 0, 1, 0),
+                new BatchAllocation.Demand(0b100, 0, 0, 0, 1));
+        var mixed = BatchAllocation.maximum(new int[]{1, 1, 4}, fuelAndCatalyst, 16);
+        assertEquals(4, mixed.batches());
+        assertArrayEquals(new int[]{1, 0, 0}, mixed.consumed());
+    }
 }

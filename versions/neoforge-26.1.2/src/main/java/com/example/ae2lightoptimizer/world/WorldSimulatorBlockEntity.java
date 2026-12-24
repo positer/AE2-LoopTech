@@ -25,6 +25,8 @@ import com.example.ae2lightoptimizer.block.ModBlocks;
 import com.example.ae2lightoptimizer.entropy.EntropyContent;
 import com.mojang.logging.LogUtils;
 import java.util.EnumMap;
+import java.util.ArrayList;
+import java.util.IdentityHashMap;
 import java.util.LinkedList;
 import java.util.List;
 import net.minecraft.core.BlockPos;
@@ -93,7 +95,7 @@ public final class WorldSimulatorBlockEntity extends appeng.blockentity.grid.AEN
     private int exportFaces = ALL_FACES;
     private boolean dirty = true;
     private List<WorldRecipeCatalog.Entry> catalog;
-    private WorldRecipeCatalog.Plan plan;
+    private List<WorldRecipeCatalog.Plan> plans = List.of();
     private PlanInputs planInputs;
 
     private record PlanInputs(ItemStack[] items, ItemStack output, FluidStack fluidIn, FluidStack fluidOut,
@@ -403,18 +405,23 @@ public final class WorldSimulatorBlockEntity extends appeng.blockentity.grid.AEN
     private void tick(ServerLevel level) {
         boolean enabled = redstoneMode == 0 || (redstoneMode == 1) == level.hasNeighborSignal(worldPosition);
         var grid = networkInteraction && getMainNode().isActive() ? getMainNode().getGrid() : null;
+        // Use the storage-service inventory: AE2 mounts CraftingServiceStorage on it, so inserts also settle waiting
+        // crafting CPU pattern tasks (including outputs produced and returned within this same accelerated tick).
         var storage = grid == null ? null : grid.getStorageService().getInventory();
         transferring = true;
         try {
             // A redstone pause stops production and stocking, but must not trap network-bound output.
             if (networkInteraction) flushOutputs(level, storage);
             if (enabled) {
+                // Every server tick and every extra Loop Tick Accelerator tick runs this complete pull -> process ->
+                // deliver path. A 1-tick cycle (four Speed Cards) therefore settles once per accelerated tick, and
+                // slower cycles carry accumulated work across normal and accelerated calls until a batch is due.
                 if (storage != null) refillFromNetwork(level, grid, storage);
                 // Pulling ingredients may have freed storage space for a previously rejected batch.
                 if (!networkInteraction || storage != null && (hasOutput() || !pendingOutputs.isEmpty())) {
                     flushOutputs(level, storage);
                 }
-                if (pendingOutputs.isEmpty() && process(level, storage != null)) flushOutputs(level, storage);
+                if (pendingOutputs.isEmpty() && process(level, storage)) flushOutputs(level, storage);
             }
         } finally {
             transferring = false;
@@ -423,19 +430,24 @@ public final class WorldSimulatorBlockEntity extends appeng.blockentity.grid.AEN
                 setChanged();
             }
         }
-        boolean running = enabled && pendingOutputs.isEmpty() && (recrystallizer ? recrystallizationRecipe != null : plan != null);
+        boolean running = enabled && pendingOutputs.isEmpty() && (recrystallizer ? recrystallizationRecipe != null : !plans.isEmpty());
         if (getBlockState().getValue(WorldSimulatorBlock.ACTIVE) != running) {
             level.setBlock(worldPosition, getBlockState().setValue(WorldSimulatorBlock.ACTIVE, running), 3);
         }
     }
 
-    private boolean process(ServerLevel level, boolean direct) {
+    private boolean process(ServerLevel level, MEStorage storage) {
+        boolean direct = storage != null;
         if (recrystallizer) return recrystallize(level, direct);
 
         refreshPlan(level, direct);
-        if (plan == null || ++work < cycleTicks()) return false;
+        if (plans.isEmpty() || ++work < cycleTicks()) return false;
         work = 0;
-        boolean crafted = finish(plan);
+        boolean crafted = false;
+        for (var batch : plans) {
+            if (!finish(batch, storage)) break;
+            crafted = true;
+        }
         if (crafted) dirty = true;
         return crafted;
     }
@@ -477,7 +489,10 @@ public final class WorldSimulatorBlockEntity extends appeng.blockentity.grid.AEN
         while (iterator.hasNext()) {
             var output = iterator.next();
             long left = output.amount();
-            if (activeOutput && exportFaces != 0) {
+            if (left > 0 && storage != null) {
+                left -= storage.insert(output.what(), left, Actionable.MODULATE, source);
+            }
+            if (left > 0 && activeOutput && exportFaces != 0) {
                 // Reuse the visible slots as often as needed for attached inventories.
                 while (left > 0) {
                     long staged = stageOutput(output.what(), left);
@@ -485,9 +500,6 @@ public final class WorldSimulatorBlockEntity extends appeng.blockentity.grid.AEN
                     left -= staged;
                     flushTray(level, storage);
                 }
-            }
-            if (left > 0 && storage != null) {
-                left -= storage.insert(output.what(), left, Actionable.MODULATE, source);
             }
             if (left > 0) left -= stageOutput(output.what(), left);
             if (left == output.amount()) continue;
@@ -550,42 +562,131 @@ public final class WorldSimulatorBlockEntity extends appeng.blockentity.grid.AEN
         // Continuous refill often restores the exact inventory used by the preceding batch.
         if (!reloaded && current != null && current.sameAs(planInputs)) return;
 
-        var previous = plan == null ? null : plan.recipe();
+        var previous = plans;
         catalog = entries;
         planInputs = current == null ? null : current.snapshot();
-        plan = current == null ? null : findPlan(entries, current);
-        if (reloaded || plan == null || plan.recipe() != previous) work = 0;
+        plans = current == null ? List.of() : findPlans(entries, current);
+        if (reloaded || plans.isEmpty() || !sameRecipes(previous, plans)) work = 0;
     }
 
-    private static WorldRecipeCatalog.Plan findPlan(List<WorldRecipeCatalog.Entry> entries, PlanInputs stock) {
-        for (var entry : entries) {
-            var candidate = entry.plan(stock.items(), stock.output(), stock.fluidIn(), stock.fluidOut(),
-                    stock.multiplier(), stock.direct());
-            if (candidate != null) return candidate;
+    private static boolean sameRecipes(List<WorldRecipeCatalog.Plan> left, List<WorldRecipeCatalog.Plan> right) {
+        if (left.size() != right.size()) return false;
+        for (int i = 0; i < left.size(); i++) {
+            if (left.get(i).recipe() != right.get(i).recipe()) return false;
         }
-        return null;
+        return true;
     }
 
-    private boolean finish(WorldRecipeCatalog.Plan batch) {
+    // Allocate every non-conflicting recipe against the same input cycle. Consumed items and
+    // input fluid (and, outside direct ME mode, visible output slots/tanks) are subtracted as
+    // each plan is accepted; retained catalysts stay available for other recipes.
+    private static List<WorldRecipeCatalog.Plan> findPlans(List<WorldRecipeCatalog.Entry> entries, PlanInputs stock) {
+        var remaining = new ItemStack[stock.items().length];
+        for (int slot = 0; slot < remaining.length; slot++) remaining[slot] = stock.items()[slot].copy();
+        var remainingFluid = stock.fluidIn().copy();
+        var plannedOutput = stock.output().copy();
+        var plannedOutFluid = stock.fluidOut().copy();
+        var planned = new ArrayList<WorldRecipeCatalog.Plan>();
+        var fluidCaps = fairFluidCaps(entries, stock);
+        for (var entry : entries) {
+            var entryFluid = remainingFluid;
+            Integer cap = fluidCaps.get(entry);
+            if (cap != null && cap <= 0) continue;
+            if (cap != null && entryFluid.getAmount() > cap) entryFluid = entryFluid.copyWithAmount(cap);
+            var candidate = entry.plan(remaining, plannedOutput, entryFluid, plannedOutFluid,
+                    stock.multiplier(), stock.direct());
+            if (candidate == null) continue;
+            int batches = candidate.items().batches();
+            var consumed = candidate.items().consumed();
+            for (int slot = 0; slot < remaining.length; slot++) {
+                if (consumed[slot] <= 0) continue;
+                int left = remaining[slot].getCount() - consumed[slot];
+                remaining[slot] = left > 0 ? remaining[slot].copyWithCount(left) : ItemStack.EMPTY;
+            }
+            if (entry.fluidInput() != null) {
+                int used = entry.fluidInput().consumedFor(batches);
+                int left = remainingFluid.getAmount() - used;
+                remainingFluid = left > 0 ? remainingFluid.copyWithAmount(left) : FluidStack.EMPTY;
+            }
+            if (!stock.direct()) {
+                if (!entry.result().isEmpty()) {
+                    int added = entry.result().getCount() * batches;
+                    plannedOutput = plannedOutput.isEmpty()
+                            ? entry.result().copyWithCount(added)
+                            : plannedOutput.copyWithCount(plannedOutput.getCount() + added);
+                }
+                if (!candidate.fluidOutput().isEmpty()) {
+                    long total = (long) (plannedOutFluid.isEmpty() ? 0 : plannedOutFluid.getAmount()) + candidate.fluidOutput().getAmount();
+                    int capped = (int) Math.min(Integer.MAX_VALUE, total);
+                    plannedOutFluid = plannedOutFluid.isEmpty()
+                            ? candidate.fluidOutput().copyWithAmount(capped)
+                            : plannedOutFluid.copyWithAmount(capped);
+                }
+            }
+            planned.add(candidate);
+        }
+        return List.copyOf(planned);
+    }
+
+    // Direct ME mode can output several product keys in one batch. Split a contested input
+    // fluid fairly between the recipes that can run, so a higher-sorted recipe does not
+    // consume the whole tank every cycle (for example several crystal budding families).
+    private static IdentityHashMap<WorldRecipeCatalog.Entry, Integer> fairFluidCaps(
+            List<WorldRecipeCatalog.Entry> entries, PlanInputs stock) {
+        var caps = new IdentityHashMap<WorldRecipeCatalog.Entry, Integer>();
+        if (!stock.direct() || stock.fluidIn().isEmpty()) return caps;
+        var candidates = new ArrayList<WorldRecipeCatalog.Entry>();
+        var maxBatches = new ArrayList<Integer>();
+        var costs = new ArrayList<Integer>();
+        for (var entry : entries) {
+            if (entry.fluidInput() == null || !entry.fluidInput().matches().test(stock.fluidIn().getFluid())) continue;
+            if (entry.fluidInput().role() == ConsumptionRole.CATALYST) continue; // never consumed, needs no fluid budget
+            var probe = entry.plan(stock.items(), ItemStack.EMPTY, stock.fluidIn(), FluidStack.EMPTY,
+                    stock.multiplier(), true);
+            if (probe == null || probe.items().batches() <= 0) continue;
+            candidates.add(entry);
+            maxBatches.add(entry.fluidInput().role() == ConsumptionRole.FUEL ? 1 : probe.items().batches());
+            costs.add(entry.fluidInput().amount());
+        }
+        if (candidates.size() <= 1) return caps;
+        var budgets = WorldSimulatorExtraRecipes.fairFluidBudgets(stock.fluidIn().getAmount(), costs, maxBatches);
+        for (int i = 0; i < candidates.size(); i++) {
+            caps.put(candidates.get(i), budgets[i]);
+        }
+        return caps;
+    }
+
+    private long deliver(MEStorage storage, AEKey key, long amount) {
+        if (amount <= 0) return 0;
+        if (storage != null) {
+            long accepted = Math.max(0, Math.min(amount, storage.insert(key, amount, Actionable.MODULATE, source)));
+            amount -= accepted;
+        }
+        if (amount > 0) pendingOutputs.add(new GenericStack(key, amount));
+        return amount;
+    }
+
+    private boolean finish(WorldRecipeCatalog.Plan batch, MEStorage storage) {
         var recipe = batch.recipe();
         int count = batch.items().batches();
         var result = recipe.result();
         if (!result.isEmpty()) {
             var prepare = recipe.prepareResult();
             if (prepare == null) {
-                pendingOutputs.add(new GenericStack(AEItemKey.of(result), (long) result.getCount() * count));
+                deliver(storage, AEItemKey.of(result), (long) result.getCount() * count);
             } else {
+                var prepared = new ArrayList<GenericStack>();
                 try {
                     for (int i = 0; i < count; i++) {
                         var product = result.copy();
                         prepare.accept(product);
-                        pendingOutputs.add(new GenericStack(AEItemKey.of(product), product.getCount()));
+                        prepared.add(new GenericStack(AEItemKey.of(product), product.getCount()));
                     }
                 } catch (RuntimeException ex) {
-                    pendingOutputs.clear();
                     LogUtils.getLogger().error("Cannot produce world simulator result for {}", recipe.id(), ex);
                     return false;
                 }
+                for (var output : prepared) deliver(storage, output.what(), output.amount());
             }
         }
         for (int slot = 0; slot < INPUT_SLOTS; slot++) {
@@ -596,11 +697,13 @@ public final class WorldSimulatorBlockEntity extends appeng.blockentity.grid.AEN
             }
         }
         if (recipe.fluidInput() != null) {
-            int amount = 1000 * count;
-            var input = getFluid(0);
-            setFluid(0, input.copyWithAmount(input.getAmount() - amount));
-            if (!batch.fluid().isEmpty()) {
-                pendingOutputs.add(new GenericStack(AEFluidKey.of(batch.fluid()), amount));
+            int consumed = recipe.fluidInput().consumedFor(count);
+            if (consumed > 0) {
+                var input = getFluid(0);
+                setFluid(0, input.copyWithAmount(input.getAmount() - consumed));
+            }
+            if (!batch.fluidOutput().isEmpty()) {
+                deliver(storage, AEFluidKey.of(batch.fluidOutput()), batch.fluidOutput().getAmount());
             }
         }
         return true;

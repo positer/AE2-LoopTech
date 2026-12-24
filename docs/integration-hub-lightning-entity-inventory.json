@@ -1,0 +1,252 @@
+{
+  "1.21.1": {
+    "sha256": "4241f5757f4be2abd41efdb9ad15aaefeeb23960ccf5d9c4f4a1c92e481dfe3f",
+    "rows": [
+      {
+        "entity": "AdvancedWirelessOverloadedControllerBlockEntity",
+        "nativeGrid": true,
+        "directParent": "WirelessOverloadedControllerBlockEntity"
+      },
+      {
+        "entity": "AtmosphericIonizerBlockEntity",
+        "nativeGrid": true,
+        "directParent": "AENetworkedBlockEntity"
+      },
+      {
+        "entity": "CrystalCatalyzerBlockEntity",
+        "nativeGrid": true,
+        "directParent": "AENetworkedBlockEntity"
+      },
+      {
+        "entity": "ExtendedOverloadedPatternProviderBlockEntity",
+        "nativeGrid": true,
+        "directParent": "OverloadedPatternProviderBlockEntity"
+      },
+      {
+        "entity": "FirmamentConversionCoreBlockEntity",
+        "nativeGrid": false,
+        "directParent": "BlockEntity"
+      },
+      {
+        "entity": "FumoBlockEntity",
+        "nativeGrid": false,
+        "directParent": "BlockEntity"
+      },
+      {
+        "entity": "GhostOutputBlockEntity",
+        "nativeGrid": false,
+        "directParent": "BlockEntity"
+      },
+      {
+        "entity": "LightningAssemblyChamberBlockEntity",
+        "nativeGrid": true,
+        "directParent": "AENetworkedBlockEntity"
+      },
+      {
+        "entity": "LightningCollectorBlockEntity",
+        "nativeGrid": true,
+        "directParent": "AENetworkedBlockEntity"
+      },
+      {
+        "entity": "LightningSimulationChamberBlockEntity",
+        "nativeGrid": true,
+        "directParent": "AENetworkedBlockEntity"
+      },
+      {
+        "entity": "MatrixControllerBlockEntity",
+        "nativeGrid": false,
+        "directParent": "BlockEntity"
+      },
+      {
+        "entity": "MatrixPatternStorageBlockEntity",
+        "nativeGrid": false,
+        "directParent": "BlockEntity"
+      },
+      {
+        "entity": "MatrixPortBlockEntity",
+        "nativeGrid": true,
+        "directParent": "AENetworkedBlockEntity"
+      },
+      {
+        "entity": "MiningFactoryBlockEntity",
+        "nativeGrid": true,
+        "directParent": "AENetworkedBlockEntity"
+      },
+      {
+        "entity": "NetworkedCrystalCatalyzerBlockEntity",
+        "nativeGrid": true,
+        "directParent": "CrystalCatalyzerBlockEntity"
+      },
+      {
+        "entity": "OverloadDeviceWorkbenchBlockEntity",
+        "nativeGrid": true,
+        "directParent": "AENetworkedBlockEntity"
+      },
+      {
+        "entity": "OverloadProcessingFactoryBlockEntity",
+        "nativeGrid": true,
+        "directParent": "AENetworkedBlockEntity"
+      },
+      {
+        "entity": "OverloadedControllerBlockEntity",
+        "nativeGrid": true,
+        "directParent": "ControllerBlockEntity"
+      },
+      {
+        "entity": "OverloadedIOPortBlockEntity",
+        "nativeGrid": true,
+        "directParent": "AENetworkedInvBlockEntity"
+      },
+      {
+        "entity": "OverloadedInterfaceBlockEntity",
+        "nativeGrid": true,
+        "directParent": "InterfaceBlockEntity"
+      },
+      {
+        "entity": "OverloadedPatternProviderBlockEntity",
+        "nativeGrid": true,
+        "directParent": "PatternProviderBlockEntity"
+      },
+      {
+        "entity": "OverloadedPowerSupplyBlockEntity",
+        "nativeGrid": true,
+        "directParent": "AENetworkedBlockEntity"
+      },
+      {
+        "entity": "PigmeeMentalmathUnitBlockEntity",
+        "nativeGrid": true,
+        "directParent": "AENetworkedBlockEntity"
+      },
+      {
+        "entity": "PigmeeMolecularAssemblerBlockEntity",
+        "nativeGrid": true,
+        "directParent": "AENetworkedInvBlockEntity"
+      },
+      {
+        "entity": "PigmeePatternProviderBlockEntity",
+        "nativeGrid": true,
+        "directParent": "AENetworkedBlockEntity"
+      },
+      {
+        "entity": "PigmeeSynthesisStationBlockEntity",
+        "nativeGrid": false,
+        "directParent": "AEBaseBlockEntity"
+      },
+      {
+        "entity": "TeslaCoilBlockEntity",
+        "nativeGrid": true,
+        "directParent": "AENetworkedBlockEntity"
+      },
+      {
+        "entity": "TianshuPatternStorageBlockEntity",
+        "nativeGrid": false,
+        "directParent": "BlockEntity"
+      },
+      {
+        "entity": "TianshuSeedStorageBlockEntity",
+        "nativeGrid": false,
+        "directParent": "AEBaseBlockEntity"
+      },
+      {
+        "entity": "TianshuSupercomputerControllerBlockEntity",
+        "nativeGrid": false,
+        "directParent": "BlockEntity"
+      },
+      {
+        "entity": "TianshuSupercomputerPortBlockEntity",
+        "nativeGrid": true,
+        "directParent": "AENetworkedBlockEntity"
+      },
+      {
+        "entity": "WirelessOverloadedControllerBlockEntity",
+        "nativeGrid": true,
+        "directParent": "OverloadedControllerBlockEntity"
+      },
+      {
+        "entity": "WirelessReceiverBlockEntity",
+        "nativeGrid": true,
+        "directParent": "AENetworkedBlockEntity"
+      }
+    ]
+  },
+  "26.1.2": {
+    "sha256": "4c7f6656ed8e1123142c7930bd764fe54abab5eb5b3aaf9aa63019d251d16997",
+    "rows": [
+      {
+        "entity": "AdvancedWirelessOverloadedControllerBlockEntity",
+        "nativeGrid": true,
+        "directParent": "WirelessOverloadedControllerBlockEntity"
+      },
+      {
+        "entity": "AtmosphericIonizerBlockEntity",
+        "nativeGrid": true,
+        "directParent": "AENetworkedBlockEntity"
+      },
+      {
+        "entity": "CrystalCatalyzerBlockEntity",
+        "nativeGrid": true,
+        "directParent": "AENetworkedBlockEntity"
+      },
+      {
+        "entity": "FumoBlockEntity",
+        "nativeGrid": false,
+        "directParent": "BlockEntity"
+      },
+      {
+        "entity": "GhostOutputBlockEntity",
+        "nativeGrid": false,
+        "directParent": "BlockEntity"
+      },
+      {
+        "entity": "LightningAssemblyChamberBlockEntity",
+        "nativeGrid": true,
+        "directParent": "AENetworkedBlockEntity"
+      },
+      {
+        "entity": "LightningCollectorBlockEntity",
+        "nativeGrid": true,
+        "directParent": "AENetworkedBlockEntity"
+      },
+      {
+        "entity": "LightningSimulationChamberBlockEntity",
+        "nativeGrid": true,
+        "directParent": "AENetworkedBlockEntity"
+      },
+      {
+        "entity": "OverloadProcessingFactoryBlockEntity",
+        "nativeGrid": true,
+        "directParent": "AENetworkedBlockEntity"
+      },
+      {
+        "entity": "OverloadedControllerBlockEntity",
+        "nativeGrid": true,
+        "directParent": "ControllerBlockEntity"
+      },
+      {
+        "entity": "OverloadedInterfaceBlockEntity",
+        "nativeGrid": true,
+        "directParent": "InterfaceBlockEntity"
+      },
+      {
+        "entity": "OverloadedPatternProviderBlockEntity",
+        "nativeGrid": true,
+        "directParent": "PatternProviderBlockEntity"
+      },
+      {
+        "entity": "TeslaCoilBlockEntity",
+        "nativeGrid": true,
+        "directParent": "AENetworkedBlockEntity"
+      },
+      {
+        "entity": "WirelessOverloadedControllerBlockEntity",
+        "nativeGrid": true,
+        "directParent": "OverloadedControllerBlockEntity"
+      },
+      {
+        "entity": "WirelessReceiverBlockEntity",
+        "nativeGrid": true,
+        "directParent": "AENetworkedBlockEntity"
+      }
+    ]
+  }
+}

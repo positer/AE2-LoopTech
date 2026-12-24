@@ -52,9 +52,11 @@ public final class FactoryProviderLogic extends PatternProviderLogic {
                 || getCraftingLockedReason() != appeng.api.config.LockCraftingMode.NONE;
     }
     @Override public boolean pushPattern(IPatternDetails pattern, KeyCounter[] inputs) {
+        boolean broadcasted = com.example.ae2lightoptimizer.crafting.BroadcastDispatchContext.allows(this, pattern);
         if (!(pattern instanceof FactoryPatternDetails factory) || isBusy()
                 || !host.isolated() || FactoryServer.owner(host.factoryGrid()) != host
-                || !factory.data().factoryId().equals(host.factoryId()) || !getAvailablePatterns().contains(pattern)) return false;
+                || (!broadcasted && (!factory.data().factoryId().equals(host.factoryId())
+                        || !getAvailablePatterns().contains(pattern)))) return false;
         final FactoryJob job;
         try { job = new FactoryJob(host, factory, inputs); } catch (IllegalArgumentException e) { return false; }
         jobs.add(job);

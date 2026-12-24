@@ -80,6 +80,9 @@ final class WorldSimulatorScreen extends AEBaseScreen<WorldSimulatorMenu> {
 
         addToLeftToolbar(new NetworkButton(() -> menu.networkInteraction,
                 () -> send(WorldSimulatorMenu.TOGGLE_NETWORK)));
+        if (!menu.isRecrystallizer()) {
+            addToLeftToolbar(new ModeButton(() -> Icon.TAB_PROCESSING, WorldSimulatorScreen::roleTooltip, () -> {}));
+        }
 
         sides = new WorldSimulatorSidesScreen(this::backToSimulator, this::send,
                 menu::machineItem);
@@ -113,6 +116,11 @@ final class WorldSimulatorScreen extends AEBaseScreen<WorldSimulatorMenu> {
     }
 
     static Component tr(String suffix) { return Component.translatable(LABEL + suffix); }
+
+    /** Hover text for the input-role rules button and the input tank tooltip. */
+    static List<Component> roleTooltip() {
+        return List.of(tr("roles"), tr("roles.raw"), tr("roles.fuel"), tr("roles.catalyst"));
+    }
 
     static class ModeButton extends IconButton {
         private final Supplier<Icon> icon;
@@ -206,7 +214,10 @@ final class WorldSimulatorScreen extends AEBaseScreen<WorldSimulatorMenu> {
         if (tank >= 0) {
             var stock = tank == 0 ? menu.fluidTarget() : null;
             var tooltip = tankTooltip(tank == 0 ? menu.fluidInput : menu.fluidOutput, menu.tankCapacity, stock);
-            if (tank == 0) tooltip.add(tr("stock_target"));
+            if (tank == 0) {
+                tooltip.add(tr("stock_target"));
+                if (!menu.isRecrystallizer()) tooltip.addAll(roleTooltip());
+            }
             tooltip.add(tr("clear_tank_hint"));
             drawTooltip(graphics, mouseX, mouseY, tooltip);
         }

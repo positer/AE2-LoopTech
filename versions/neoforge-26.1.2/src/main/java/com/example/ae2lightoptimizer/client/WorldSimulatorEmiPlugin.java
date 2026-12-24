@@ -56,7 +56,8 @@ public final class WorldSimulatorEmiPlugin implements EmiPlugin {
                     inputs.add(ingredient);
                 }
             }
-            fluidInput = EmiIngredient.of(recipe.fluidInputs().stream().map(fluid -> EmiStack.of(fluid, 1000)).toList());
+            int fluidAmount = Math.max(1, recipe.fluidInputAmount());
+            fluidInput = EmiIngredient.of(recipe.fluidInputs().stream().map(fluid -> EmiStack.of(fluid, fluidAmount)).toList());
             if (!fluidInput.isEmpty()) {
                 inputs.add(fluidInput);
             }
@@ -64,7 +65,8 @@ public final class WorldSimulatorEmiPlugin implements EmiPlugin {
             if (!itemOutput.isEmpty()) {
                 outputs.add(itemOutput);
             }
-            var fluids = recipe.fluidOutputs().stream().map(fluid -> EmiStack.of(fluid, 1000)).toList();
+            int fluidOutputAmount = Math.max(1, recipe.fluidOutputAmount());
+            var fluids = recipe.fluidOutputs().stream().map(fluid -> EmiStack.of(fluid, fluidOutputAmount)).toList();
             fluidOutput = EmiIngredient.of(fluids);
             outputs.addAll(fluids);
         }

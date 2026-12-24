@@ -78,6 +78,8 @@
     "RipperPatternMenuMixin",
     "RipperPatternTrackerMixin",
     "RipperPatternAccessMixin",
+    "BroadcastPatternProviderMixin",
+    "BroadcastUploadMixin",
     "AEBaseMenuPacketInvoker",
     "HubChannelNodeMixin",
     "LoopControllerRenderMixin",

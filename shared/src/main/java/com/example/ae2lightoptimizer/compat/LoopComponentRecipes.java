@@ -13,7 +13,7 @@ import java.util.function.Function;
 /** Extends the recipe data selected by the active resource packs before the native codecs parse it. */
 public final class LoopComponentRecipes {
     private static final Set<String> ADDONS = Set.of(
-            "advanced_ae", "ae2_gvt", "ae2cs", "ae2lt", "ae2omnicells", "ae2_split_cpu", "ae2wtlib",
+            "advanced_ae", "ae2_gvt", "ae2cs", "ae2lt", "ae2omnicells", "ae2_split_cpu", "ae2ve", "ae2wtlib",
             "appflux", "appliedenhancements", "create", "data_energistics", "extendedae", "extendedae_plus",
             "megacells", "mekanism", "molecularmanipulator", "neoecoae", "neoecoprototype");
     private static final Set<String> INPUT_FIELDS = Set.of(

@@ -42,7 +42,7 @@ import java.util.Set;
 
 /** Use genuine menu factories, not a synthetic right click: an unknown block interaction
  * may rotate, dismantle, or remove an upgrade, which is never a reasonable "open UI". */
-final class HubMemberMenus {
+public final class HubMemberMenus {
     private static final String USE_WITHOUT_ITEM_DESC_PREFIX =
             "(Lnet/minecraft/world/level/block/state/BlockState;Lnet/minecraft/world/level/Level;Lnet/minecraft/core/BlockPos;Lnet/minecraft/world/entity/player/Player;";
     private static final Class<?> LDLIB_BLOCK_UI;
@@ -298,7 +298,7 @@ final class HubMemberMenus {
         return opensUiViaUseWithoutItem(m.getBlockState().getBlock());
     }
 
-    static boolean hasMenu(BlockEntity m) {
+    public static boolean hasMenu(BlockEntity m) {
         return m != null && (m instanceof PatternProviderLogicHost || nativeAddonMenu(m)
                 || isLdlibBlockUi(m) || menuType(m) != null
                 || m.getBlockState().getMenuProvider(m.getLevel(), m.getBlockPos()) != null
@@ -310,10 +310,10 @@ final class HubMemberMenus {
         return open(actor, null, m);
     }
 
-    static boolean open(ServerPlayer actor, HubBlockEntity shell, BlockEntity m) {
+    public static boolean open(ServerPlayer actor, BlockEntity anchor, BlockEntity m) {
         var before = actor.containerMenu;
         var locator = MenuLocators.forBlockEntity(m);
-        HubMemberLease.beginOpening(actor, shell, m);
+        HubMemberLease.beginOpening(actor, anchor, m);
         try {
             // The virtual host method is intentional: add-ons and the Ripper keep their own UI.
             if (m instanceof PatternProviderLogicHost provider) provider.openMenu(actor, locator);
