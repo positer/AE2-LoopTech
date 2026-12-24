@@ -44,9 +44,11 @@ public final class FactoryCompiler {
         this.materialCount = materialCount;this.outputCount=outputCount;
         var raw = FactorySourceComments.maskSlashComments(source, false).replace("\r\n", "\n").split("\n", -1);
         for (int i = 0; i < raw.length; i++) {
-            if (raw[i].contains("\t")) throw error(i + 1, "Use spaces, not tabs, for indentation");
             String text = raw[i].stripLeading();
-            if (!text.isBlank() && !text.startsWith("#")) lines.add(new Line(raw[i].length() - text.length(), text.stripTrailing(), i + 1));
+            if (text.isBlank() || text.startsWith("#")) continue; // Comments and blank lines have no indentation.
+            String trimmed = raw[i].stripTrailing();
+            if (trimmed.contains("\t")) throw error(i + 1, "Use spaces, not tabs, for indentation");
+            lines.add(new Line(raw[i].length() - text.length(), trimmed.stripLeading(), i + 1));
         }
     }
 
@@ -140,10 +142,20 @@ public final class FactoryCompiler {
             if (functions.containsKey(id) || tags.contains(id)) throw error(line.number, "Duplicate name: " + id);
             int skip = emit(Op.JUMP, "", -1, 0, line.number);
             functions.put(id, code.size());
-            child(line);
-            if (cursor >= lines.size() || lines.get(cursor).indent != line.indent || !lines.get(cursor).text.equals("end"))
-                throw error(line.number, "Function requires matching end");
-            cursor++;
+            // A function body is not executed by its enclosing loop at declaration time. Lower break
+            // inside it against loops written inside that function only; at function top level break is
+            // the documented root-style stop (DONE), never a jump into an unrelated caller-loop layout.
+            var outerLoops = new java.util.ArrayDeque<>(loopBreaks);
+            loopBreaks.clear();
+            try {
+                child(line);
+                if (cursor >= lines.size() || lines.get(cursor).indent != line.indent || !lines.get(cursor).text.equals("end"))
+                    throw error(line.number, "Function requires matching end");
+                cursor++;
+            } finally {
+                loopBreaks.clear();
+                loopBreaks.addAll(outerLoops);
+            }
             emit(Op.RETURN, "", 0, 0, line.number);
             patch(skip, code.size());
         } else if (text.equals("get") || text.equals("put") || text.startsWith("get ") || text.startsWith("put ")) {

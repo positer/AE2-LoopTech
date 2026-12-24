@@ -31,18 +31,26 @@ public final class PatternBroadcastChannels {
         if (raw == null || raw.isEmpty()) return "";
         StringBuilder clean = new StringBuilder(Math.min(raw.length(), MAX_CHANNEL_NAME_LENGTH));
         int count = 0;
+        boolean pendingSpace = false;
         for (int i = 0; i < raw.length(); ) {
             int cp = raw.codePointAt(i);
             i += Character.charCount(cp);
+            // Tabs/newlines are ISO controls and are dropped (existing documented behavior).
             if (Character.isISOControl(cp)) continue;
             if (Character.isWhitespace(cp)) {
-                if (clean.length() == 0) continue;
-                cp = ' ';
+                if (clean.length() > 0) pendingSpace = true;
+                continue;
             }
+            if (pendingSpace && count < MAX_CHANNEL_NAME_LENGTH) {
+                clean.append(' ');
+                count++;
+            }
+            pendingSpace = false;
+            if (count >= MAX_CHANNEL_NAME_LENGTH) break;
             clean.appendCodePoint(cp);
-            if (++count >= MAX_CHANNEL_NAME_LENGTH) break;
+            count++;
         }
-        return clean.toString().trim();
+        return clean.toString();
     }
 
     public record EndpointKey(String dimension, int x, int y, int z, String side) {

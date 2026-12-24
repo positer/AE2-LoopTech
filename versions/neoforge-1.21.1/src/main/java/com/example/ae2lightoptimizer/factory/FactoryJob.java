@@ -16,7 +16,13 @@ import java.util.List;
 /** Durable execution owns source declarations; only provider jobs contain allocated physical inputs. */
 public final class FactoryJob implements FactoryMachine.Host {
     public record Saved(FactoryPatternData data, List<GenericStack> input, String routes,
-            List<GenericStack> output, List<GenericStack> expected, List<List<GenericStack>> parameters, String continuation, List<String> admissions, List<String> nativeRecovery) {
+            List<GenericStack> output, List<GenericStack> expected, List<List<GenericStack>> parameters, String continuation, List<String> admissions, List<String> nativeRecovery, int outputs) {
+        /** Compatibility constructor for older probes/snapshots without the stored output count. */
+        public Saved(FactoryPatternData data, List<GenericStack> input, String routes, List<GenericStack> output,
+                List<GenericStack> expected, List<List<GenericStack>> parameters, String continuation,
+                List<String> admissions, List<String> nativeRecovery) {
+            this(data, input, routes, output, expected, parameters, continuation, admissions, nativeRecovery, -1);
+        }
         public static final Codec<Saved> CODEC = RecordCodecBuilder.create(i -> i.group(
                 FactoryPatternData.CODEC.fieldOf("program").forGetter(Saved::data),
                 GenericStack.CODEC.listOf().fieldOf("source").forGetter(Saved::input),
@@ -26,7 +32,8 @@ public final class FactoryJob implements FactoryMachine.Host {
                 GenericStack.CODEC.listOf().listOf().fieldOf("parameters").forGetter(Saved::parameters),
                 Codec.STRING.fieldOf("continuation").forGetter(Saved::continuation),
                 Codec.STRING.listOf().optionalFieldOf("admissions", List.of()).forGetter(Saved::admissions),
-                FactoryPatternData.LARGE_TEXT.listOf().optionalFieldOf("nativeRecovery",List.of()).forGetter(Saved::nativeRecovery)
+                FactoryPatternData.LARGE_TEXT.listOf().optionalFieldOf("nativeRecovery",List.of()).forGetter(Saved::nativeRecovery),
+                Codec.INT.optionalFieldOf("outputs", -1).forGetter(Saved::outputs)
         ).apply(i, Saved::new));
     }
     private final List<String> nativeRecovery=new ArrayList<>();
@@ -39,9 +46,11 @@ public final class FactoryJob implements FactoryMachine.Host {
     private final FactoryRoutes routes;
     private final FactoryBuffer output;
     private final KeyCounter expected = new KeyCounter();
+    private int outputCount;
     public FactoryJob(FactoryBlockEntity host, FactoryPatternDetails pattern, KeyCounter[] inputs) {
         this.host = host; this.data = pattern.data();
         primary = pattern.getPrimaryOutput().what();
+        outputCount = pattern.getOutputs().size();
                 parameters = new ArrayList<>();
         for (var counter : inputs) {
             var values = new ArrayList<GenericStack>();
@@ -58,15 +67,17 @@ public final class FactoryJob implements FactoryMachine.Host {
     }
     public FactoryJob(FactoryBlockEntity host, FactoryPatternData script) {
         if (script.hasRecipe()) throw new IllegalArgumentException("Standalone factory requires a recipe-free pattern");
-        this.host = host; data = script; parameters = List.of(); primary = null;
+        this.host = host; data = script; parameters = List.of(); primary = null; outputCount = 0;
         machine = new FactoryMachine(FactoryCompiler.compile(data.code(), false, 0));
         input = new FactoryBuffer(); routes = new FactoryRoutes(); output = new FactoryBuffer();
     }
     private FactoryJob(FactoryBlockEntity host, Saved saved) {
         nativeRecovery.addAll(saved.nativeRecovery());
         this.host = host; data = saved.data(); parameters = saved.parameters().stream().map(List::copyOf).toList();
+        outputCount = saved.outputs();
+        int restoredOutputs = data.hasRecipe() ? (outputCount >= 0 ? outputCount : Integer.MAX_VALUE) : 0;
         // Block entity NBT loads before its level is attached. Resolve the saved recipe lazily.
-        machine = FactoryMachine.restore(FactoryCompiler.compile(data.code(), data.hasRecipe(), parameters.size()), new com.google.gson.Gson().fromJson(saved.continuation(), FactoryMachine.Snapshot.class));
+        machine = FactoryMachine.restore(FactoryCompiler.compile(data.code(), data.hasRecipe(), parameters.size(), restoredOutputs), new com.google.gson.Gson().fromJson(saved.continuation(), FactoryMachine.Snapshot.class));
         input = FactoryBuffer.restore(saved.input()); routes = FactoryRoutes.restore(new com.google.gson.Gson().fromJson(saved.routes(), new com.google.gson.reflect.TypeToken<List<FactoryRoutes.Source>>() {}.getType())); output = FactoryBuffer.restore(saved.output());
         for (var stack : saved.expected()) expected.add(stack.what(), stack.amount());
     }
@@ -113,10 +124,22 @@ public final class FactoryJob implements FactoryMachine.Host {
         var remaining = new ArrayList<GenericStack>();
         for (var entry : expected) if (entry.getLongValue() > 0) remaining.add(new GenericStack(entry.getKey(), entry.getLongValue()));
         return new Saved(data, input.snapshot(), new com.google.gson.Gson().toJson(routes.snapshot()), output.snapshot(), remaining, parameters,
-                new com.google.gson.Gson().toJson(machine.snapshot()), List.of(),List.copyOf(nativeRecovery));
+                new com.google.gson.Gson().toJson(machine.snapshot()), List.of(),List.copyOf(nativeRecovery), outputCount);
     }
     public void tick() {
         if (host.factoryGrid() == null || !host.isolated() || FactoryServer.owner(host.factoryGrid()) != host) return;
+        if (outputCount < 0 && data.hasRecipe() && host.getLevel() != null) {
+            // Legacy saves created before outputs were persisted: validate O/On bounds as soon as registries are attached.
+            try {
+                var pattern = appeng.api.crafting.PatternDetailsHelper.decodePattern(data.recipe(), host.getLevel());
+                if (pattern == null) throw new IllegalArgumentException("Bound recipe cannot be decoded");
+                int actualOutputs = pattern.getOutputs().size();
+                FactoryCompiler.compile(data.code(), true, parameters.size(), actualOutputs);
+                outputCount = actualOutputs;
+            } catch (RuntimeException invalid) {
+                machine.fail("Saved factory program is invalid for its bound recipe: " + invalid.getMessage());
+            }
+        }
         machine.tick(this);
         var network = host.getMainNode().getGrid().getStorageService().getInventory();
         for (var stack : output.snapshot()) {
@@ -139,6 +162,32 @@ public final class FactoryJob implements FactoryMachine.Host {
         return expected.get(primary) > 0;
     }
     public boolean finished() { return nativeRecovery.isEmpty() && machine.stopped() && machine.error().isEmpty() && input.isEmpty() && output.isEmpty() && expected.isEmpty(); }
+    /** A stopped recipe job that can never settle on its own: failed, or ended before returning all expected outputs. */
+    public String terminalProblem() {
+        if (!machine.stopped()) return "";
+        if (!machine.error().isEmpty()) return machine.error();
+        if (!expected.isEmpty() && output.isEmpty() && nativeRecovery.isEmpty()) return "Recipe program ended before returning all expected outputs";
+        return "";
+    }
+    /** Stopped cleanly with all expected outputs settled (or drained); remaining input is recoverable leftover. */
+    public boolean readyForCleanup() {
+        return machine.stopped() && machine.error().isEmpty() && expected.isEmpty() && output.isEmpty() && nativeRecovery.isEmpty();
+    }
+    /** Move still-owned buffers out of a retiring job so the host recovery queue can return them to ME. */
+    public FactoryRecovery.Cargo takeRecovery() {
+        var resources = new ArrayList<GenericStack>();
+        for (var stack : input.snapshot()) {
+            resources.add(stack);
+            input.extract(stack.what(), stack.amount(), Actionable.MODULATE, action());
+        }
+        for (var stack : output.snapshot()) {
+            resources.add(stack);
+            output.extract(stack.what(), stack.amount(), Actionable.MODULATE, action());
+        }
+        var nativeRecords = List.copyOf(nativeRecovery);
+        nativeRecovery.clear();
+        return new FactoryRecovery.Cargo(resources, nativeRecords);
+    }
     public String error() { return machine.error(); }
     public String waitingStatus(){return machine.waitingReason();}
     public void addDrops(java.util.List<net.minecraft.world.item.ItemStack> drops) {
@@ -162,14 +211,10 @@ public final class FactoryJob implements FactoryMachine.Host {
     @Override public boolean recipeComplete() { return data.hasRecipe() && expected.isEmpty() && input.isEmpty() && output.isEmpty(); }
     @Override public long count(String tag, String resource) {
         if (tag.equals(FactoryExpression.ALL_TAGS)) {
-            // A bare "has resource" sums every machine tag bound to this program.
-            long total = 0;
-            for (String name : host.tags.names()) {
-                if (!machineTag(name)) continue;
-                total = Math.addExact(total, count(name, resource));
-            }
-            return total;
+            // A bare "has resource" reads every machine tag bound to this program.
+            return countMachineTags(host.tags.names().stream().filter(FactoryJob::machineTag).toList(), resource);
         }
+        if (FactoryTags.compound(tag)) return countMachineTags(FactoryTags.expression(tag), resource);
         if(machineTag(tag))return FactoryNativeTransfers.count((ServerLevel)host.getLevel(),machinePositions(tag),nativeFilter(resource));
         var filter = FactoryResourceSelector.parse(resource, this::parameterKeys, recipeSets);
         long result = 0;
@@ -177,6 +222,16 @@ public final class FactoryJob implements FactoryMachine.Host {
             if (filter.test(stack.getKey())) result = Math.addExact(result, stack.getLongValue());
         }
         return result;
+    }
+    /** Machine tags resolve to one position union so a machine listed twice is still counted once. */
+    private long countMachineTags(List<String> tags, String resource) {
+        var positions = new java.util.LinkedHashSet<BlockPos>();
+        long extra = 0;
+        for (String name : tags) {
+            if (!machineTag(name)) { extra = Math.addExact(extra, count(name, resource)); continue; }
+            positions.addAll(machinePositions(name));
+        }
+        return Math.addExact(extra, FactoryNativeTransfers.count((ServerLevel)host.getLevel(),List.copyOf(positions),nativeFilter(resource)));
     }
     @Override public void declare(String resource,String tag,String face,long limit,boolean must){routes.declare(resource,tag,face,limit,must);}
     @Override public void declare(String resource,String tag,String face,long limit,boolean must,int channel){routes.declare(resource,tag,face,limit,must,channel);}
@@ -244,6 +299,15 @@ public final class FactoryJob implements FactoryMachine.Host {
         }
     }
     private List<Target> targets(String tag, String face, boolean get) {
+        if (FactoryTags.compound(tag)) {
+            var all = new ArrayList<Target>();
+            var seen = new java.util.LinkedHashSet<String>();
+            for (String part : FactoryTags.expression(tag)) for (var target : targets(part, face, get)) {
+                String key = target.position() == null ? "s:" + all.size() + ":" + part : target.position().asLong() + ":" + target.face();
+                if (seen.add(key)) all.add(target);
+            }
+            return all;
+        }
         if (tag.equals("source")) { if (!host.isProvider()) throw new IllegalArgumentException("source is only available to provider tasks"); return get ? List.of(new Target(input,null,""),new Target(host.getLogic().induction(),null,"")) : List.of(new Target(output,null,"")); }
         if (tag.equals("storage")) return List.of(new Target(host.factoryGrid().getStorageService().getInventory(),null,""));
         var level = (ServerLevel) host.getLevel();

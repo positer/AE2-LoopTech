@@ -599,6 +599,14 @@ public final class LoopPatternProviderProviderLogic extends PatternProviderLogic
         return false;
     }
 
+    @Override public LockCraftingMode getCraftingLockedReason() {
+        // A broadcaster never owns physical result returns: every member/machine settles its own
+        // RESULT lock through its own return path. If the proxy waited for its own unlock stack,
+        // one successful dispatch would leave it busy forever and stop all later samples.
+        var reason = super.getCraftingLockedReason();
+        return reason == LockCraftingMode.LOCK_UNTIL_RESULT ? LockCraftingMode.NONE : reason;
+    }
+
     @Override public boolean isBusy() {
         if (!host.getMainNode().isActive() || getCraftingLockedReason() != LockCraftingMode.NONE) return true;
         if (patternChannels.isEmpty()) return true;
@@ -606,7 +614,11 @@ public final class LoopPatternProviderProviderLogic extends PatternProviderLogic
         for (var channel : channels) {
             if (channel.inventory.patternCount() == 0) continue;
             for (var tp : matchedOnlineMembers(channel, live)) {
-                if (!tp.provider().isBusy()) return false;
+                try {
+                    if (!tp.provider().isBusy()) return false;
+                } catch (RuntimeException | LinkageError ignored) {
+                    // Treat a provider with a broken busy probe as unavailable; try its siblings.
+                }
             }
         }
         return true;

@@ -165,4 +165,18 @@ class FactorySelectorTest {
         for (String source : new String[]{"#smeltable", "#", "#minecraft:", "#:"})
             assertThrows(IllegalArgumentException.class, () -> FactorySelector.parse(source), source);
     }
+
+    @Test void concreteExclusionsDoNotReportFalseOverlapForMustDebt() {
+        var ironMinusGold = FactorySelector.parse("minecraft:iron_ingot!minecraft:gold_ingot");
+        assertFalse(ironMinusGold.mayOverlap(FactorySelector.parse("minecraft:gold_ingot")));
+        assertTrue(ironMinusGold.mayOverlap(FactorySelector.parse("minecraft:iron_ingot")));
+        var stoneMinusExcluded = FactorySelector.parse("minecraft:stone!(minecraft:gold_ingot,minecraft:iron_ingot)");
+        assertFalse(stoneMinusExcluded.mayOverlap(FactorySelector.parse("minecraft:gold_ingot")));
+        assertFalse(stoneMinusExcluded.mayOverlap(FactorySelector.parse("minecraft:iron_ingot")));
+        assertTrue(stoneMinusExcluded.mayOverlap(FactorySelector.parse("minecraft:stone")));
+        assertFalse(FactorySelector.parse("minecraft:stone!minecraft:stone").mayOverlap(FactorySelector.parse("minecraft:stone")));
+        assertFalse(FactorySelector.parse("minecraft::item/minecraft:stone").mayOverlap(FactorySelector.parse("minecraft::fluid/minecraft:stone")));
+        assertTrue(FactorySelector.parse("minecraft::item/minecraft:stone").mayOverlap(FactorySelector.parse("minecraft:stone")));
+        assertTrue(FactorySelector.parse("minecraft:item*").mayOverlap(FactorySelector.parse("minecraft:item2")));
+    }
 }

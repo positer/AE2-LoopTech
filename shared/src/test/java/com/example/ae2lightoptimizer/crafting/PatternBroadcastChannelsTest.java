@@ -130,4 +130,13 @@ class PatternBroadcastChannelsTest {
             }
         }
     }
+
+    @Test
+    void collapsesRepeatedWhitespaceBeforeTruncatingChannelNames() {
+        assertEquals("A B", PatternBroadcastChannels.normalizeChannelName("  A     B  "));
+        String spaced = "A" + " ".repeat(20) + "B".repeat(60);
+        String normalized = PatternBroadcastChannels.normalizeChannelName(spaced);
+        assertEquals("A " + "B".repeat(46), normalized);
+        assertEquals(PatternBroadcastChannels.MAX_CHANNEL_NAME_LENGTH, normalized.codePointCount(0, normalized.length()));
+    }
 }

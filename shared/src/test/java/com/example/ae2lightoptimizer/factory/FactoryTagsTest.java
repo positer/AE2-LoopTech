@@ -27,4 +27,12 @@ class FactoryTagsTest {
         assertFalse(tags.tag("C", 90, position -> false));
         assertFalse(tags.tag("missing", 12, position -> true));
     }
+
+    @Test void rejectsAmpersandInsideASingleTagName() {
+        assertTrue(FactoryTags.validName("A&B"));
+        assertFalse(FactoryTags.validBindingName("A&B"));
+        assertTrue(FactoryTags.validBindingName("A"));
+        assertEquals(List.of("A", "B"), FactoryTags.expression("A&B"));
+        assertThrows(IllegalArgumentException.class, () -> FactoryTags.restore(java.util.Map.of("A&B", List.of(1L))));
+    }
 }

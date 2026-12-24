@@ -20,6 +20,7 @@ public final class FactoryProviderLogic extends PatternProviderLogic {
     public FactoryBuffer induction(){return induction;}
     private final InternalInventory slots;
     private final List<FactoryJob> jobs = new ArrayList<>();
+    private String lastError = "";
     public FactoryProviderLogic(FactoryBlockEntity host) {
         super(host.getMainNode(), host);
         this.host = host;
@@ -60,22 +61,31 @@ public final class FactoryProviderLogic extends PatternProviderLogic {
         final FactoryJob job;
         try { job = new FactoryJob(host, factory, inputs); } catch (IllegalArgumentException e) { return false; }
         jobs.add(job);
+        lastError = "";
         ((PatternProviderLogicInvoker) (Object) this).ae2lightoptimizer$onPushPatternSuccess(pattern);
         saveChanges();
         return true;
     }
     @Override public void addDrops(java.util.List<ItemStack> drops) {super.addDrops(drops);}
-    @Override public void clearContent() {super.clearContent();jobs.clear();induction=new FactoryBuffer();}
+    @Override public void clearContent() {super.clearContent();jobs.clear();lastError="";induction=new FactoryBuffer();}
     public void returned(GenericStack stack) { ((PatternProviderLogicInvoker) (Object) this).ae2lightoptimizer$onStackReturnedToNetwork(stack); }
     public String waitingStatus(){return !host.recoveryWaitingStatus().isEmpty()?host.recoveryWaitingStatus():jobs.stream().map(FactoryJob::waitingStatus).filter(s->!s.isEmpty()).findFirst().orElse("");}
-    public String executionError(){return jobs.stream().map(FactoryJob::error).filter(error->!error.isEmpty()).findFirst().orElse("");}
+    public String executionError(){return jobs.stream().map(FactoryJob::error).filter(error->!error.isEmpty()).findFirst().orElse(lastError);}
     public List<FactoryJob.Saved> saveJobs() { return jobs.stream().map(FactoryJob::save).toList(); }
     public void tick() {
         FactoryInduction.tick(host,induction);
         if (jobs.isEmpty()) return;
         // Each admitted task owns a continuation; blocking admits no new task until complete cleanup.
-        for (var job : List.copyOf(jobs)) job.tick();
-        jobs.removeIf(FactoryJob::finished);
+        for (var job : List.copyOf(jobs)) {
+            job.tick();
+            String problem = job.terminalProblem();
+            if (!problem.isEmpty() || job.readyForCleanup()) {
+                var cargo = job.takeRecovery();
+                if (!problem.isEmpty()) lastError = problem;
+                host.recover(cargo);
+                jobs.remove(job);
+            }
+        }
         saveChanges();
     }
     @Override public void writeToNBT(CompoundTag tag, HolderLookup.Provider registries) {

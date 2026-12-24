@@ -96,7 +96,17 @@ public final class FactoryNativeTransfers {
         return ports.first()==null?null:new OmniPort(ports);
     }
     private record OmniPort(FactoryLazyPorts<Port> ports) implements Port {
-        public List<Stock> contents(){return ports.first().contents();}
+        public List<Stock> contents(){
+            // Unspecified faces may expose only side views. Merge every available face, but take the
+            // maximum per resource across views so aliased handlers are never double-counted.
+            var totals=new LinkedHashMap<Resource,Long>();
+            for(var p:ports){
+                var local=new LinkedHashMap<Resource,Long>();
+                for(var stock:p.contents())if(stock.amount()>0)local.merge(stock.resource(),stock.amount(),Math::addExact);
+                for(var entry:local.entrySet())totals.merge(entry.getKey(),entry.getValue(),Math::max);
+            }
+            return totals.entrySet().stream().map(e->new Stock(e.getKey(),e.getValue())).toList();
+        }
         public long insert(Resource resource,long amount,TransactionContext transaction){long total=0;for(var port:ports){total+=valid(port.insert(resource,amount-total,transaction),amount-total);if(total==amount)break;}return total;}
         public long extract(Resource resource,long amount,TransactionContext transaction){long total=0;for(var port:ports){total+=valid(port.extract(resource,amount-total,transaction),amount-total);if(total==amount)break;}return total;}
     }
@@ -138,6 +148,29 @@ public final class FactoryNativeTransfers {
             public long insert(AEKey key,long amount,Actionable mode,IActionSource action){var resource=resource(key);return resource==null?0:access(endpoint.port,resource,amount,true,mode==Actionable.SIMULATE);}
             public long extract(AEKey key,long amount,Actionable mode,IActionSource action){var resource=resource(key);return resource==null?0:access(endpoint.port,resource,amount,false,mode==Actionable.SIMULATE);}
         }).toList();
+    }
+    /** Rebuilds a missing item, fluid or FE amount from a legacy 1.21.1 native rollback record for ME recovery. */
+    static GenericStack decodeRecovery(ServerLevel level,String encoded) {
+        if(encoded==null||encoded.isBlank())return null;
+        try {
+            var json=com.google.gson.JsonParser.parseString(encoded).getAsJsonObject();
+            String type=json.get("type").getAsString();long amount=json.get("amount").getAsLong();
+            if(amount<=0)return null;
+            AEKey key=null;
+            if(json.has("stack")){
+                var ops=level.registryAccess().createSerializationContext(com.mojang.serialization.JsonOps.INSTANCE);
+                if(type.equals("minecraft::item")){
+                    var stack=net.minecraft.world.item.ItemStack.CODEC.parse(ops,json.get("stack")).getOrThrow();
+                    if(!stack.isEmpty())key=AEItemKey.of(stack);
+                } else if(type.equals("minecraft::fluid")){
+                    var stack=net.neoforged.neoforge.fluids.FluidStack.CODEC.parse(ops,json.get("stack")).getOrThrow();
+                    if(!stack.isEmpty())key=AEFluidKey.of(stack);
+                }
+            } else if(type.equals("neoforge::fe")){
+                key=key(new Resource(type,json.get("id").getAsString(),null));
+            }
+            return key==null?null:new GenericStack(key,amount);
+        } catch(RuntimeException|LinkageError malformed) { return null; }
     }
     private static Resource resource(AEKey key) {
         if(key instanceof AEItemKey item)return new Resource("minecraft::item",key.getId().toString(),ItemResource.of(item.toStack()));

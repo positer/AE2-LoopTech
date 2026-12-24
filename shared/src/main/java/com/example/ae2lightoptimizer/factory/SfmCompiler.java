@@ -138,14 +138,31 @@ public final class SfmCompiler {
         var result=new ArrayList<String>();boolean expect=true;
         for(var token:tokens) {
             if(token.is(",")){if(expect)throw error(line,"Missing SFM label");expect=true;}
-            else {if(!expect)throw error(line,"Unsupported SFM access clause: "+token.text());result.add(tag(token,line));expect=false;}
+            else {if(!expect)throw error(line,"Unsupported SFM access clause: "+token.text());result.add(bindingTag(token,line));expect=false;}
         }
         return result;
     }
+    /** Condition labels may be aggregate expressions such as A&B; declare and validate every part. */
     private String tag(SfmSyntax.Token token,int line) {
         String value=token.text();
+        if(token.quoted()&&value.contains("&"))throw error(line,"SFM quoted labels cannot contain &: "+value);
         if(!value.equals("source")&&!value.equals("storage")) {
-            if(!FactoryTags.validName(value))throw error(line,"Invalid or reserved SFM label: "+value);
+            try {
+                for(var part:FactoryTags.expression(value)) {
+                    if(part.equals("source")||part.equals("storage"))continue;
+                    if(!FactoryTags.validName(part))throw error(line,"Invalid or reserved SFM label: "+part);
+                    tags.add(part);
+                }
+            } catch(IllegalArgumentException invalid) { throw error(line,invalid.getMessage()); }
+        }
+        return value;
+    }
+    /** Route destinations are single stored bindings and therefore cannot contain the aggregation operator. */
+    private String bindingTag(SfmSyntax.Token token,int line) {
+        String value=token.text();
+        if(FactoryTags.compound(value))throw error(line,"SFM route destinations must be a single machine tag: "+value);
+        if(!value.equals("source")&&!value.equals("storage")) {
+            if(!FactoryTags.validBindingName(value))throw error(line,"Invalid or reserved SFM label: "+value);
             tags.add(value);
         }
         return value;

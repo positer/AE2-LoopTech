@@ -1,5 +1,38 @@
 # AE2-LoopFactory (AE2LF) Project Overview
 
+## 2026-12-24 追加：0.1.10-fix1 正式发布（部署 PCL、git push、GitHub Release、Changelog 补充 fix）
+
+- 版本：`versions.json` 与双代 `gradle.properties` 的 `mod_version` 均为 `0.1.10-fix1`；JAR 更名 `ae2lpt-neoforge-mc1.21.1-0.1.10-fix1.jar` / `ae2lpt-neoforge-mc26.1.2-0.1.10-fix1.jar`。
+- Changelog：在 `## 0.1.10` 之前新增 `## 0.1.10-fix1` 中英双语 fix 段（5 条修复条目 + 测试验证条目），汇总此前全部本地修复：工厂 `break` 作用域/注释 Tab/具体 MUST 重叠、1.21.1 复合标签对齐与网络分裂标签所有权、任务退休与持久恢复、nativeRecovery 物品/流体/FE 回放、输出数量精确校验、`&` 绑定名策略、OmniPort 跨面别名安全合并；循环样板供应器供应器 `LOCK_UNTIL_RESULT` 自锁、坏成员异常容错、频道名连续空白折叠。原 0.1.10 条目保持原样。
+- 最终构建测试：1.21.1 **451/451**、26.1.2 **441/441**（0 failures/errors/skipped）；JAR 内 `mods.toml` version=0.1.10-fix1。PCL 原子部署 `deploy.py install/verify` 全 PASS（`VERIFY_ALL_PASS=true`）：旧正式 0.1.10 从活跃 mods 移至各实例 `mods/_superseded/20261224-121330-ae2lpt-0110-fix1-release-pcl-git-github/` 并保留归档 `before/pcl/` 备份；JDT 1.5.6/1.6.11 哈希保留；其他 mods/saves/实例根未变；活跃 ae2lpt 仅 fix1 单包（25/16 JAR）。
+- 最终发布产物：1.21.1 `2,470,230 B` SHA-256 `DE6580A607B6894519A28E07E8BD24D85890A2FA6CE9B6E33A7D5D04514B2A02`；26.1.2 `2,289,631 B` SHA-256 `A51D07985FB214EFCE6B8724823F962D9615DEB3939CEA3097AF80B0B7A14EEF`。
+- 之前两节（工厂缺陷排查、风险清零与广播分发加固）中的「未提交/未推送/未部署 PCL/版本仍 0.1.10」结论自本节起被取代；其源码修复结论保持有效并全部进入 fix1。
+- 发布记录与证据见根工作区 `archive/20261224-121330-ae2lpt-0110-fix1-release-pcl-git-github/`。
+
+## 2026-12-24 追加：工厂全部遗留风险清零 + 循环样板供应器供应器分发加固（本地修复，未发布）
+
+本节取代 `2026-12-24 追加：工厂代码缺陷排查与修复` 末尾「尚未修复、需留意的边界」与广播分发排查中发现的潜在风险；早先已修复的 break/Tab/复合标签/MUST 重叠/标签所有权结论保持有效。
+
+- **工厂任务生命周期（风险①）**：`FactoryJob` 新增 `Saved.outputs`（可选 Codec 字段 `outputs`，旧 9 参构造兼容）、`terminalProblem()`（运行期错误，或已停止但未返还全部预期产出且输出缓存为空）、`readyForCleanup()`（已干净停止、输出/预期/原生恢复均结清）与 `takeRecovery()`（把 input/output 剩余缓存和 nativeRecovery 记录迁出）。`FactoryProviderLogic.tick` 不再只移除 `finished()`：任务出错、提前 `done` 漏产或正常停止时统一移出 jobs，把缓存交给 `FactoryBlockEntity.recover(Cargo)` 进入持久 `FactoryRecovery` 队列，释放槽位、解除阻塞；错误保存在 `lastError` 并由 `executionError()` 持续报告直到新任务被接受或内容清空。终端 `tickTerminal` 采用同样清理。配方 CPU 的缺失产出判罚不由本层伪造，物理缓存仍归还 ME。
+- **原生恢复记录自动归还（风险②）**：双代 `FactoryNativeTransfers.decodeRecovery` 从 1.21.1 旧 `nativeRecovery` JSON 重建物品/流体（ItemStack/FluidStack CODEC，经 `ItemResource`/`FluidResource` 或 `key(Resource)`）与 FE（appflux 在场时 FluxKey）`GenericStack`；`FactoryRecovery.tick` 在持有 ServerLevel 时先把可解码记录移入 `resources`、持久保存并逐 tick 尝试写入带合成结算能力的 ME 存储，不再永远停在 `nativeRecovery` 提示。仍无法映射为 AE 键的第三方专属能力（如非 AE 化学品/灵魂记录）原样保留为显式待处理，不会被静默丢弃。
+- **恢复时输出数严格校验（风险③）**：新保存任务记录真实 `pattern.getOutputs().size()`，恢复时用 `(materialCount, outputCount)` 精确编译；旧存档缺 `outputs` 字段时临时回退，并在关卡/注册表附加后的首次 `tick` 解码绑定配方、按真实输出数量重新编译校验，非法则 `FactoryMachine.fail(...)` 转为可回收错误态，不再把越界 O/On 放到运行时。`FactoryMachine.fail` 为新增显式失败入口。
+- **标签 `&` 歧义（风险④）**：`FactoryTags.validName` 保留对复合表达式 `A&B` 的字符允许（ConditionExpr 往返仍通过）；新增 `validBindingName` 禁止单个绑定名含 `&`，`FactoryTags.restore` 使用它拒绝歧义存储键。`SfmCompiler`：条件标签按 `FactoryTags.expression` 拆分并逐部声明/校验（A&B 聚合表达式正常），引号标签含 `&` 明确报错；路由 `FROM/TO` 绑定标签改走 `bindingTag` 拒绝聚合符。共享测试新增 `rejectsAmpersandInsideASingleTagName`。
+- **未指定面库存计数（风险⑤）**：双代 `FactoryNativeTransfers.OmniPort.contents()` 不再只读首个可用面，而是遍历全部可解析面：每个面内部按资源求和，再跨面按资源取最大值，既覆盖仅侧向暴露的库存又不会把同一底层处理器的多个别名视图重复相加；`insert/extract` 仍逐面尝试到足额。语义为别名安全的跨面并集下界（极端多面各自暴露同资源独立容量时取最大单面量而非总和）。
+- **广播分发调试（接续本轮）**：双代 `LoopPatternProviderProviderLogic.getCraftingLockedReason()` 将 `LOCK_UNTIL_RESULT` 在本代理上视为 `NONE`，因为广播器没有自己的实物结果返还通路；否则菜单设置该锁模式后首次成功派发即永久 busy，后续样板全部停发（LOCK_WHILE_LOW/HIGH 仍生效，成员/机器自身的结果锁不变）。`ExternalProviderBridge.dispatch` 包一层捕获 `RuntimeException|LinkageError` 返回 false 的容错（内部 `dispatchChecked`），坏附属供应器只失去本轮机会，不再中断同频道其他成员轮询；`LoopPatternProviderProviderLogic.isBusy` 对成员 `isBusy()` 异常同样跳过。`PatternBroadcastChannels.normalizeChannelName` 修正连续空白重复占位：折叠为单空格后才计入 48 码点上限，末尾不残留占位；共享测试新增 `collapsesRepeatedWhitespaceBeforeTruncatingChannelNames`。
+- **验证**：最终离线全量构建通过：1.21.1 **451/451**、26.1.2 **441/441**（0 failures/errors/skipped；相较上一轮工厂修复的447/437各 +4：BroadcastDispatchLockContractTest 1、PatternBroadcastChannelsTest 连续空白 1、FactoryTagsTest & 1、FactoryRiskClosureContractTest 1）。ConditionExprTest 9/9 通过（26.1.2）。均为单元/契约与源码断言；未运行游戏实机或真实回滚故障注入。
+- 本地构建 JAR（仅 `build/libs`，**未部署 PCL、未提交/打标/推送、未改已发布 v0.1.10 Release**）：1.21.1 `2,470,226 B` SHA-256 `5D6EF4DFA366F87323298AFEFE7B81A6583E0320234838AEA98AE7E6A7DDF23C`；26.1.2 `2,289,623 B` SHA-256 `9B3D7D0B8BEE468C983E561A5F0C9125504F30308C5904F7E782C197E03E653B`。PCL 仍为正式 0.1.10（D9FA9139…/0950951F…）。
+
+## 2026-12-24 追加：工厂代码缺陷排查与修复（函数内 break、注释 Tab、复合标签计数/路由、MUST 排除重叠、分裂网络标签所有权）
+
+- **1.21.1 复合机器标签 parity（已复现并对齐 26.1.2）**：1.21.1 `FactoryJob.count` 未解析 `A&B`，`targets` 仅查 `tags.positions(tag)`，导致 `has A&B ...` 为 0、经 `storage`/`source` 等通用路径的 `get/put` 找不到成员，且裸 `has resource` 对同一机器挂在多个标签下会重复计数。按指南预期「聚合按位置并集去重、成员只计一次」，将 26.1.2 的 `countMachineTags`、复合 count 分派及 `targets` 复合并集合入 1.21.1 `FactoryJob`；新增 `FactoryJobCompoundTagsContractTest` 锁定。
+- **函数声明在外层循环内时的 break（已复现并修复，双代共享）**：`FactoryCompiler.func` 编译函数体时沿用外层 `loopBreaks`，函数体内顶层 `break` 被错误 patch 成「跳出声明所在外层循环」；在循环外调用该函数会跳入无关代码并重复调用直至 `Function recursion exceeds 64 frames`。现进入 `func` 体前清空并保存外层 `loopBreaks`、结束后恢复：函数体内只有自身循环能消费 `break`；无循环时退回文档规定的根级 `break`≡`done`。
+- **注释/空行中的 Tab（已复现并修复，双代共享）**：`FactoryCompiler` 构造时对原始行任何 Tab 报 “Use spaces, not tabs, for indentation”，导致纯注释、空行、行尾注释的 Tab 也被拒绝。改为对已掩码注释的行仅检查非空代码行的缩进/代码区域；缩进与代码中的 Tab 仍报错，注释与空行中的 Tab 忽略。
+- **MUST 欠额与排除选择器误重叠（已用单测复现并修复，双代共享）**：`FactorySelector.mayOverlap` 原先遍历所有叶子（含 `!` 右侧排除项），使具体选择器 `minecraft:iron_ingot!minecraft:gold_ingot` 与 `minecraft:gold_ingot` 被误判重叠，进而让普通 `put gold` 被 `FactoryJob.requiredTransfer/transfer` 当成偿还 iron MUST 而阻塞或等待。现对无通配/标签/配方参数/全集的具体选择器按有限候选 ID 精确求交（含类型约束）；含通配、标签、Pn/On、P/O 时保留保守回退。新增 `FactorySelectorTest` 回归用例。
+- **网络分裂后共享标签对象串扰（代码审读确认风险并修复，双代）**：非 owner 的 `tags` 直接指向 owner 的 `FactoryTags` 实例；当网络分裂使原成员成为新 owner 时，原实现因 `networkOwner.tags == tags` 提前返回，两个已断开的网络仍引用同一可变对象，后续绑定互相污染。`FactoryBlockEntity` 新增瞬时 `tagsOwner` 追踪，不持久化；成为 owner 且检测到 tags 借用自旧 owner 时先复制为新 `FactoryTags` 并继承当前绑定；`shareTags` 按 owner 身份合并/绑定；`loadTag` 重置 `tagsOwner=null`。新增双代 `FactoryTagsOwnershipContractTest`。
+- 验证：最终离线全量构建通过，**1.21.1 447/447、26.1.2 437/437**（0 failures/errors/skipped；基线 442/433 增加 FactoryDebugRegressionTest×2、FactorySelectorTest 新用例×1、1.21.1 FactoryJobCompoundTagsContractTest×1、双代 FactoryTagsOwnershipContractTest×1）。修复前定向探针确认：break 探针报 `Line 8: Function recursion exceeds 64 frames`，Tab 探针报 `Line 4: Use spaces, not tabs, for indentation`，mayOverlap 排除用例失败；修复后定向与全量均通过。
+- 本地构建产物（**仅本地 build/libs，未部署 PCL、未提交/打标/推送、未更新已发布 v0.1.10 Release 附件**）：1.21.1 `2,466,043 B` SHA-256 `9C736BB3DC67A2D59F25CA44A1A6715D0A6A89CB6A5D73AF4827033A58FCE258`；26.1.2 `2,285,366 B` SHA-256 `40507BEAF996A21D383EE789F780636726E9C6C371CE4942250C546253299829`。PCL 仍为正式发布的 0.1.10（D9FA9139…/0950951F…）。
+- 尚未修复、需留意的边界（代码审读，非本次实机复现）：① 配方供应器任务运行期报错且带缓存资源时，或代码提前 `done` 未返还全部 `expected` 产出时，`FactoryJob.finished()` 永久为 false；`FactoryProviderLogic.tick` 只移除 finished 任务，阻塞模式会一直忙、非阻塞模式最多累积 16 个任务后忙，且未返还产出无明确错误提示。② 1.21.1 `FactoryNativeTransfers.move` 在原版 capability 模拟/回滚被第三方破坏时把损失记入 `nativeRecovery` 字符串；两代 `FactoryRecovery` 注释明确当前无重放解码器，该任务不会 finished，拆机后仅保留提示，无法自动归还（26.1.2 用事务回滚，正常路径不产生）。③ `FactoryJob` NBT 恢复时仅以 `parameters.size()` 重新编译（输出数用默认最大整数），被篡改的 O 号要到运行时至多报错而非加载时拒绝。④ `FactoryTags.validName` 允许 `&`，但路由/count 将 `&` 当聚合符，SFM 引号标签含 `&` 无法寻址。⑤ 未指定面的 `OmniPort.contents()` 只读第一个可用面，与跨面逐面转运的库存视图可能不一致。
+
 ## 2026-12-24 追加：0.1.10 正式发布（完整 Changelog、Git 推送、Git tag 与 GitHub Release）
 
 - CHANGELOG.md 的 0.1.10 重排为完整、去重的中英双语正式条目（英文 19 条 / 简体中文 19 条）：补齐循环样板供应器供应器整机、频道/重命名、终端与上传、轮询派发、成员原生 UI 与 GUI 修复，以及 Issue #2 Lithium/Radium 兼容修复；拆分原先混合的模拟器配方/机制/UI/JEI/文档长条目，统一英中顺序。发布说明与该段逐字一致（`evidence/CHANGELOG-0.1.10-final.md`、`evidence/GitHub-release-notes.md`）。

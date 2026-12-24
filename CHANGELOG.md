@@ -1,5 +1,25 @@
 # Changelog
 
+## 0.1.10-fix1
+
+### English
+
+- Fixed Loop Factory language edge cases: `break` inside a function declared within a loop is now scoped to loops inside that function (a function-top-level `break` stops the program like `done`) instead of jumping through the enclosing loop layout and repeating calls until the recursion limit. Tabs in comments and blank lines are ignored; indentation and code still require spaces.
+- Fixed factory MUST debt overlap for concrete selectors with exclusions (`iron_ingot!gold_ingot` no longer overlaps `gold_ingot`), so ordinary `put` statements are not misclassified as debt repayment or blocked. On 1.21.1, compound machine tags such as `A&B` now expose deduplicated counts and generic transfer targets in parity with 26.1.2. When a factory network splits, a promoted owner detaches from the previous owner's shared `FactoryTags` object so disconnected networks cannot leak bindings into each other.
+- Hardened factory job lifecycle and recovery: failed jobs, recipe programs that end before returning all expected outputs, and cleanly stopped jobs now leave the provider job list and move their buffered inputs/outputs and native rollback records into the durable recovery queue, freeing provider slots while `executionError` keeps reporting the failure. Item, fluid and FE native rollback records are decoded and replayed to the network's crafting-aware ME storage instead of remaining as unreplayable strings; non-AE capability records stay explicitly pending. Saved jobs now persist the real recipe output count for exact compile-time validation, while legacy saves are validated against the decoded recipe on the first attached tick and failed cleanly if invalid.
+- Removed remaining factory ambiguities and blind spots: `&` remains supported for compound expressions such as `A&B`, but single binding names and quoted SFM labels containing `&` are rejected; unspecified-face capability contents now merge all available faces per resource, summing within a face and taking the maximum across faces to avoid double-counting aliased handlers.
+- Fixed pattern distribution in the Loop Pattern Provider Provider: a broadcaster configured with `LOCK_UNTIL_RESULT` no longer locks itself forever after its first successful push (its members still settle their own locks, and redstone lock modes still apply). A throwing third-party provider is skipped during round-robin dispatch and busy checks instead of aborting distribution to its siblings. Channel names collapse repeated whitespace before the 48-code-point limit is applied.
+- Added regression coverage for all fixes above; the full suite passes on both generations (1.21.1 451 tests, 26.1.2 441 tests, zero failures/errors/skipped).
+
+### 简体中文
+
+- 修复循环工厂语言边界：在循环内声明的函数中出现 `break` 时，现只作用于该函数自身内部的循环（函数顶层 `break` 等同 `done` 停止程序），不再错误跳入外层循环布局并重复调用直至递归上限。注释与空白行中的 Tab 被忽略；缩进与代码仍只允许空格。
+- 修复工厂 MUST 欠额对带排除的具体选择器误重叠（`iron_ingot!gold_ingot` 不再与 `gold_ingot` 重叠），普通 `put` 不再被误判为偿还欠额而阻塞。1.21.1 的复合机器标签（如 `A&B`）现与 26.1.2 对齐，提供去重计数与通用转运目标并集。工厂网络分裂后，被提升的新 owner 会脱离旧 owner 的共享 `FactoryTags` 对象，断开网络之间不再串扰标签绑定。
+- 加固工厂任务生命周期与恢复：运行报错、未返还全部预期产出即结束的配方程序以及正常停止的任务都会移出供应器任务列表，并把缓存的输入/输出及原生回滚记录送入持久恢复队列，释放槽位并由 `executionError` 持续报告失败原因。物品、流体与 FE 的原生回滚记录会被解码并重新写入网络的带合成结算 ME 存储，不再永久困在不可回放字符串中；非 AE 专属能力记录仍显式保留待处理。保存任务现记录真实配方输出数量用于精确编译期校验；旧存档在关卡附加后的首次 tick 按解码配方重新校验，非法则以明确错误失败并回收。
+- 消除剩余工厂歧义与盲区：`&` 仍支持 `A&B` 等复合表达式，但单绑定名和含 `&` 的 SFM 引号标签会被拒绝；未指定面能力的内容现合并全部可用面，面内按资源求和、跨面取最大值，避免别名处理器重复计数。
+- 修复循环样板供应器供应器的样板分发：配置 `LOCK_UNTIL_RESULT` 的广播器不再在首次成功推送后永久自锁（各成员仍独立结算自身锁定，红石锁模式继续生效）。抛异常的第三方供应器在轮询分发与忙碌检查中只被跳过，不再中断对同频道其他成员的分发。频道名先折叠连续空白，再应用 48 码点上限。
+- 为上述全部修复补充回归测试；双代全量测试通过（1.21.1 451 项、26.1.2 441 项，0 失败/错误/跳过）。
+
 ## 0.1.10
 
 ### English

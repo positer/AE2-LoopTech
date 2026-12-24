@@ -45,8 +45,19 @@ final class FactoryRecovery {
     Cargo snapshot(){return new Cargo(resources,nativeRecovery);}
     String waitingStatus(){return !nativeRecovery.isEmpty()?"Saved native recovery resources remain pending":!resources.isEmpty()?"Waiting to return saved resources to the ME network":"";}
     void tick(FactoryBlockEntity host) {
-        if(resources.isEmpty()||!host.getMainNode().isActive()||host.getMainNode().getGrid()==null)return;
-        var inventory=host.getMainNode().getGrid().getStorageService().getInventory();
+        if (!(host.getLevel() instanceof net.minecraft.server.level.ServerLevel level)) return;
+        var grid=host.getMainNode().getGrid();
+        if(!host.getMainNode().isActive()||grid==null)return;
+        if(!nativeRecovery.isEmpty()){
+            boolean changed=false;
+            for(var it=nativeRecovery.listIterator();it.hasNext();){
+                var stack=FactoryNativeTransfers.decodeRecovery(level,it.next());
+                if(stack!=null&&stack.amount()>0){resources.add(stack);it.remove();changed=true;}
+            }
+            if(changed)host.saveChanges();
+        }
+        if(resources.isEmpty())return;
+        var inventory=grid.getStorageService().getInventory();
         var action=IActionSource.ofMachine(host);
         for(var iterator=resources.listIterator();iterator.hasNext();) {
             var stack=iterator.next();long sent=inventory.insert(stack.what(),stack.amount(),Actionable.MODULATE,action);
@@ -56,7 +67,7 @@ final class FactoryRecovery {
             if(sent==stack.amount())iterator.remove();else iterator.set(new GenericStack(stack.what(),stack.amount()-sent));
             host.saveChanges();
         }
-        // Native rollback records currently have no replay decoder; retain them verbatim, never claim a return.
+        // Records that cannot be decoded yet (for example non-AE chemical/soul capabilities) remain verbatim.
     }
     static Cargo collect(Cargo pending,List<FactoryJob.Saved> jobs,List<GenericStack> induction) {
         var resources=new ArrayList<>(pending.resources());resources.addAll(induction);

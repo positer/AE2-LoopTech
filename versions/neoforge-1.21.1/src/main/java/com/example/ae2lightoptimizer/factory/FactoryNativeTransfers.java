@@ -75,7 +75,17 @@ public final class FactoryNativeTransfers {
  }
  /** Unspecified face uses the unsided view and available face handlers. Never sum aliased simulations. */
  private record OmniPort(FactoryLazyPorts<Port> ports) implements Port {
-  public List<Stock> contents(){return ports.first().contents();}
+  public List<Stock> contents(){
+   // Unspecified faces may expose only side views. Merge every available face, but take the
+   // maximum per resource across views so aliased handlers are never double-counted.
+   var totals=new LinkedHashMap<Resource,Long>();
+   for(var p:ports){
+    var local=new LinkedHashMap<Resource,Long>();
+    for(var stock:p.contents())if(stock.amount()>0)local.merge(stock.resource(),stock.amount(),Math::addExact);
+    for(var entry:local.entrySet())totals.merge(entry.getKey(),entry.getValue(),Math::max);
+   }
+   return totals.entrySet().stream().map(e->new Stock(e.getKey(),e.getValue())).toList();
+  }
   public long insert(Resource r,long amount,boolean simulate){long result=0;for(var p:ports){long n=valid(p.insert(r,simulate?amount:amount-result,simulate),simulate?amount:amount-result);result=simulate?Math.max(result,n):result+n;if(result==amount)break;}return result;}
   public long extract(Resource r,long amount,boolean simulate){long result=0;for(var p:ports){long n=valid(p.extract(r,simulate?amount:amount-result,simulate),simulate?amount:amount-result);result=simulate?Math.max(result,n):result+n;if(result==amount)break;}return result;}
  }
@@ -87,6 +97,23 @@ public final class FactoryNativeTransfers {
    public long insert(appeng.api.stacks.AEKey key,long amount,appeng.api.config.Actionable mode,appeng.api.networking.security.IActionSource action){var r=resource(key);return r==null?0:e.port.insert(r,amount,mode==appeng.api.config.Actionable.SIMULATE);}
    public long extract(appeng.api.stacks.AEKey key,long amount,appeng.api.config.Actionable mode,appeng.api.networking.security.IActionSource action){var r=resource(key);return r==null?0:e.port.extract(r,amount,mode==appeng.api.config.Actionable.SIMULATE);}
   }).toList();
+ }
+ /** Rebuilds a missing item, fluid or FE amount from a legacy native rollback record for ME recovery. */
+ static appeng.api.stacks.GenericStack decodeRecovery(ServerLevel level,String encoded) {
+  if(encoded==null||encoded.isBlank())return null;
+  try {
+   var json=com.google.gson.JsonParser.parseString(encoded).getAsJsonObject();
+   String type=json.get("type").getAsString();String id=json.get("id").getAsString();long amount=json.get("amount").getAsLong();
+   if(amount<=0)return null;
+   Object token=null;
+   if(json.has("stack")){
+    var ops=level.registryAccess().createSerializationContext(com.mojang.serialization.JsonOps.INSTANCE);
+    if(type.equals("minecraft::item"))token=ItemStack.CODEC.parse(ops,json.get("stack")).getOrThrow();
+    else if(type.equals("minecraft::fluid"))token=FluidStack.CODEC.parse(ops,json.get("stack")).getOrThrow();
+   }
+   var key=key(new Resource(type,id,token));
+   return key==null?null:new appeng.api.stacks.GenericStack(key,amount);
+  } catch(RuntimeException|LinkageError malformed) { return null; }
  }
  private static Resource resource(appeng.api.stacks.AEKey key) {
   if(key instanceof appeng.api.stacks.AEItemKey item)return new Resource("minecraft::item",key.getId().toString(),item.toStack());

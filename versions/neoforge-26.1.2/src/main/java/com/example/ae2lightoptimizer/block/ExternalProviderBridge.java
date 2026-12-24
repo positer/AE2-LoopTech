@@ -290,6 +290,15 @@ final class ExternalProviderBridge {
     }
 
     static boolean dispatch(DiscoveredProvider target, IPatternDetails pattern, KeyCounter[] inputs) {
+        try {
+            return dispatchChecked(target, pattern, inputs);
+        } catch (RuntimeException | LinkageError ignored) {
+            // A broken addon provider must only lose its turn; never abort round-robin for other members.
+            return false;
+        }
+    }
+
+    private static boolean dispatchChecked(DiscoveredProvider target, IPatternDetails pattern, KeyCounter[] inputs) {
         if (target == null || !target.accepts(pattern)
                 || !target.online() || target.provider() == null || target.provider().isBusy()) {
             return false;

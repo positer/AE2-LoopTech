@@ -64,6 +64,16 @@ public final class FactoryMachine {
     private boolean pendingTransfer;
     private long transferRemaining;
 
+    /** Fail a restored job whose persisted state cannot be validated until the host level is attached. */
+    public void fail(String reason) {
+        if (stopped) return;
+        stopped = true;
+        error = reason == null ? "" : reason;
+        delay = 0;
+        pendingTransfer = false;
+        transferRemaining = 0;
+    }
+
     public FactoryMachine(FactoryProgram program) {
         this.program = program;
         this.transferArguments = new String[program.instructions().size()][];

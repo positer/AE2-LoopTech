@@ -53,7 +53,7 @@ public final class FactoryTags {
     public static FactoryTags restore(Map<String, List<Long>> snapshot) {
         var result = new FactoryTags();
         for (var entry : snapshot.entrySet()) {
-            if(!validName(entry.getKey()))throw new IllegalArgumentException("Invalid saved factory tag");
+            if(!validBindingName(entry.getKey()))throw new IllegalArgumentException("Invalid saved factory tag");
             result.bindings.put(entry.getKey(), new LinkedHashSet<>(entry.getValue()));
         }
         return result;
@@ -63,6 +63,10 @@ public final class FactoryTags {
                 && !value.equals("P") && !value.equals("O")
                 && value.chars().noneMatch(c->Character.isISOControl(c)||"<>=|()".indexOf(c)>=0)
                 && !value.contains(" and ") && !value.contains(" or ");
+    }
+    /** A stored machine binding is one tag name; '&' is reserved for aggregate tag expressions. */
+    public static boolean validBindingName(String value) {
+        return validName(value) && !value.contains("&");
     }
 
     /**

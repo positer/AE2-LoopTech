@@ -31,6 +31,8 @@ public final class FactoryBlockEntity extends AENetworkedBlockEntity implements 
     private String factoryId = UUID.randomUUID().toString();
     private String factoryName = "";
     public FactoryTags tags = new FactoryTags();
+    /** Which live factory owner supplied the current tags object; null means this host still owns its initial store. */
+    private FactoryBlockEntity tagsOwner;
     public String draft = "";
     private final java.util.Map<Long, Long> pulses = new java.util.HashMap<>();
     private final java.util.List<FactoryJob> terminalJobs = new java.util.ArrayList<>();
@@ -45,6 +47,12 @@ public final class FactoryBlockEntity extends AENetworkedBlockEntity implements 
     public int activeJobCount() { return terminalJobs.size(); }
     public String waitingStatus(){return !recovery.isEmpty()?recovery.waitingStatus():terminalJobs.stream().map(FactoryJob::waitingStatus).filter(s->!s.isEmpty()).findFirst().orElse("");}
     public String recoveryWaitingStatus(){return recovery.waitingStatus();}
+    /** Move buffers from a retired job into the durable host recovery queue (retried against ME every tick). */
+    void recover(FactoryRecovery.Cargo cargo) {
+        if (cargo == null || cargo.isEmpty()) return;
+        recovery.add(cargo);
+        saveChanges();
+    }
     public boolean powers(BlockPos pos) {
         return getLevel() != null && pulses.getOrDefault(pos.asLong(), Long.MIN_VALUE) > getLevel().getGameTime();
     }
@@ -108,9 +116,14 @@ public final class FactoryBlockEntity extends AENetworkedBlockEntity implements 
         if (!terminalJobs.isEmpty()) {
             for (var job : java.util.List.copyOf(terminalJobs)) {
                 job.tick();
-                if (!job.error().isEmpty()) executionError = job.error();
+                String problem = job.terminalProblem();
+                if (!problem.isEmpty() || job.readyForCleanup()) {
+                    var cargo = job.takeRecovery();
+                    if (!problem.isEmpty()) executionError = problem;
+                    recover(cargo);
+                    terminalJobs.remove(job);
+                }
             }
-            terminalJobs.removeIf(job -> job.finished() || (!job.error().isEmpty() && !job.hasBufferedResources()));
             saveChanges();
         }
     }
@@ -192,9 +205,23 @@ public final class FactoryBlockEntity extends AENetworkedBlockEntity implements 
         var grid = factoryGrid();
         if (grid == null) return;
         var networkOwner = FactoryServer.owner(grid);
-        if (networkOwner == null || networkOwner == this || networkOwner.tags == tags) return;
+        if (networkOwner == null) return;
+        if (networkOwner == this) {
+            // After a network split a former member can be promoted to owner while its tags field
+            // still aliases the old owner's shared object. Detach before either network edits tags,
+            // otherwise disconnected factory networks would silently share later bindings.
+            if (tagsOwner != null && tagsOwner != this) {
+                var detached = new FactoryTags();
+                detached.mergeFrom(tags);
+                tags = detached;
+            }
+            tagsOwner = this;
+            return;
+        }
+        if (networkOwner.tags == tags && tagsOwner == networkOwner) return;
         networkOwner.tags.mergeFrom(tags);
         tags = networkOwner.tags;
+        tagsOwner = networkOwner;
         saveChanges();
     }
     @Override public void onMainNodeStateChanged(IGridNodeListener.State reason) {
@@ -285,6 +312,7 @@ public final class FactoryBlockEntity extends AENetworkedBlockEntity implements 
     @Override public void loadTag(ValueInput tag) {
         super.loadTag(tag);
         recovery.clear();recovery.add(tag.read("FactoryResourceReturns",FactoryRecovery.Cargo.CODEC).orElse(FactoryRecovery.Cargo.EMPTY));
+        tagsOwner = null;
         lastRedstone = tag.getBooleanOr("FactoryLastRedstone", false);
         terminalRestartPending = tag.getBooleanOr("FactoryTerminalRestartPending", false);
         executionError = tag.getStringOr("FactoryExecutionError", "");

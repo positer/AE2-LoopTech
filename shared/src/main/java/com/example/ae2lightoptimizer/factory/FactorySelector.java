@@ -128,14 +128,49 @@ public final class FactorySelector {
         return false;
     }
 
-    /** Conservative overlap for resource declarations; concrete IDs include exclusion checks. */
+    /**
+     * Whether the two selectors can select the same resource. Concrete selectors (literal IDs only,
+     * possibly with exclusions) are intersected exactly by testing their finite candidate IDs; any
+     * wildcard, tag, recipe parameter or complete recipe set keeps the conservative fallback.
+     */
     public boolean mayOverlap(FactorySelector other) {
-        var mine = new ArrayList<Member>();
-        var theirs = new ArrayList<Member>();
-        collectMembers(root, mine);
-        collectMembers(other.root, theirs);
-        for (var left : mine) for (var right : theirs) if (membersMayOverlap(left, right)) return true;
+        var mine = plainMembers(root);
+        var theirs = plainMembers(other.root);
+        if (mine != null && theirs != null) {
+            var types = new java.util.LinkedHashSet<String>();
+            for (var member : mine) if (!member.type().isEmpty()) types.add(member.type());
+            for (var member : theirs) if (!member.type().isEmpty()) types.add(member.type());
+            if (types.isEmpty()) types.add("");
+            for (var candidate : mine) for (var type : types)
+                if (matches(root, type, candidate.resource(), ignored -> { throw new IllegalArgumentException(); }, TagLookup.NONE, RecipeSet.NONE)
+                        && matches(other.root, type, candidate.resource(), ignored -> { throw new IllegalArgumentException(); }, TagLookup.NONE, RecipeSet.NONE)) return true;
+            for (var candidate : theirs) for (var type : types)
+                if (matches(root, type, candidate.resource(), ignored -> { throw new IllegalArgumentException(); }, TagLookup.NONE, RecipeSet.NONE)
+                        && matches(other.root, type, candidate.resource(), ignored -> { throw new IllegalArgumentException(); }, TagLookup.NONE, RecipeSet.NONE)) return true;
+            return false;
+        }
+        var conservativeMine = new ArrayList<Member>();
+        var conservativeTheirs = new ArrayList<Member>();
+        collectMembers(root, conservativeMine);
+        collectMembers(other.root, conservativeTheirs);
+        for (var left : conservativeMine) for (var right : conservativeTheirs) if (membersMayOverlap(left, right)) return true;
         return false;
+    }
+    private static List<Member> plainMembers(Node node) {
+        var result = new ArrayList<Member>();
+        return collectPlain(node, result) ? result : null;
+    }
+    private static boolean collectPlain(Node node, List<Member> result) {
+        if (node instanceof Leaf leaf) {
+            var member = leaf.member();
+            if (member.tag() || member.parameter() != 0 || wildcard(member.resource())) return false;
+            result.add(member);
+            return true;
+        }
+        if (node instanceof Union union) return collectPlain(union.left(), result) && collectPlain(union.right(), result);
+        if (node instanceof Difference difference) return collectPlain(difference.left(), result) && collectPlain(difference.right(), result);
+        for (var child : ((Many) node).children()) if (!collectPlain(child, result)) return false;
+        return true;
     }
 
     private static void collectMembers(Node node, List<Member> result) {
