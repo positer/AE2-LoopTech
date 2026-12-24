@@ -1,5 +1,13 @@
 # AE2-LoopFactory (AE2LF) Project Overview
 
+## 2026-12-24 追加：0.1.10 正式发布（完整 Changelog、Git 推送、Git tag 与 GitHub Release）
+
+- CHANGELOG.md 的 0.1.10 重排为完整、去重的中英双语正式条目（英文 19 条 / 简体中文 19 条）：补齐循环样板供应器供应器整机、频道/重命名、终端与上传、轮询派发、成员原生 UI 与 GUI 修复，以及 Issue #2 Lithium/Radium 兼容修复；拆分原先混合的模拟器配方/机制/UI/JEI/文档长条目，统一英中顺序。发布说明与该段逐字一致（`evidence/CHANGELOG-0.1.10-final.md`、`evidence/GitHub-release-notes.md`）。
+- Git：工作区全部非忽略发布文件（268 个文件：188 新增、80 修改）提交在 `origin/main` 的 0.1.9 提交 `361fc57` 之上，commit `ef4a82fcd0f5b27a76c6e5a14e7548c89c5d67ed`（`Release AE2 LoopTech 0.1.10`）；附注标签 `v0.1.10`（tag 对象 `5a70cc48564e026ff42d70a412eda832e6da03c1`，指向 `ef4a82f`）。已推送 `origin main`（`361fc57..ef4a82f`）与 `origin v0.1.10`，远端引用回读一致。旧的本地分支位置保留于 `backup/pre-release-0.1.10-9f57792`；本地 `main` 与 `origin/main` 对齐，工作树干净。
+- GitHub Release：`https://github.com/positer/AE2-LoopTech/releases/tag/v0.1.10`，标题 `AE2 LoopTech 0.1.10`，非草稿、非预发布，正式发布；附件 `ae2lpt-neoforge-mc1.21.1-0.1.10.jar`（2,464,532 B，SHA-256 `D9FA9139FA69BA69ED16DB11DAA38F772DEE2DC1DD09D8CB8CF65879BC3408B7`）与 `ae2lpt-neoforge-mc26.1.2-0.1.10.jar`（2,284,296 B，SHA-256 `0950951F47309DF3EAD9C4FD07691C2C4E63B2C589698D71C7E290DDA3A9C421`），从 GitHub 重新下载附件核对哈希与本地构建/PCL 已部署包一致。
+- 发布前最终全量构建/测试：1.21.1 **442/442**、26.1.2 **433/433**（0 失败/错误/跳过），产物 `mods.toml` version=0.1.10；PCL 双代 `deploy.py verify` 全 PASS（`VERIFY_ALL_PASS=true`，JDT 保留，其他 mods/saves/实例根未变）。
+- 本次发布仅重写 CHANGELOG 文档，不改产品代码或 JAR；发布后对 OVERVIEW/taste 的发布留痕另作 docs 提交推送，`v0.1.10` 标签与 Release 附件仍指向/对应发布提交 `ef4a82f`。
+
 ## 2026-12-24 追加：世界模拟器岩浆再生配方（1,000 mB 岩浆 + 滴水石锥/炼药锅催化剂 → 1,250 mB 岩浆）与 JEI/EMI 实际流体输出量
 
 - 新增共享常量 `WorldSimulatorExtraRecipes.LAVA_RENEWAL_TYPE`/`LAVA_RENEWAL_ID` = `ae2lpt:lava_renewal`、`LAVA_RENEWAL_INPUT_MB=1000`、`LAVA_RENEWAL_OUTPUT_MB=1250`。双代 `WorldRecipeCatalog.discover` 在读取数据包配方前注册 `ae2lpt:lava_renewal`（优先级 `RECIPE_PRIORITY=-1`，受 `WorldSimulatorContent.permits(id, type)` 过滤）：输入九宫格 `Items.POINTED_DRIPSTONE`×1 与 `Items.CAULDRON`×1 为共享催化剂（`Requirement.catalyst`，不消耗、1 件可服务整轮全部批次）；流体输入 `FluidInput.raw(fluid -> 'minecraft:lava'.equals(key), 1000)` 为原材料（按批整倍率消耗）；流体输出 `FluidOutput.perBatch(Fluids.LAVA, 1250)` 按批产出；`ItemStack.EMPTY` 无物品产出。

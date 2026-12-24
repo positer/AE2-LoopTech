@@ -370,3 +370,9 @@ Recipe output references: O1, O2, ... select native recipe outputs in order, ind
 
 - 新增/修改任何非 1,000 mB 流体产出的模拟器配方时，必须把实际每次结算量放入 `Display.fluidOutputAmount`，JEI `setFluidRenderer`/`addFluidStack` 与 EMI `EmiStack.of(fluid, amount)` 都读取该字段；禁止在插件里继续写死 1000。契约测试要同时断言配方声明、Display 字段与两个插件使用 `recipe.fluidOutputAmount()` 且不再含 old 1000 硬编码。
 - 岩浆再生配方按三类角色归属：岩浆 1,000 mB/批为原材料流体（`FluidInput.raw`），滴水石锥与炼药锅各 1 个为共享催化剂（`Requirement.catalyst`，不消耗），岩浆 1,250 mB/批为按批流体产出（`FluidOutput.perBatch`），无物品产出；ID/过滤类型 `ae2lpt:lava_renewal`、优先级 -1。GuideME 双语、docs/README/CHANGELOG 同步；实机必须核对多批/单批数量、两催化剂保留、缺任一催化剂或不足 1,000 mB 拒绝、JEI/EMI 视图 fluidOutputAmount=1250 与显示计数增量。
+
+
+## 2026-12-24 追加：0.1.10 发布与 Changelog 归并规则
+
+- 版本 Changelog 必须按玩家可感知的主题重排，不按 Agent 任务流水账堆叠：每个条目只讲一件事，中英逐条镜像；禁止把新配方、机制、UI、JEI、修复混在同一条，也禁止把仅验证无行为变更的内容写成新功能而不说明。发布前对照上一版本 release/tag 与全部归档条目核对漏记项（本次补入循环样板供应器供应器与 Issue #2）；曾因开工时版本号仍为 0.1.9 而误排除的功能，不能据此判定属于 0.1.9 已发布内容。
+- 发布提交必须建立在 `origin/main` 最新提交之上（不能直接在旧的 `codex/*` 基线上提交造成非快进历史）；推送后回读 `ls-remote`、附注 tag 解引用提交、GitHub Release JSON、重新下载附件哈希并与本地构建/PCL 已部署包三方核对；保留发布前旧分支指针备份。发布后仅文档留痕另作 docs 提交，不改写已发布 tag/Release。
