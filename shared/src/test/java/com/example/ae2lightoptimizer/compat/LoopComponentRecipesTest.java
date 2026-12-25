@@ -93,6 +93,24 @@ class LoopComponentRecipesTest {
                 """), recipes.get("ae2ve:stable_construction_chamber"));
     }
 
+    @Test
+    void rewritesAe2mmReactorFuelRodEngineeringProcessorIngredients() {
+        var recipes = new LinkedHashMap<String, JsonElement>();
+        recipes.put("ae2mm:ae_reactors_fuelrod", json("""
+                {"type":"minecraft:crafting_shaped","category":"misc","pattern":["PEP","EIE","PEP"],
+                "key":{"P":{"item":"ae2:engineering_processor"},"E":{"item":"ae2:fluix_pearl"},"I":{"item":"minecraft:iron_block"}},
+                "result":{"id":"ae2mm:ae_reactors_fuelrod","count":1}}
+                """));
+
+        LoopComponentRecipes.extend(recipes, id -> id);
+
+        assertEquals(json("""
+                {"type":"minecraft:crafting_shaped","category":"misc","pattern":["PEP","EIE","PEP"],
+                "key":{"P":{"tag":"ae2lpt:engineering_processors"},"E":{"item":"ae2:fluix_pearl"},"I":{"item":"minecraft:iron_block"}},
+                "result":{"id":"ae2mm:ae_reactors_fuelrod","count":1}}
+                """), recipes.get("ae2mm:ae_reactors_fuelrod"));
+    }
+
     private static JsonElement json(String source) {
         return JsonParser.parseString(source);
     }

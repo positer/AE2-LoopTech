@@ -28,7 +28,7 @@ The first member sets the provider type. Keep advanced processing, Loop Factory 
 
 The Pattern Access Terminal reads and writes each channel separately. When all members are online and point to the same known machine, the channel uses its native machine group. Otherwise the block position and channel name identify it (using the custom channel name when set, or the numbered default). **Hide members** removes members from other broadcasters, the terminal and supported upload lists. You can still open each machine directly.
 
-Successive tasks rotate among available members. Embedded MEK providers must match the machine model. Mek Energistics also requires the same pattern to be registered on the machine.
+Successive tasks rotate among available members. Embedded MEK providers must match the machine model. For Mekanism addon machines (`mekenergistics` / `mekanismae`), place patterns only inside the broadcaster channel; bound machines do not need duplicate patterns. On 1.21.1, AE2MM Universal Factory, Reactor, Immersive Tower, and Mystic Projection controllers can also be bound directly, hiding their paired pattern assemblies when **Hide members** is enabled.
 
 ## Status States
 

@@ -27,7 +27,8 @@ public final class BroadcastTerminalChannel implements PatternContainer, Dynamic
         var result = new java.util.LinkedHashSet<Object>();
         for (var machine : machines) {
             var address = ExternalProviderBridge.address(machine);
-            if (address == null || !hidden.contains(address)) result.add(machine);
+            if ((address == null || !hidden.contains(address))
+                    && !Ae2mmBroadcastBridge.isHiddenAssembly(grid, machine, hidden)) result.add(machine);
         }
         return result;
     }

@@ -130,7 +130,8 @@ public final class HubDataEnergistics implements HubStructures.Listener {
             }
             return null;
         }
-        if (!hub.members().contains(anchor)) return null;
+        if (!hub.contains(anchor)
+                || level.getBlockState(anchor).getBlock() instanceof com.example.ae2lightoptimizer.hub.HubBlock) return null;
         var kind = api.kinds.get(structure);
         var positions = new ArrayList<BlockPos>();
         BlockPos depotPosition = null;

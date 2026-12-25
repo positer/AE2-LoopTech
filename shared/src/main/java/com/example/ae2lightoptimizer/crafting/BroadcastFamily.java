@@ -65,7 +65,7 @@ public enum BroadcastFamily {
 
     public boolean needsMachineId() { return this == EMBEDDED || this == REGISTERED || this == DEDICATED; }
 
-    public boolean allowsBorrow() { return this != REGISTERED && this != UNKNOWN; }
+    public boolean allowsBorrow() { return this != UNKNOWN; }
 
     public static BroadcastFamily provider(String type) {
         if (type.startsWith("io.github.shenfnx.mekanismae.block.entity.")) return EMBEDDED;
@@ -114,7 +114,11 @@ public enum BroadcastFamily {
                  "com.atir.molecularmanipulator.blockentity.MolecularCenterBlockEntity",
                  "com.atir.molecularmanipulator.blockentity.MolecularManipulatorBlockEntity" -> ASSEMBLER;
             case "cn.dancingsnow.neoecoae.blocks.entity.ECOLargeIntegratedWorkingStationInterfaceBlockEntity",
-                 "com.atir.molecularmanipulator.blockentity.MatterFabricationPatternAssemblyBlockEntity" -> DEDICATED;
+                 "com.atir.molecularmanipulator.blockentity.MatterFabricationPatternAssemblyBlockEntity",
+                 "com.appliedmoremachines.FactoryControllerBlockEntity",
+                 "com.appliedmoremachines.ReactorControllerBlockEntity",
+                 "com.appliedmoremachines.factory.FactoryCraftingProvider",
+                 "com.appliedmoremachines.reactor.ReactorCraftingProvider" -> DEDICATED;
             default -> UNKNOWN;
         };
     }

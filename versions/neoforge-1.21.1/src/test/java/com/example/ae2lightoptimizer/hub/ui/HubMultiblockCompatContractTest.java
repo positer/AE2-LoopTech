@@ -278,4 +278,51 @@ final class HubMultiblockCompatContractTest {
         assertTrue(hubCpuSrc.contains("HubSharedPartArbitration.resolveCpuLeaseOwner"));
         assertTrue(hubCpuSrc.contains("externalOwner("));
     }
+
+    @Test
+    void ae2mmMixinsAndMekBorrowContractsStayValid() throws Exception {
+        Set<String> registered = new HashSet<>();
+        try (var in = HubMultiblockCompatContractTest.class.getResourceAsStream("/ae2lightoptimizer.mixins.json")) {
+            assertNotNull(in, "ae2lightoptimizer.mixins.json missing");
+            var root = JsonParser.parseReader(new InputStreamReader(in, StandardCharsets.UTF_8)).getAsJsonObject();
+            root.getAsJsonArray("mixins").forEach(e -> registered.add(e.getAsString()));
+        }
+
+        List<String> ae2mmMixins = List.of(
+                "ae2mm.Ae2mmHubFactoryStructuresMixin",
+                "ae2mm.Ae2mmHubFactoryControllerMixin",
+                "ae2mm.Ae2mmHubFactoryUpgradeCardsMixin",
+                "ae2mm.Ae2mmHubFactoryProcessorMixin",
+                "ae2mm.Ae2mmHubFactoryTiersMixin",
+                "ae2mm.Ae2mmHubReactorStructuresMixin",
+                "ae2mm.Ae2mmHubReactorUpgradeCardsMixin",
+                "ae2mm.Ae2mmHubReactorProcessorMixin",
+                "ae2mm.Ae2mmHubEnergyOpsMixin",
+                "ae2mm.Ae2mmHubTowerOpsMixin",
+                "ae2mm.Ae2mmHubMysticOpsMixin",
+                "ae2mm.Ae2mmHubDisplayEntityMixin",
+                "ae2mm.Ae2mmHubChunksMixin",
+                "ae2mm.Ae2mmBroadcastTowerMixin",
+                "ae2mm.Ae2mmBroadcastMysticMixin"
+        );
+        for (String name : ae2mmMixins) {
+            assertTrue(registered.contains(name), "Missing AE2MM mixin registration: " + name);
+            String res = "/com/example/ae2lightoptimizer/mixin/" + name.replace('.', '/') + ".class";
+            assertNotNull(HubMultiblockCompatContractTest.class.getResource(res), "Missing compiled mixin class: " + name);
+            assertNull(
+                    HubMultiblockCompatContractTest.class.getResource(res.replace(".class", "$1.class")),
+                    "Anonymous inner class is forbidden inside Mixin: " + name);
+        }
+
+        String pluginSrc = Files.readString(Path.of("src/main/java/com/example/ae2lightoptimizer/compat/OptionalCompatMixinPlugin.java"));
+        assertTrue(pluginSrc.contains("\"com.appliedmoremachines.\""));
+
+        String bridgeSrc = Files.readString(Path.of("src/main/java/com/example/ae2lightoptimizer/block/ExternalProviderBridge.java"));
+        assertTrue(bridgeSrc.contains("tryBorrowMekSupport"));
+        assertTrue(bridgeSrc.contains("isMekOutputInterface"));
+        assertFalse(bridgeSrc.contains("family == BroadcastFamily.REGISTERED"));
+
+        String logicSrc = Files.readString(Path.of("src/main/java/com/example/ae2lightoptimizer/block/LoopPatternProviderProviderLogic.java"));
+        assertFalse(logicSrc.contains("family == BroadcastFamily.REGISTERED"));
+    }
 }

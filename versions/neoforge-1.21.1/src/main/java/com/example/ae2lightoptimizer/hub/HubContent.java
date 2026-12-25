@@ -32,6 +32,7 @@ public final class HubContent {
         bus.addListener((FMLCommonSetupEvent e)->e.enqueueWork(()->{
             com.example.ae2lightoptimizer.hub.addon.HubOmniSequence.register();
             com.example.ae2lightoptimizer.hub.addon.virtual.HubVirtualStructures.register();
+            com.example.ae2lightoptimizer.hub.addon.ae2mm.HubAe2mmStructures.register();
             var type=ModBlockEntities.INTEGRATION_HUB.get();
             for(var b:java.util.List.of(ModBlocks.HUB_FRAME,ModBlocks.HUB_GLASS,ModBlocks.HUB_PLACEHOLDER))
                 b.get().setBlockEntity(HubBlockEntity.class,type,null,null);

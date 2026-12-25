@@ -16,6 +16,12 @@ import com.example.ae2lightoptimizer.crafting.BroadcastFamily;
 import appeng.api.implementations.blockentities.PatternContainerGroup;
 import com.example.ae2lightoptimizer.mixin.PatternProviderLogicInvoker;
 import net.minecraft.core.Direction;
+import net.minecraft.core.registries.Registries;
+import net.minecraft.resources.ResourceKey;
+import net.minecraft.resources.ResourceLocation;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.level.Level;
+import java.util.Collection;
 import java.util.LinkedHashSet;
 import java.lang.reflect.Field;
 import java.lang.reflect.Method;
@@ -27,6 +33,12 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
+import java.util.concurrent.ConcurrentHashMap;
+import appeng.api.networking.IInWorldGridNodeHost;
+import appeng.api.networking.security.IActionHost;
+import appeng.api.parts.IPartHost;
+import appeng.me.helpers.IGridConnectedBlockEntity;
+import net.minecraft.core.BlockPos;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.block.entity.BlockEntity;
@@ -42,23 +54,14 @@ final class ExternalProviderBridge {
             EndpointKey key,
             String displayName,
             String iconItemId,
+            String machineKey,
             boolean online,
             Object owner,
             ICraftingProvider provider,
             PatternProviderLogic logic,
             BroadcastFamily family) {
         boolean accepts(IPatternDetails pattern) {
-            if (pattern == null || !family.accepts(BroadcastFamily.recipe(pattern.getClass().getName()))) return false;
-            // Mek Energistics owns recipe registration and pattern multiplication. Never modify that list.
-            if (family != BroadcastFamily.REGISTERED) return true;
-            try {
-                for (var local : provider.getAvailablePatterns()) {
-                    if (local.equals(pattern) || local.getDefinition().equals(pattern.getDefinition())) return true;
-                }
-            } catch (RuntimeException ignored) {
-                return false;
-            }
-            return false;
+            return pattern != null && family.accepts(BroadcastFamily.recipe(pattern.getClass().getName()));
         }
 
         MachineTargets targets() {
@@ -83,9 +86,8 @@ final class ExternalProviderBridge {
             if (tp.logic() != null && !(HubCrafting.isHubManagedProvider(be) && HubCrafting.structure(be) != null)) {
                 sides = ((PatternProviderLogicInvoker)(Object) tp.logic()).ae2lpt$activeSides();
             } else if (tp.family() == BroadcastFamily.ADVANCED) {
-                var method = tp.provider().getClass().getDeclaredMethod("getActiveSides");
-                method.setAccessible(true);
-                sides = (Iterable<?>) method.invoke(tp.provider());
+                var method = ADV_ACTIVE_SIDES.get(tp.provider().getClass()).orElse(null);
+                if (method != null) sides = (Iterable<?>) method.invoke(tp.provider());
             }
             if (sides != null) {
                 for (var side : sides) {
@@ -99,11 +101,16 @@ final class ExternalProviderBridge {
                     if (group != null && !group.equals(PatternContainerGroup.nothing())) groups.add(group);
                 }
             } else {
-                var container = tp.owner() instanceof PatternContainer pc ? pc
-                        : tp.provider() instanceof PatternContainer pc ? pc : null;
-                var group = container == null ? null : container.getTerminalGroup();
-                if (group != null && group.icon() != null && !group.equals(PatternContainerGroup.nothing())
-                        && (tp.family().needsMachineId() || !group.icon().getId().toString().equals(tp.iconItemId()))) groups.add(group);
+                var ae2mmGroup = Ae2mmBroadcastBridge.machineGroup(tp.owner());
+                if (ae2mmGroup != null) {
+                    groups.add(ae2mmGroup);
+                } else {
+                    var container = tp.owner() instanceof PatternContainer pc ? pc
+                            : tp.provider() instanceof PatternContainer pc ? pc : null;
+                    var group = container == null ? null : container.getTerminalGroup();
+                    if (group != null && group.icon() != null && !group.equals(PatternContainerGroup.nothing())
+                            && (tp.family().needsMachineId() || !group.icon().getId().toString().equals(tp.iconItemId()))) groups.add(group);
+                }
             }
             for (var group : groups) {
                 if (group.name() != null) names.add(group.name().getString());
@@ -116,21 +123,89 @@ final class ExternalProviderBridge {
                 complete && groups.size() == 1 && !names.isEmpty() ? groups.iterator().next() : null);
     }
 
+    private static final ConcurrentHashMap<String, Optional<ResourceKey<Level>>> DIMENSION_KEYS =
+            new ConcurrentHashMap<>();
+
+    private static ResourceKey<Level> dimensionKey(String dimId) {
+        return DIMENSION_KEYS.computeIfAbsent(dimId, id -> {
+            var rl = ResourceLocation.tryParse(id);
+            return rl == null ? Optional.empty() : Optional.of(ResourceKey.create(Registries.DIMENSION, rl));
+        }).orElse(null);
+    }
+
+    private static final ClassValue<Optional<Method>> ADV_ACTIVE_SIDES = new ClassValue<>() {
+        @Override
+        protected Optional<Method> computeValue(Class<?> type) {
+            try {
+                Method m = type.getDeclaredMethod("getActiveSides");
+                m.setAccessible(true);
+                return Optional.of(m);
+            } catch (NoSuchMethodException | LinkageError ignored) {
+                return Optional.empty();
+            }
+        }
+    };
+
+    private static final ClassValue<Optional<Method>> AE2VE_STARWEB_GETTER = new ClassValue<>() {
+        @Override
+        protected Optional<Method> computeValue(Class<?> type) {
+            try {
+                return Optional.of(type.getMethod("starwebController"));
+            } catch (NoSuchMethodException | LinkageError ignored) {
+                return Optional.empty();
+            }
+        }
+    };
+
+    private static final ClassValue<Optional<Method>> AE2VE_CONTROLLER_GETTER = new ClassValue<>() {
+        @Override
+        protected Optional<Method> computeValue(Class<?> type) {
+            try {
+                return Optional.of(type.getMethod("controller"));
+            } catch (NoSuchMethodException | LinkageError ignored) {
+                return Optional.empty();
+            }
+        }
+    };
+
+    private static final ClassValue<Optional<Method>> AE2VE_IS_STELLAR = new ClassValue<>() {
+        @Override
+        protected Optional<Method> computeValue(Class<?> type) {
+            try {
+                return Optional.of(type.getMethod("isStellar"));
+            } catch (NoSuchMethodException | LinkageError ignored) {
+                return Optional.empty();
+            }
+        }
+    };
+
+    private static final ClassValue<Optional<Method>> MEK_MODE_IS_OUTPUT = new ClassValue<>() {
+        @Override
+        protected Optional<Method> computeValue(Class<?> type) {
+            return findNoArgMethod(type, "isOutputInterface");
+        }
+    };
+
     private static BroadcastFamily familyOf(Object owner, ICraftingProvider provider) {
         String type = owner.getClass().getName();
         try {
             if (type.equals("dev.ae2virtualexecutor.content.StellarPortEntity")) {
-                if (owner.getClass().getMethod("starwebController").invoke(owner) != null) return BroadcastFamily.STARWEB;
-                return owner.getClass().getMethod("controller").invoke(owner) == null
+                var sw = AE2VE_STARWEB_GETTER.get(owner.getClass()).orElse(null);
+                if (sw != null && sw.invoke(owner) != null) return BroadcastFamily.STARWEB;
+                var ctrl = AE2VE_CONTROLLER_GETTER.get(owner.getClass()).orElse(null);
+                return (ctrl == null || ctrl.invoke(owner) == null)
                         ? BroadcastFamily.UNKNOWN : BroadcastFamily.VIRTUAL;
             }
             if (type.equals("dev.ae2virtualexecutor.content.DeviceEntity")) {
-                return Boolean.FALSE.equals(owner.getClass().getMethod("isStellar").invoke(owner))
+                var stellar = AE2VE_IS_STELLAR.get(owner.getClass()).orElse(null);
+                return (stellar != null && Boolean.FALSE.equals(stellar.invoke(owner)))
                         ? BroadcastFamily.VIRTUAL : BroadcastFamily.UNKNOWN;
             }
         } catch (ReflectiveOperationException | RuntimeException ignored) {
             return BroadcastFamily.UNKNOWN;
         }
+        var ae2mmFamily = Ae2mmBroadcastBridge.familyOf(owner);
+        if (ae2mmFamily != null) return ae2mmFamily;
         var family = BroadcastFamily.provider(type);
         if (family == BroadcastFamily.UNKNOWN) family = BroadcastFamily.provider(provider.getClass().getName());
         if (family == BroadcastFamily.UNKNOWN
@@ -148,6 +223,74 @@ final class ExternalProviderBridge {
                     "com.beipuo.mekenergistics.blockentity.api.MePatternIoOwner");
         }
     };
+
+    private static final ClassValue<Optional<Method>> MEK_MODE_GETTER = new ClassValue<>() {
+        @Override
+        protected Optional<Method> computeValue(Class<?> type) {
+            return findNoArgMethod(type, "getMeMachineMode");
+        }
+    };
+
+    private static final ClassValue<Optional<Method>> MEK_SUPPORT_GETTER = new ClassValue<>() {
+        @Override
+        protected Optional<Method> computeValue(Class<?> type) {
+            var getter = findNoArgMethod(type, "getPatternAeSupport");
+            return getter.isPresent() ? getter : findNoArgMethod(type, "getRecipeAeSupport");
+        }
+    };
+
+    private static final ClassValue<Optional<Field>> MEK_SUPPORT_PATTERNS = new ClassValue<>() {
+        @Override
+        protected Optional<Field> computeValue(Class<?> type) {
+            for (Class<?> cur = type; cur != null && cur != Object.class; cur = cur.getSuperclass()) {
+                try {
+                    Field f = cur.getDeclaredField("patterns");
+                    if (List.class.isAssignableFrom(f.getType())) {
+                        f.setAccessible(true);
+                        return Optional.of(f);
+                    }
+                } catch (NoSuchFieldException | LinkageError ignored) {
+                }
+            }
+            return Optional.empty();
+        }
+    };
+
+    private static Optional<Method> findNoArgMethod(Class<?> type, String methodName) {
+        var visited = Collections.newSetFromMap(new IdentityHashMap<Class<?>, Boolean>());
+        var queue = new ArrayList<Class<?>>();
+        queue.add(type);
+        for (int i = 0; i < queue.size(); i++) {
+            Class<?> cur = queue.get(i);
+            if (cur == null || cur == Object.class || !visited.add(cur)) continue;
+            try {
+                Method m = cur.getDeclaredMethod(methodName);
+                if (m.getParameterCount() == 0) {
+                    m.setAccessible(true);
+                    return Optional.of(m);
+                }
+            } catch (NoSuchMethodException | LinkageError ignored) {
+            }
+            if (cur.getSuperclass() != null) queue.add(cur.getSuperclass());
+            Collections.addAll(queue, cur.getInterfaces());
+        }
+        return Optional.empty();
+    }
+
+    private static boolean isMekOutputInterface(Object owner, ICraftingProvider provider) {
+        if (!MEK_UPGRADE_OWNER.get(owner.getClass()) && !MEK_UPGRADE_OWNER.get(provider.getClass())) return false;
+        try {
+            Object target = MEK_MODE_GETTER.get(owner.getClass()).isPresent() ? owner : provider;
+            Method modeGetter = MEK_MODE_GETTER.get(target.getClass()).orElse(null);
+            if (modeGetter == null) return false;
+            Object mode = modeGetter.invoke(target);
+            if (mode == null) return false;
+            Method flag = MEK_MODE_IS_OUTPUT.get(mode.getClass()).orElse(null);
+            return flag != null && Boolean.TRUE.equals(flag.invoke(mode));
+        } catch (ReflectiveOperationException | RuntimeException | LinkageError ignored) {
+            return false;
+        }
+    }
 
     private static boolean implementsAnyInterface(Class<?> cls, String... names) {
         var visited = Collections.newSetFromMap(new IdentityHashMap<Class<?>, Boolean>());
@@ -233,6 +376,112 @@ final class ExternalProviderBridge {
         return new EndpointKey(dim, pos.getX(), pos.getY(), pos.getZ(), side);
     }
 
+    private static IGridNode nodeForOwner(Object owner, BlockEntity be) {
+        if (owner instanceof AEBasePart part) return part.getGridNode();
+        if (owner instanceof IGridConnectedBlockEntity gc) return gc.getMainNode().getNode();
+        if (owner instanceof IActionHost ah) {
+            var n = ah.getActionableNode();
+            if (n != null) return n;
+        }
+        if (owner instanceof IInWorldGridNodeHost nh) {
+            IGridNode single = null;
+            for (Direction dir : Direction.values()) {
+                var n = nh.getGridNode(dir);
+                if (n != null) {
+                    if (single != null && single != n) return null;
+                    single = n;
+                }
+            }
+            return single;
+        }
+        if (be instanceof IGridConnectedBlockEntity gc) return gc.getMainNode().getNode();
+        return null;
+    }
+
+    /** O(1) per bound member lookup; never force-loads chunks or allocates display names. */
+    static Map<EndpointKey, DiscoveredProvider> resolveBoundProviders(
+            IGrid grid, LoopPatternProviderProviderBlockEntity self, Collection<EndpointKey> keys) {
+        if (grid == null || keys.isEmpty()) return Map.of();
+        var selfLevel = self.getLevel();
+        var server = selfLevel == null ? null : selfLevel.getServer();
+        if (server == null) {
+            Map<EndpointKey, DiscoveredProvider> fallback = new LinkedHashMap<>();
+            for (var tp : discoverProviders(grid, self)) fallback.put(tp.key(), tp);
+            return fallback;
+        }
+        var hidden = LoopPatternProviderProviderLogic.hiddenKeys(grid, self);
+        Map<EndpointKey, DiscoveredProvider> resolved = new LinkedHashMap<>();
+        List<EndpointKey> missed = null;
+        for (EndpointKey key : keys) {
+            if (key == null || hidden.contains(key)) continue;
+            var dimKey = dimensionKey(key.dimension());
+            ServerLevel targetLevel = dimKey == null ? null : server.getLevel(dimKey);
+            if (targetLevel == null) continue;
+            var pos = new BlockPos(key.x(), key.y(), key.z());
+            if (!targetLevel.hasChunkAt(pos)) continue;
+            BlockEntity be = targetLevel.getBlockEntity(pos);
+            if (be == null || be.isRemoved()) continue;
+
+            Object owner;
+            if (!key.side().isEmpty()) {
+                if (!(be instanceof IPartHost partHost)) {
+                    if (missed == null) missed = new ArrayList<>();
+                    missed.add(key);
+                    continue;
+                }
+                Direction dir = Direction.byName(key.side());
+                owner = dir == null ? null : partHost.getPart(dir);
+                if (owner == null) continue;
+            } else {
+                owner = be;
+            }
+
+            if (owner == self
+                    || owner instanceof LoopPatternProviderProviderBlockEntity
+                    || owner instanceof CraftingRipperBlockEntity) continue;
+            if (Ae2mmBroadcastBridge.shouldSkip(owner)) continue;
+
+            IGridNode node = nodeForOwner(owner, be);
+            if (node == null || node.getGrid() != grid) {
+                if (missed == null) missed = new ArrayList<>();
+                missed.add(key);
+                continue;
+            }
+
+            ICraftingProvider provider = node.getService(ICraftingProvider.class);
+            if (provider == null && owner instanceof ICraftingProvider cp) provider = cp;
+            boolean isHost = owner instanceof PatternProviderLogicHost;
+            boolean isContainer = owner instanceof PatternContainer || provider instanceof PatternContainer;
+            boolean isAe2mm = Ae2mmBroadcastBridge.isController(owner);
+            if (!isHost && !isAe2mm && !(isContainer && provider != null)) continue;
+
+            PatternProviderLogic logic = owner instanceof PatternProviderLogicHost host ? host.getLogic() : null;
+            if (provider == null && logic != null) provider = logic;
+            if (provider == null || isMekOutputInterface(owner, provider)) continue;
+
+            DiscoveredProvider candidate;
+            var ae2mmMeta = isAe2mm ? Ae2mmBroadcastBridge.inspectFast(owner, node.isActive()) : null;
+            if (ae2mmMeta != null) {
+                candidate = new DiscoveredProvider(key, "", ae2mmMeta.iconItemId(),
+                        ae2mmMeta.machineKey(), ae2mmMeta.online(), owner, provider, logic, ae2mmMeta.family());
+            } else {
+                var item = owner instanceof AEBasePart part
+                        ? part.getPartItem().asItem()
+                        : be.getBlockState().getBlock().asItem();
+                String iconId = BuiltInRegistries.ITEM.getKey(item).toString();
+                candidate = new DiscoveredProvider(key, "", iconId, iconId, node.isActive(),
+                        owner, provider, logic, familyOf(owner, provider));
+            }
+            resolved.put(key, candidate);
+        }
+        if (missed != null) {
+            for (var tp : discoverProviders(grid, self)) {
+                resolved.putIfAbsent(tp.key(), tp);
+            }
+        }
+        return resolved;
+    }
+
     static List<DiscoveredProvider> discoverProviders(IGrid grid, LoopPatternProviderProviderBlockEntity self) {
         if (grid == null) return List.of();
         var hidden = LoopPatternProviderProviderLogic.hiddenKeys(grid, self);
@@ -247,7 +496,9 @@ final class ExternalProviderBridge {
             if (provider == null && owner instanceof ICraftingProvider cp) provider = cp;
             boolean isHost = owner instanceof PatternProviderLogicHost;
             boolean isContainer = owner instanceof PatternContainer || provider instanceof PatternContainer;
-            if (!isHost && !(isContainer && provider != null)) continue;
+            boolean isAe2mm = Ae2mmBroadcastBridge.isController(owner);
+            if (!isHost && !isAe2mm && !(isContainer && provider != null)) continue;
+            if (Ae2mmBroadcastBridge.shouldSkip(owner)) continue;
             if (!seenOwners.add(owner)) continue;
 
             BlockEntity be = resolveBlockEntity(owner);
@@ -258,13 +509,21 @@ final class ExternalProviderBridge {
             PatternProviderLogic logic = owner instanceof PatternProviderLogicHost host ? host.getLogic() : null;
             if (provider == null && logic != null) provider = logic;
             if (provider == null) continue;
+            if (isMekOutputInterface(owner, provider)) continue;
 
-            var item = be.getBlockState().getBlock().asItem();
-            if (owner instanceof AEBasePart part) item = part.getPartItem().asItem();
-            String iconId = BuiltInRegistries.ITEM.getKey(item).toString();
-            String displayName = owner instanceof net.minecraft.world.Nameable named && named.hasCustomName()
-                    ? named.getCustomName().getString() : item.getDefaultInstance().getHoverName().getString();
-            var candidate = new DiscoveredProvider(key, displayName, iconId, node.isActive(), owner, provider, logic, familyOf(owner, provider));
+            var ae2mmMeta = Ae2mmBroadcastBridge.inspect(owner, node.isActive());
+            DiscoveredProvider candidate;
+            if (ae2mmMeta != null) {
+                candidate = new DiscoveredProvider(key, ae2mmMeta.displayName(), ae2mmMeta.iconItemId(),
+                        ae2mmMeta.machineKey(), ae2mmMeta.online(), owner, provider, logic, ae2mmMeta.family());
+            } else {
+                var item = be.getBlockState().getBlock().asItem();
+                if (owner instanceof AEBasePart part) item = part.getPartItem().asItem();
+                String iconId = BuiltInRegistries.ITEM.getKey(item).toString();
+                String displayName = owner instanceof net.minecraft.world.Nameable named && named.hasCustomName()
+                        ? named.getCustomName().getString() : item.getDefaultInstance().getHoverName().getString();
+                candidate = new DiscoveredProvider(key, displayName, iconId, iconId, node.isActive(), owner, provider, logic, familyOf(owner, provider));
+            }
             var prev = byKey.get(key);
             if (prev == null || (!prev.online() && candidate.online()) || (prev.logic() == null && candidate.logic() != null)) {
                 byKey.put(key, candidate);
@@ -305,6 +564,13 @@ final class ExternalProviderBridge {
         }
         KeyCounter[] attempt = copyInputs(inputs);
         ICraftingProvider borrowTarget = target.provider();
+        if (target.family() == BroadcastFamily.REGISTERED && isMekSupportEmpty(target, borrowTarget)) {
+            if (tryBorrowMekSupport(target, borrowTarget, pattern, attempt)) {
+                copyBack(attempt, inputs);
+                return true;
+            }
+            return false;
+        }
         if (target.logic() != null) {
             try (var ignored = BroadcastDispatchContext.enter(target.logic(), pattern)) {
                 Boolean routed = HubCrafting.dispatch(target.logic(), pattern, attempt);
@@ -321,8 +587,10 @@ final class ExternalProviderBridge {
             }
             borrowTarget = target.logic();
         } else {
-            // Direct path for non-PatternProviderLogic targets (e.g., AE2VE, NeoECO buses, ExtendedAE matrix, AdvancedAE).
-            try (var ignored = BroadcastDispatchContext.enter(target.provider(), pattern)) {
+            // Direct path for non-PatternProviderLogic targets (e.g., AE2VE, AE2MM, NeoECO buses, ExtendedAE matrix, AdvancedAE).
+            BlockEntity ae2mmBe = Ae2mmBroadcastBridge.isController(target.owner()) ? resolveBlockEntity(target.owner()) : null;
+            try (var ignored = BroadcastDispatchContext.enter(target.provider(), pattern);
+                 var ae2mmScope = Ae2mmBroadcastBridge.enterDispatch(ae2mmBe, pattern)) {
                 if (target.provider().pushPattern(pattern, attempt)) {
                     copyBack(attempt, inputs);
                     return true;
@@ -334,6 +602,13 @@ final class ExternalProviderBridge {
 
         // Fallback: borrow membership in known addon ownership collections only for the duration of pushPattern.
         if (!target.family().allowsBorrow() || target.provider().isBusy()) return false;
+        if (target.family() == BroadcastFamily.REGISTERED) {
+            attempt = copyInputs(inputs);
+            if (tryBorrowMekSupport(target, borrowTarget, pattern, attempt)) {
+                copyBack(attempt, inputs);
+                return true;
+            }
+        }
         for (BorrowField bf : BORROW_FIELDS.get(borrowTarget.getClass())) {
             try {
                 attempt = copyInputs(inputs);
@@ -364,6 +639,61 @@ final class ExternalProviderBridge {
 
     @SuppressWarnings("unchecked")
     private static Map<Object, Object> castMap(Object o) { return (Map<Object, Object>) o; }
+
+    private static boolean isMekSupportEmpty(DiscoveredProvider target, ICraftingProvider provider) {
+        try {
+            Object host = MEK_SUPPORT_GETTER.get(target.owner().getClass()).isPresent() ? target.owner() : provider;
+            Method getter = MEK_SUPPORT_GETTER.get(host.getClass()).orElse(null);
+            if (getter == null) return false;
+            Object support = getter.invoke(host);
+            if (support == null) return false;
+            provider.getAvailablePatterns();
+            Field patternsField = MEK_SUPPORT_PATTERNS.get(support.getClass()).orElse(null);
+            if (patternsField == null) return false;
+            Object raw = patternsField.get(support);
+            return raw instanceof List<?> list && list.isEmpty();
+        } catch (ReflectiveOperationException | RuntimeException | LinkageError ignored) {
+            return false;
+        }
+    }
+
+    private static boolean tryBorrowMekSupport(DiscoveredProvider target, ICraftingProvider provider,
+            IPatternDetails pattern, KeyCounter[] attempt) {
+        try {
+            Object host = MEK_SUPPORT_GETTER.get(target.owner().getClass()).isPresent() ? target.owner() : provider;
+            Method getter = MEK_SUPPORT_GETTER.get(host.getClass()).orElse(null);
+            if (getter == null) return false;
+            Object support = getter.invoke(host);
+            if (support == null) return false;
+            // Ensure MekEnergistics initializes its lazy pattern cache before borrowing into patterns.
+            provider.getAvailablePatterns();
+            Field patternsField = MEK_SUPPORT_PATTERNS.get(support.getClass()).orElse(null);
+            if (patternsField == null) return false;
+            Object raw = patternsField.get(support);
+            if (!(raw instanceof List<?>)) return false;
+            List<Object> patterns = castList(raw);
+            var def = pattern.getDefinition();
+            for (Object existing : patterns) {
+                if (existing == pattern || (existing instanceof IPatternDetails pd
+                        && def != null && def.equals(pd.getDefinition()))) {
+                    return false;
+                }
+            }
+            int addedIndex = patterns.size();
+            patterns.add(pattern);
+            try (var ignored = BroadcastDispatchContext.enter(provider, pattern)) {
+                return provider.pushPattern(pattern, attempt);
+            } finally {
+                if (addedIndex < patterns.size() && patterns.get(addedIndex) == pattern) {
+                    patterns.remove(addedIndex);
+                } else {
+                    patterns.removeIf(e -> e == pattern);
+                }
+            }
+        } catch (ReflectiveOperationException | RuntimeException | LinkageError ignored) {
+            return false;
+        }
+    }
 
     private static boolean tryBorrowList(ICraftingProvider provider, List<Object> list,
             IPatternDetails pattern, KeyCounter[] attempt) {

@@ -1,5 +1,45 @@
 # AE2-LoopFactory (AE2LF) Project Overview
 
+## 2026-12-25 追加：0.1.11 正式发布（AE2MM 兼容、Mek 附属免重复放样板、双代集成中枢与供应器供应器全兼容性矩阵性能/Debug 验收、PCL 同步、GitHub Release）
+
+本节取代紧随其后的「本地开发，未改版本号/未发布」说明；前一节全部源码功能与修复均包含在 `0.1.11` 正式版本中。
+
+- **版本与产物**：`versions.json` 与双代 `gradle.properties` 升版至 `0.1.11`；`CHANGELOG.md` 顶部新增 `## 0.1.11` 中英双语段（零时间词契约通过）；`README.md` 顶部基线同步至 `0.1.11`。
+  - `ae2lpt-neoforge-mc1.21.1-0.1.11.jar`：`2,565,184 B` | SHA-256 `8ACDE19BA11726A4DA28473E1F7C8E55C54CE1D0DAD71353713249AE5E2A612F` | 874 classes | `mods.toml=0.1.11` | 含双 Lithium/Radium 表 | 零外部/探针类。
+  - `ae2lpt-neoforge-mc26.1.2-0.1.11.jar`：`2,306,942 B` | SHA-256 `2DB300575197974F0FFB1FC17F3D02509EF0ADB1064AF0D40729F48B517E7992` | 749 classes | `mods.toml=0.1.11` | 含 Lithium 表 | 零外部/探针类。
+- **全兼容性矩阵性能与 Debug 优化**：
+  - 双代 `ExternalProviderBridge.java` 补齐 `DIMENSION_KEYS`/`ADV_ACTIVE_SIDES`/`AE2VE_*`/`MEK_MODE_IS_OUTPUT` 缓存，新增 O(1) 绑定成员直查 `resolveBoundProviders`（不强载区块、不构造本地化 `displayName`，未命中或非 `BlockEntity`/`IPartHost` 自动兜底 `discoverProviders`），并新增 `isMekSupportEmpty` 跳过空槽 Mekanism 附属的无效直推。
+  - 双代 `LoopPatternProviderProviderLogic.java` 懒初始化 `hiddenKeys`，热路径（`pushPattern`、`isBusy`、`computeOnlineFingerprint`、`updatePatterns`）全面切换 O(1) 绑定直查，派单游标 `saveChanges()` 合并为 `onServerTick` 每 tick 一次。
+  - 1.21.1 `Ae2mmBroadcastBridge.java` + `BroadcastTerminalChannel.java` 新增轻量 `inspectFast`、直接复用 `AEProcessingPattern` 避免重复反序列化，并补全原生（中枢外）AE2MM 通用工厂与反应堆样板总成隐藏（`matchesHiddenNativeController`）。
+  - 26.1.2 `HubNetwork.java` 同步 1.21.1 跨方块委托节点过滤与 `Pool.refresh()` 两阶段建边去重。
+  - 双代 `HubCrafting.java` 使用 `ClassValue<Boolean>` 缓存 `EXTENDED_ASSEMBLER`，新增中枢级同 tick 排序装配机快照（`tickPlans`）与同速区间轮询游标（`dispatchCursors`），于 `removed()` 清理。
+  - 1.21.1 `HubAe2mmStructures.java` + `Ae2mmApi.java` 修复 `displaysToHub` 卸块引用残留与能源中枢认领失败幽灵挂载，`resolveActiveHost()` 改用 `getMachineClasses()` 避免全网遍历，并预缓存升级规则与升级卡类型。
+  - 1.21.1 `HubOmniSequence.java` + `HubDataEnergistics.java` 将 3 处 `hub.members().contains(pos)` 替换为 O(1) `hub.contains(pos) && !(level.getBlockState(pos).getBlock() instanceof HubBlock)`；双代 `HubCpu.java` 改用普通循环替代 `stream().allMatch(...)`；双代 `HubControllerAdapters.java` 新增 `BLOCK_IDS` 缓存。
+  - 双代新增 `BroadcasterAndHubPerfContractTest.java`。
+- **静态资产与全量测试门禁**：
+  - 1.21.1 离线构建 **460/460**（0 failures/errors/skipped）；26.1.2 离线构建 **444/444**（0 failures/errors/skipped）。
+  - `tools/check_integration_hub_assets.py`、`tools/verify_omni_resources.py`、双代 `tools/verify_loop_machine_assets.py` 与 `README.md` 0.1.11 审计全部退出码 0。
+- **双代全兼容性矩阵隔离专服实机验收与压测**（验证 JAR 与最终 `build/libs` SHA-256 逐字节一致，双代 `latest.log` 中 `ae2lpt/ae2mm ERROR/EX hits = 0`）：
+  - Run A（1.21.1 3 模组极简对照）：`EXIT=0`、`CRASHES=0`、`BAD_COUNT=0`、耗时 `34.2s`。
+  - Run B（1.21.1 32 模组全矩阵，847 节点 ME 网）：`EXIT=0`、`CRASHES=0`、`BAD_COUNT=0`、`PROBE_ALL_PASS`、耗时 `115.2s`；发现 `26` 个端、11 组供应器家族全正确，Hub 1/2A/2B/3/4（含隔离 `ae2_gvt:quantum_controller`）全成型；`PERF_M2_STD_ISBUSY 500x`: `28.221 ms`（**`56.44 µs/次`**，9 成员）；`PERF_M2_AE2MM_ISBUSY 500x`: `58.063 ms`（**`116.13 µs/次`**）；`PERF_M3_HUB_DISPATCH 500x`: `154.208 ms`（**`308.42 µs/次`**，接收 146）；Mek 3 系零样板缓存并行分发、AE2MM 双工厂并行分发/跳过次控制器/`hideMembers` 隐藏与恢复/能源中枢与沉浸塔成型/拆壳重建全部通过。
+  - Run C（26.1.2 17 模组全矩阵，567 节点 ME 网）：`EXIT=0`、`CRASHES=0`、`PROBE_ALL_PASS`、耗时 `30.4s`（`BAD_COUNT=4` 全为 Windows 下 Netty `kqueue`/`epoll` 探测噪声）；发现 `10` 个端、7 组家族全正确，Hub 1/2 全成型；`PERF_M2_STD_ISBUSY 500x`: `18.724 ms`（**`37.45 µs/次`**，5 成员）；`PERF_M3_HUB_DISPATCH 500x`: `88.740 ms`（**`177.48 µs/次`**，接收 146）；`hideMembers`、真实 AE2 CPU 完成 16 个橡木木板订单、Hub 1 解构重建全部通过。
+- **发布与归档**：Git tag `v0.1.11`，双代 PCL 同步与 GitHub Release `v0.1.11` 留痕见枢纽工作区 `archive/20261225-184855-ae2lpt-0111-full-verify-release/` 及本仓 `archive/entries/2026-12-25-release-0.1.11.md`。
+
+## 2026-12-25 追加：AE2MM（1.7）兼容性矩阵新增与 Mekanism 附属广播器免重复放样板修复（本地开发，未改版本号/未发布）
+
+- **配方兼容（共享）**：`shared/.../compat/LoopComponentRecipes.java` 的 `ADDONS` 新增 `"ae2mm"`，`ae2mm:ae_reactors_fuelrod` 的 `ae2:engineering_processor` 自动改写为 `#ae2lpt:engineering_processors`（双代 `LoopComponentRecipesTest` 新增回归测试）。
+- **Mek 附属广播器免重复放样板（双代）**：`BroadcastFamily.REGISTERED.allowsBorrow()` 改为 `true`（`!= UNKNOWN`）；双代 `ExternalProviderBridge.java` 移除 `REGISTERED` 本地 `getAvailablePatterns()` 门控，新增 `isMekOutputInterface`（过滤 `OUTPUT_INTERFACE`）与 `tryBorrowMekSupport`（先初始化懒缓存，再向 `AbstractMeAeSupport.patterns` 临时借用样板并在 `finally` 精确移除）；双代 `LoopPatternProviderProviderLogic.java` 移除针对 `REGISTERED` 的样板跳过与本地样板哈希，按 `machineKey()` 分组；双代 `en_us.json` / `zh_cn.json` 更新 `gui.ae2lpt.broadcaster.family.registered`。
+- **AE2MM 1.7 集成中枢强制成型（仅 1.21.1）**：
+  - 新增 `versions/neoforge-1.21.1/.../hub/addon/ae2mm/`：`Ae2mmLayout.java`（纯 Java 5 座多方块确定性布局，双控优先、奇数余单控、升级独占分配、上限 22/2/5/3）、`Ae2mmApi.java`（全反射无编译期依赖，含沿父类链查找的 `field`/`method` 修复）、`HubAe2mmStructures.java`（监听器、托管表、`onDisplaySelectionChanged` 选页即时成型、强载区块收敛）。
+  - 新增 `versions/neoforge-1.21.1/.../mixin/ae2mm/` 共 15 个 `@Pseudo @Mixin(..., remap = false)` 可选 Mixin（均无匿名内部类、第三方参数 `@Coerce Object`、`require = 0`），登记至 `ae2lightoptimizer.mixins.json`，并由 `OptionalCompatMixinPlugin` 的 `"com.appliedmoremachines."` 保护。
+  - `HubContent.java` 注册 `HubAe2mmStructures.register()`。
+- **AE2MM 广播器桥接与终端隐藏（仅 1.21.1）**：
+  - 新增 `versions/neoforge-1.21.1/.../block/Ae2mmBroadcastBridge.java`（主控发现、副控跳过、按 `Role` 区分沉浸塔/神秘投影平台、`ThreadLocal` 派单作用域、`borrowedMysticSelectionForProcessor`、`isHiddenAssembly`）。
+  - `BroadcastFamily.provider()` 映射 `FactoryControllerBlockEntity`/`ReactorControllerBlockEntity`/`FactoryCraftingProvider`/`ReactorCraftingProvider` → `DEDICATED`；`BroadcastTerminalChannel.visible()` 追加 `Ae2mmBroadcastBridge.isHiddenAssembly(...)`。
+- **实机验证发现并修复 `HubNetwork.java`（仅 1.21.1）**：AE2MM 能源中枢副屏 `ENERGY_HUB_UPGRADE` 的 `IActionHost.getActionableNode()` 委托返回主控节点，导致 `HubNetwork.member()` 把两格解析到同一 `IGridNode` 并重复 `GridHelper.createConnection` 引发 `IllegalStateException` 崩服。已改为过滤跨方块委托的 `BlockEntity` 节点，并在 `Pool.refresh()` 中两阶段处理（`claimed` 集合 + 既有连接检测）去重建边，保留 `joined.put` 先于 `createConnection` 与 `(dirty || boundChanged)` 契约。
+- **文档与双代 GuideME**：更新 `docs/compatibility-matrix.md`、`README.md`（中英）、1.21.1 `loop_integration_hub.md`（中英）、双代 `loop_pattern_provider_provider.md`（中英）。
+- **验证**：离线全量构建 1.21.1 **457/457**（`2,550,247 B`，SHA-256 `D3F12E8E216E8367ABA09AC93EDC42D04997F1875697BDA74F047900A014132C`）、26.1.2 **442/442**（`2,293,689 B`，SHA-256 `AAB0E94EA9CCA724E2BA0D422E074645A06B483C1B8379F1D2C7BA85A96E6720`），`tools/check_integration_hub_assets.py` 通过。1.21.1 隔离专服对照运行 A（`EXIT=0`，`BAD_COUNT=0`）与联合运行 B（`PROBE_ALL_PASS`，`EXIT=0`，`CRASHES=0`，零 `Unrecognized AE2MM`/`MixinApplyError`/`NoClassDefFoundError`/`IllegalStateException`）：B1（空槽 `mekenergistics:me_energized_smelter`）、B2（装 ME 升级卡的空槽原版 `mekanism:energized_smelter`）、B3（空槽 `mekanismae:me_energized_smelter`）、B4（2 座中枢强成 AE2MM 通用工厂 + 并行派单/拒非法样板/隐藏/拆壳重建）、B5（能源中枢 + 沉浸塔选页即时成型 + 双向引用 + 区块收敛 + 隐藏 + 缺失 `bigreactors`/`occultism` 门控）、B6（`LoopIntegratedCpu` → AE2MM 通用工厂完成回库）全部通过。未修改版本号、未提交/推送/发布、未覆盖正式 PCL 实例。证据见枢纽工作区 `archive/20261225-170904-ae2lpt-ae2mm-compat-mek-broadcaster-fix/`。
+
 ## 2026-12-24 追加：0.1.10-fix1 正式发布（部署 PCL、git push、GitHub Release、Changelog 补充 fix）
 
 - 版本：`versions.json` 与双代 `gradle.properties` 的 `mod_version` 均为 `0.1.10-fix1`；JAR 更名 `ae2lpt-neoforge-mc1.21.1-0.1.10-fix1.jar` / `ae2lpt-neoforge-mc26.1.2-0.1.10-fix1.jar`。

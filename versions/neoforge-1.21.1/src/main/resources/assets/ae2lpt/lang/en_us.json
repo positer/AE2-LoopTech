@@ -710,7 +710,7 @@
   "gui.ae2lpt.broadcaster.family.advanced": "Advanced provider (standard & advanced patterns)",
   "gui.ae2lpt.broadcaster.family.factory": "Loop Factory",
   "gui.ae2lpt.broadcaster.family.embedded": "MEK processing (same machine type)",
-  "gui.ae2lpt.broadcaster.family.registered": "MEK locally registered processing (same machine; requires pattern in member)",
+  "gui.ae2lpt.broadcaster.family.registered": "MEK ME processing (same machine type)",
   "gui.ae2lpt.broadcaster.family.dedicated": "Dedicated processing multiblock (same machine)",
   "gui.ae2lpt.broadcaster.family.virtual": "Virtual patterns",
   "gui.ae2lpt.broadcaster.family.assembler": "Assembly patterns",

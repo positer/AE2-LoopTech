@@ -283,8 +283,16 @@ public final class HubCpu implements HubStructures.Listener {
         if (existing != null) {
             if (!existing.cluster().isDestroyed()) {
                 var pool = connectedPool(existing.core());
-                connected.put(existing.cluster(), pool != null
-                        && existing.members().stream().allMatch(member -> connectedPool(member) == pool));
+                boolean allConnected = pool != null;
+                if (allConnected) {
+                    for (var member : existing.members()) {
+                        if (connectedPool(member) != pool) {
+                            allConnected = false;
+                            break;
+                        }
+                    }
+                }
+                connected.put(existing.cluster(), allConnected);
                 return;
             }
             forget(hub, existing);

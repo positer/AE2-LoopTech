@@ -21,6 +21,7 @@ import com.example.ae2lightoptimizer.hub.ui.HubMemberMenus;
 import com.example.ae2lightoptimizer.mixin.PatternProviderLogicInvoker;
 import com.mojang.serialization.Codec;
 import java.util.ArrayList;
+import java.util.Collection;
 import java.util.Collections;
 import java.util.HashMap;
 import java.util.LinkedHashMap;
@@ -63,6 +64,10 @@ public final class LoopPatternProviderProviderLogic extends PatternProviderLogic
                 logic.terminalProviders = Map.of();
                 logic.terminalGrid = null;
             }
+            if (logic.cursorDirty) {
+                logic.cursorDirty = false;
+                logic.saveChanges();
+            }
             host.refreshVisualState();
             long gameTime = level.getGameTime();
             if (gameTime >= logic.nextTargetCheck) {
@@ -88,7 +93,7 @@ public final class LoopPatternProviderProviderLogic extends PatternProviderLogic
 
         private boolean acceptsMember(DiscoveredProvider candidate) {
             return allows(candidate.family()) && (members.isEmpty() || !candidate.family().needsMachineId()
-                    || machineId.equals(candidate.iconItemId()));
+                    || machineId.equals(candidate.machineKey()));
         }
         private BroadcastTerminalChannel terminal;
 
@@ -178,14 +183,18 @@ public final class LoopPatternProviderProviderLogic extends PatternProviderLogic
     }
 
     static Set<EndpointKey> hiddenKeys(IGrid grid, LoopPatternProviderProviderBlockEntity viewer) {
-        Set<EndpointKey> hidden = new LinkedHashSet<>();
+        Set<EndpointKey> hidden = null;
         for (var broadcaster : grid.getActiveMachines(LoopPatternProviderProviderBlockEntity.class)) {
             if (broadcaster == viewer || broadcaster.isRemoved() || !broadcaster.getMainNode().isActive()) continue;
             var logic = broadcaster.getLogic();
             if (logic == null || !logic.hideMembers) continue;
-            for (var channel : logic.channels) hidden.addAll(channel.members);
+            for (var channel : logic.channels) {
+                if (channel.members.isEmpty()) continue;
+                if (hidden == null) hidden = new LinkedHashSet<>();
+                hidden.addAll(channel.members);
+            }
         }
-        return hidden;
+        return hidden == null ? Set.of() : hidden;
     }
 
     private int nextChannelId = 1;
@@ -193,6 +202,7 @@ public final class LoopPatternProviderProviderLogic extends PatternProviderLogic
     private Map<IPatternDetails, List<ChannelEntry>> patternChannels = Map.of();
     private int lastOnlineFingerprint = -1;
     private long nextTargetCheck;
+    private boolean cursorDirty;
 
     public LoopPatternProviderProviderLogic(LoopPatternProviderProviderBlockEntity host) {
         super(host.getMainNode(), host, 0);
@@ -289,7 +299,7 @@ public final class LoopPatternProviderProviderLogic extends PatternProviderLogic
             var target = liveProviderMap().get(key);
             if (target == null || channel.members.contains(key) || !channel.acceptsMember(target)) return;
             channel.family = target.family();
-            channel.machineId = channel.family.needsMachineId() ? target.iconItemId() : "";
+            channel.machineId = channel.family.needsMachineId() ? target.machineKey() : "";
             channel.members.add(key);
         }
         membersChanged();
@@ -437,6 +447,25 @@ public final class LoopPatternProviderProviderLogic extends PatternProviderLogic
         return new int[]{c.members.size(), online};
     }
 
+    private Map<EndpointKey, DiscoveredProvider> boundProviderMap(Collection<EndpointKey> keys) {
+        IGrid grid = host.getMainNode().getGrid();
+        if (grid == null || keys.isEmpty()) return Map.of();
+        return ExternalProviderBridge.resolveBoundProviders(grid, host, keys);
+    }
+
+    private Map<EndpointKey, DiscoveredProvider> allBoundProviderMap() {
+        IGrid grid = host.getMainNode().getGrid();
+        if (grid == null) return Map.of();
+        if (channels.size() == 1) return boundProviderMap(channels.getFirst().members);
+        Set<EndpointKey> keys = null;
+        for (var c : channels) {
+            if (c.members.isEmpty()) continue;
+            if (keys == null) keys = new LinkedHashSet<>();
+            keys.addAll(c.members);
+        }
+        return keys == null ? Map.of() : ExternalProviderBridge.resolveBoundProviders(grid, host, keys);
+    }
+
     private Map<EndpointKey, DiscoveredProvider> liveProviderMap() {
         IGrid grid = host.getMainNode().getGrid();
         if (grid == null) return Map.of();
@@ -480,7 +509,7 @@ public final class LoopPatternProviderProviderLogic extends PatternProviderLogic
     }
 
     private int computeOnlineFingerprint() {
-        Map<EndpointKey, DiscoveredProvider> live = liveProviderMap();
+        Map<EndpointKey, DiscoveredProvider> live = allBoundProviderMap();
         int hash = host.getMainNode().isActive() ? 1 : 0;
         for (var c : channels) {
             int online = 0;
@@ -490,16 +519,7 @@ public final class LoopPatternProviderProviderLogic extends PatternProviderLogic
             }
             for (var key : c.members) {
                 var target = live.get(key);
-                hash = 31 * hash + (target == null ? 0 : 31 * target.family().ordinal() + target.iconItemId().hashCode());
-            }
-            if (c.family == BroadcastFamily.REGISTERED) {
-                for (var target : matchedOnlineMembers(c, live)) {
-                    try {
-                        hash = 31 * hash + target.provider().getAvailablePatterns().hashCode();
-                    } catch (RuntimeException unavailable) {
-                        hash *= 31;
-                    }
-                }
+                hash = 31 * hash + (target == null ? 0 : 31 * target.family().ordinal() + target.machineKey().hashCode());
             }
             hash = 31 * hash + c.id;
             hash = 31 * hash + online;
@@ -524,7 +544,7 @@ public final class LoopPatternProviderProviderLogic extends PatternProviderLogic
 
     @Override public void updatePatterns() {
         if (host == null || host.getLevel() == null || isClientSide()) return;
-        Map<EndpointKey, DiscoveredProvider> live = host.getMainNode().isActive() ? liveProviderMap() : Map.of();
+        Map<EndpointKey, DiscoveredProvider> live = host.getMainNode().isActive() ? allBoundProviderMap() : Map.of();
         Set<IPatternDetails> unique = new LinkedHashSet<>();
         Map<IPatternDetails, List<ChannelEntry>> map = new HashMap<>();
         for (var channel : channels) {
@@ -538,12 +558,12 @@ public final class LoopPatternProviderProviderLogic extends PatternProviderLogic
                         inferred = null;
                         break;
                     }
-                    if (inferred != null && inferred.needsMachineId() && !machine.equals(target.iconItemId())) {
+                    if (inferred != null && inferred.needsMachineId() && !machine.equals(target.machineKey())) {
                         inferred = null;
                         break;
                     }
                     inferred = target.family();
-                    machine = target.iconItemId();
+                    machine = target.machineKey();
                 }
                 if (inferred != null && inferred != BroadcastFamily.UNKNOWN) {
                     channel.family = inferred;
@@ -561,7 +581,6 @@ public final class LoopPatternProviderProviderLogic extends PatternProviderLogic
             var members = matchedOnlineMembers(channel, live);
             if (members.isEmpty()) continue;
             for (var pattern : decoded) {
-                if (channel.family == BroadcastFamily.REGISTERED && members.stream().noneMatch(m -> m.accepts(pattern))) continue;
                 unique.add(pattern);
                 map.computeIfAbsent(pattern, k -> new ArrayList<>()).add(channel);
             }
@@ -581,7 +600,14 @@ public final class LoopPatternProviderProviderLogic extends PatternProviderLogic
         }
         var owning = patternChannels.get(pattern);
         if (owning == null || owning.isEmpty()) return false;
-        Map<EndpointKey, DiscoveredProvider> live = liveProviderMap();
+        Map<EndpointKey, DiscoveredProvider> live;
+        if (owning.size() == 1) {
+            live = boundProviderMap(owning.getFirst().members);
+        } else {
+            Set<EndpointKey> keys = new LinkedHashSet<>();
+            for (var c : owning) keys.addAll(c.members);
+            live = boundProviderMap(keys);
+        }
         for (var channel : owning) {
             var members = matchedOnlineMembers(channel, live);
             if (members.isEmpty()) continue;
@@ -592,7 +618,7 @@ public final class LoopPatternProviderProviderLogic extends PatternProviderLogic
             if (res.pushed()) {
                 host.markBroadcasting();
                 ((PatternProviderLogicInvoker) (Object) this).ae2lightoptimizer$onPushPatternSuccess(pattern);
-                saveChanges();
+                cursorDirty = true;
                 return true;
             }
         }
@@ -610,7 +636,7 @@ public final class LoopPatternProviderProviderLogic extends PatternProviderLogic
     @Override public boolean isBusy() {
         if (!host.getMainNode().isActive() || getCraftingLockedReason() != LockCraftingMode.NONE) return true;
         if (patternChannels.isEmpty()) return true;
-        Map<EndpointKey, DiscoveredProvider> live = liveProviderMap();
+        Map<EndpointKey, DiscoveredProvider> live = allBoundProviderMap();
         for (var channel : channels) {
             if (channel.inventory.patternCount() == 0) continue;
             for (var tp : matchedOnlineMembers(channel, live)) {

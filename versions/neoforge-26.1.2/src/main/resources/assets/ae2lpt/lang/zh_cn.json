@@ -667,7 +667,7 @@
   "gui.ae2lpt.broadcaster.family.advanced": "高级样板供应器（支持普通与高级加工样板）",
   "gui.ae2lpt.broadcaster.family.factory": "循环工厂样板",
   "gui.ae2lpt.broadcaster.family.embedded": "MEK 内置加工槽（同机型）",
-  "gui.ae2lpt.broadcaster.family.registered": "MEK 本机已注册加工样板（同机型，需目标机已放入该样板）",
+  "gui.ae2lpt.broadcaster.family.registered": "MEK ME 加工机器（同机型）",
   "gui.ae2lpt.broadcaster.family.dedicated": "专用处理多方块（同机型）",
   "gui.ae2lpt.broadcaster.family.virtual": "虚相样板",
   "gui.ae2lpt.broadcaster.family.assembler": "装配样板",

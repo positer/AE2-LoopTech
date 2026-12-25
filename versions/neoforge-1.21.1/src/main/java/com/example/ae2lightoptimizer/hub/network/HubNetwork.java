@@ -144,7 +144,7 @@ public final class HubNetwork {
         if(be==null||be.isRemoved())return null;
         if(be instanceof IActionHost h){
             var n=h.getActionableNode();
-            if(n!=null)return n;
+            if(n!=null && (!(n.getOwner() instanceof BlockEntity ownerBe) || ownerBe==be))return n;
         }
         var host=GridHelper.getNodeHost(l,pos);
         IGridNode selected=null;
@@ -213,21 +213,37 @@ public final class HubNetwork {
             if(closed)return;
             long total=0; boolean controller=false;wireless=false;
             boolean boundChanged=false; boolean pending=false;
+            var resolved=new HashMap<BlockPos,@Nullable IGridNode>();
+            var entities=new HashMap<BlockPos,@Nullable BlockEntity>();
+            var claimed=Collections.newSetFromMap(new IdentityHashMap<IGridNode,Boolean>());
             for(var pos:h.members()){
-                var be=l.getBlockEntity(pos);var n=member(l,pos,be);var old=bindings.get(pos);
+                var be=l.getBlockEntity(pos);var n=member(l,pos,be);
+                entities.put(pos,be);resolved.put(pos,n);
+                var old=bindings.get(pos);
                 if(old!=null && (old.node!=n || !old.node.getConnections().contains(old.connection))){
                     unbind(old);bindings.remove(pos);old=null;boundChanged=true;
                 }
+                if(old!=null) claimed.add(old.node);
+            }
+            var trunkNode=trunk.getNode();
+            for(var pos:h.members()){
+                var be=entities.get(pos);var n=resolved.get(pos);
                 if(n==null){
                     if(expectsNode(l,pos,be)) pending=true;
                     continue;
                 }
-                if(old==null){
-                    joined.put(n,this);
-                    IGridConnection link;
-                    try{link=GridHelper.createConnection(trunk.getNode(),n);}
-                    catch(RuntimeException ex){joined.remove(n,this);throw ex;}
-                    bindings.put(pos,new Bound(n,link));changed(n);boundChanged=true;
+                if(bindings.get(pos)==null && claimed.add(n)){
+                    boolean alreadyConnected=false;
+                    for(var existingLink:trunkNode.getConnections()){
+                        if(existingLink.getOtherSide(trunkNode)==n){alreadyConnected=true;break;}
+                    }
+                    if(!alreadyConnected){
+                        joined.put(n,this);
+                        IGridConnection link;
+                        try{link=GridHelper.createConnection(trunk.getNode(),n);}
+                        catch(RuntimeException ex){joined.remove(n,this);throw ex;}
+                        bindings.put(pos,new Bound(n,link));changed(n);boundChanged=true;
+                    }
                 }
                 long c=HubControllerAdapters.units(be);
                 if(c>=0){total+=c;controller=true;if(HubControllerAdapters.wireless(be))wireless=true;}

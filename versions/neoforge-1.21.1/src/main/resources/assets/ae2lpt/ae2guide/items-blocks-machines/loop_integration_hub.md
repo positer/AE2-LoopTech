@@ -58,3 +58,15 @@ When **AE2VE** is installed on 1.21.1, a formed Loop Integration Hub can house i
 * **Celestial Starweb Controller (Starweb T2)**: Must pair with a **Starweb Controller** owned by the same player and optionally shares up to 8 **ME Pattern Assemblies** and **Dimensional Modules**.
 
 Each physical socket is assigned exclusively to the nearest eligible controller inside the hub, active or unloaded external bindings are not stolen, and chunk self-loading is clamped to the hub's own chunks.
+
+## AE2MM (Applied:MoreMachines) Multiblocks (1.21.1)
+
+When **AE2MM** (`ae2mm` 1.7) is installed on 1.21.1, a formed Loop Integration Hub can house all five AE2MM multiblocks without building their external blueprints:
+
+* **AE Universal Factory**: Pairs up to 2 factory controllers (one primary, one upgrade controller; odd leftovers form a single-controller factory), attaches up to 22 pattern assemblies, and exclusively assigns compatible upgrade blocks inside the hub.
+* **AE Reactor**: Active when `bigreactors` is loaded; pairs up to 2 reactor controllers and attaches up to 2 reactor pattern assemblies.
+* **AE Energy Hub**: Uses a display screen selected for Energy Hub (plus an optional spare display as the upgrade screen) for an unlocked owner without stealing external claims.
+* **AE Immersive Tower**: Uses a display screen selected for Immersive Tower as controller and up to 5 spare/assigned displays as pattern assemblies.
+* **AE Mystic Projection Platform**: Active when `occultism` is loaded; uses a display screen selected for Mystic Projection as controller, a spare/assigned display for ritual supplies, and up to 3 spare/assigned displays as pattern assemblies.
+
+Selecting a structure tab on an unbound display screen inside a formed hub forms that multiblock immediately. All AE2MM chunk self-loading tickets stay within the hub's own chunks.

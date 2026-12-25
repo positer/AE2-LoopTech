@@ -1,5 +1,23 @@
 # Changelog
 
+## 0.1.11
+
+### English
+
+- Added AE2MM (`Applied:MoreMachines`, `ae2mm` 1.7) compatibility on Minecraft 1.21.1: `ae2mm:ae_reactors_fuelrod` accepts Loop Processors, the Loop Integration Hub forces all five multiblocks without external blueprints (AE Universal Factory, AE Reactor when `bigreactors` is loaded, AE Energy Hub, AE Immersive Tower, and AE Mystic Projection Platform when `occultism` is loaded) with exclusive upgrade/display assignment and chunk leases clamped strictly to the hub footprint, and the Loop Pattern Provider Provider binds all four pattern-slot controllers directly while hiding paired pattern assemblies when **Hide members** is enabled (both inside the hub and for native multiblocks).
+- Fixed Mekanism add-on broadcasting across both generations (`mekenergistics`, vanilla Mekanism with ME upgrades, and `mekanismae`): patterns placed once in a Loop Pattern Provider Provider channel now dispatch in parallel to empty-slot members via scoped temporary borrowing (excluding `OUTPUT_INTERFACE` mode machines) without requiring duplicate patterns inside bound machines.
+- Hardened Loop Integration Hub topology on both generations: filtered cross-block delegated `IActionHost` nodes in `HubNetwork.member()` and switched `Pool.refresh()` to two-phase edge deduplication (`claimed` plus existing-connection checks), preventing duplicate `GridHelper.createConnection` crashes (such as AE2MM Energy Hub upgrade screens).
+- Optimized Loop Pattern Provider Provider and Loop Integration Hub hot paths across the full compatibility matrix: added O(1) direct bound-member resolution (`resolveBoundProviders`) avoiding full-grid scans during `pushPattern`, `isBusy`, `updatePatterns`, and heartbeat checks; cached reflective lookups (`ClassValue`, dimension keys, block IDs, and AE2MM upgrade helpers); deferred dispatch-cursor `saveChanges()` once per server tick; skipped redundant direct pushes to empty Mekanism add-on caches; reused cached `AEProcessingPattern` references inside AE2MM dispatch scopes; added per-tick sorted assembler snapshots and equal-speed-band round-robin dispatch in `HubCrafting`; avoided full-grid scans in `Ae2mmApi.resolveActiveHost()`, replaced `hub.members().contains(...)` scans with O(1) checks in `HubOmniSequence` and `HubDataEnergistics`, and prevented stale `displaysToHub` references and phantom `ENERGY_HUB` mounts on failed claims in `HubAe2mmStructures`.
+- Updated `README.md` with CurseForge description corrections and complete bilingual documentation covering Loop Pattern Provider Provider, Loop Integration Hub, Loop Wireless Bridge Core, AE2 Crystal Science, Lithium/Radium compatibility, `0.1.10-fix1` factory fixes, and corrected Omnidirectional Connector wireless-factory mounting faces.
+
+### 简体中文
+
+- Minecraft 1.21.1 新增 AE2MM（`Applied:MoreMachines`，`ae2mm` 1.7）兼容：`ae2mm:ae_reactors_fuelrod` 自动接受循环处理器；循环集成中枢免蓝图强制成型全部五座多方块（AE 通用工厂、装有 `bigreactors` 时的 AE 反应堆、AE 能源中枢、AE 沉浸塔、装有 `occultism` 时的 AE 神秘投影平台），升级与显示屏独占分配且自加载票据严格收敛至中枢占地；循环样板供应器供应器直接绑定四类置样板槽控制器，并在开启 **隐藏成员** 时一并隐藏其归属的样板总成（同时覆盖中枢内与原生多方块）。
+- 修复双代 Mekanism 附属广播兼容（`mekenergistics`、装 ME 升级卡的原版 Mekanism、`mekanismae`）：只需在循环样板供应器供应器频道内统一放置样板即可通过作用域临时借用向空槽成员并行分发任务（自动排除 `OUTPUT_INTERFACE` 模式机器），无须往被接管机器内重复放置相同样板。
+- 加固双代循环集成中枢拓扑：`HubNetwork.member()` 过滤跨方块委托的 `IActionHost` 节点，`Pool.refresh()` 改为两阶段建边去重（`claimed` 集合加既有连接检测），杜绝重复 `GridHelper.createConnection` 引发的崩溃（例如 AE2MM 能源中枢副屏）。
+- 优化全兼容性矩阵下的循环样板供应器供应器与循环集成中枢热路径：新增 O(1) 绑定成员直查（`resolveBoundProviders`），避免 `pushPattern`、`isBusy`、`updatePatterns` 与心跳检查触发全网扫描；补齐反射、维度键、方块 ID 与 AE2MM 升级校验方法缓存；将派单游标 `saveChanges()` 合并为每 tick 一次；空槽 Mekanism 附属跳过必然失败的直推直入借用路径；AE2MM 派单作用域直接复用已解码的 `AEProcessingPattern`；`HubCrafting` 新增同 tick 排序装配机快照与同速区间轮询；消除 `Ae2mmApi.resolveActiveHost()` 全网遍历，将 `HubOmniSequence` 与 `HubDataEnergistics` 的 `hub.members().contains(...)` 改为 O(1) 检查，并修复 `HubAe2mmStructures` 卸块引用残留与能源中枢认领失败幽灵挂载。
+- 对照 CurseForge 描述纠错并补全双语 `README.md`，补齐循环样板供应器供应器、循环集成中枢、循环无线桥接核心、AE2 水晶科技、Lithium/Radium 自动兼容、`0.1.10-fix1` 工厂修复以及全向连接器无线工厂贴面说明。
+
 ## 0.1.10-fix1
 
 ### English

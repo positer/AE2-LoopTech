@@ -40,7 +40,7 @@ public final class HubCrafting {
                     ICraftingProvider.requestUpdate(grid.getMainNode());
             }
             public void formed(ServerLevel l,HubStructure h){refresh(l,h);}
-            public void removed(ServerLevel l,HubStructure h,boolean unloading){remoteMachines.remove(h); if(!unloading)refresh(l,h);}
+            public void removed(ServerLevel l,HubStructure h,boolean unloading){remoteMachines.remove(h); tickPlans.remove(h); dispatchCursors.remove(h); if(!unloading)refresh(l,h);}
         });
     }
     private static final ThreadLocal<BlockPos> SENDER = new ThreadLocal<>();
@@ -167,8 +167,14 @@ public final class HubCrafting {
         locks.ae2lightoptimizer$onStackReturnedToNetwork(pattern.getPrimaryOutput());
         donor.saveChanges();
     }
+    private static final ClassValue<Boolean> EXTENDED_ASSEMBLER = new ClassValue<>() {
+        @Override
+        protected Boolean computeValue(Class<?> type) {
+            return type.getName().equals("com.glodblock.github.extendedae.common.tileentities.TileExMolecularAssembler");
+        }
+    };
     private static boolean extended(BlockEntity be) {
-        return be.getClass().getName().equals("com.glodblock.github.extendedae.common.tileentities.TileExMolecularAssembler");
+        return EXTENDED_ASSEMBLER.get(be.getClass());
     }
     /** Native progress units/tick in the pinned AE2 and ExtendedAE branches. */
     static int speed(BlockEntity be) {
@@ -183,10 +189,34 @@ public final class HubCrafting {
     private static MatrixPush matrixPush=(l,h,p,i)->false;
     public static void matrixAdapter(MatrixSpeed speed,MatrixPush push) {matrixSpeed=Objects.requireNonNull(speed);matrixPush=Objects.requireNonNull(push);}
     private static final Map<HubStructure,List<BlockPos>> remoteMachines=new IdentityHashMap<>();
+    private static final Map<HubStructure,TickPlan> tickPlans=new IdentityHashMap<>();
+    private static final Map<HubStructure,Integer> dispatchCursors=new IdentityHashMap<>();
+    private record StaticTarget(BlockPos pos,int speed,boolean selfAssembler) {}
+    private record TickPlan(long gameTime,List<StaticTarget> targets) {}
     private static List<BlockPos> machines(ServerLevel l,HubStructure h) {
         return remoteMachines.computeIfAbsent(h,k->k.members().stream().filter(pos->{
             var be=l.getBlockEntity(pos);return be instanceof MolecularAssemblerBlockEntity || be!=null && extended(be) || be instanceof PatternProviderLogicHost pp && pp.getLogic() instanceof HubSelfAssembler;
         }).toList());
+    }
+    private static List<StaticTarget> staticTargets(ServerLevel level,HubStructure hub) {
+        long now=level.getGameTime();
+        var cached=tickPlans.get(hub);
+        if(cached!=null && cached.gameTime==now) return cached.targets;
+        var built=new ArrayList<StaticTarget>();
+        for(var pos:machines(level,hub)) {
+            if(!level.hasChunkAt(pos)) continue;
+            var be=level.getBlockEntity(pos);
+            if(be==null || be.isRemoved() || be instanceof IPowerChannelState power && !power.isActive()) continue;
+            if(be instanceof PatternProviderLogicHost self && self.getLogic() instanceof HubSelfAssembler batch) {
+                built.add(new StaticTarget(pos,1_000_000+Math.clamp(batch.ae2lpt$batchCapacity(),0,1_000_000),true));
+            } else {
+                built.add(new StaticTarget(pos,speed(be),false));
+            }
+        }
+        built.sort(Comparator.comparingInt(StaticTarget::speed).reversed());
+        var immutable=List.copyOf(built);
+        tickPlans.put(hub,new TickPlan(now,immutable));
+        return immutable;
     }
     private record Target(ICraftingMachine machine,Direction side,int speed) {}
     private static KeyCounter[] copyInputs(KeyCounter[] src) {
@@ -206,53 +236,72 @@ public final class HubCrafting {
         // Rippers execute atomically inside the existing CPU chain. Never push the same job a second time.
         if(from instanceof CraftingRipperBlockEntity) return null;
         var level=(ServerLevel)from.getLevel();
+        boolean allowMatrixLockFree = logic.getConfigManager().getSetting(appeng.api.config.Settings.LOCK_CRAFTING_MODE)!=LockCraftingMode.LOCK_UNTIL_RESULT;
         var candidates=new ArrayList<Target>();
-        var positions=new LinkedHashSet<>(machines(level,hub));
-        for(var side:Direction.values()){var adjacent=from.getBlockPos().relative(side);if(hub.contains(adjacent))positions.add(adjacent);}
-        for(var pos:positions) {
-            var be=level.getBlockEntity(pos);
+        for(var st:staticTargets(level,hub)) {
+            if(!level.hasChunkAt(st.pos)) continue;
+            var be=level.getBlockEntity(st.pos);
             if(be==null || be.isRemoved() || be instanceof IPowerChannelState power && !power.isActive()) continue;
-            if(be instanceof PatternProviderLogicHost self && self.getLogic() instanceof HubSelfAssembler batch
-                    && !self.getLogic().isBusy() && self.getLogic().getCraftingLockedReason()==LockCraftingMode.NONE
-                    && logic.getConfigManager().getSetting(appeng.api.config.Settings.LOCK_CRAFTING_MODE)!=LockCraftingMode.LOCK_UNTIL_RESULT) {
-                // AE2CS accepts an arbitrary native crafting recipe. It consumes actual energy, enqueues
-                // its actual output incl. remainders, and enforces native batch/capacity on pushPattern.
-                var engine=self.getLogic();
-                var machine=new ICraftingMachine(){
-                    public boolean acceptsPlans(){return true;}
-                    public appeng.api.implementations.blockentities.PatternContainerGroup getCraftingMachineInfo(){return self.getTerminalGroup();}
-                    public boolean pushPattern(IPatternDetails p,KeyCounter[] in,Direction unused){return engine.pushPattern(p,in);}
-                };
-                candidates.add(new Target(machine,Direction.UP,1_000_000+Math.clamp(batch.ae2lpt$batchCapacity(),0,1_000_000)));
+            if(st.selfAssembler) {
+                if(allowMatrixLockFree && be instanceof PatternProviderLogicHost self && self.getLogic() instanceof HubSelfAssembler
+                        && !self.getLogic().isBusy() && self.getLogic().getCraftingLockedReason()==LockCraftingMode.NONE) {
+                    var engine=self.getLogic();
+                    var machine=new ICraftingMachine(){
+                        public boolean acceptsPlans(){return true;}
+                        public appeng.api.implementations.blockentities.PatternContainerGroup getCraftingMachineInfo(){return self.getTerminalGroup();}
+                        public boolean pushPattern(IPatternDetails p,KeyCounter[] in,Direction unused){return engine.pushPattern(p,in);}
+                    };
+                    candidates.add(new Target(machine,Direction.UP,st.speed));
+                }
                 continue;
             }
-            boolean routed=be instanceof MolecularAssemblerBlockEntity || extended(be);
             for(var side:Direction.values()) {
-                // Third-party machines without a known remote-return contract may only receive from an
-                // actually adjacent provider. Never send ingredients into a machine with no return path.
-                if(!routed && !pos.relative(side).equals(from.getBlockPos())) continue;
-                var machine=ICraftingMachine.of(level,pos,side);
-                if(machine!=null && machine.acceptsPlans()) { candidates.add(new Target(machine,side,speed(be)));break;}
+                var machine=ICraftingMachine.of(level,st.pos,side);
+                if(machine!=null && machine.acceptsPlans()) { candidates.add(new Target(machine,side,st.speed));break;}
             }
         }
-        if(logic.getConfigManager().getSetting(appeng.api.config.Settings.LOCK_CRAFTING_MODE)!=LockCraftingMode.LOCK_UNTIL_RESULT) {
+        // Adjacent third-party machines without a known remote-return contract may only receive directly.
+        for(var side:Direction.values()) {
+            var adjacent=from.getBlockPos().relative(side);
+            if(!hub.contains(adjacent) || !level.hasChunkAt(adjacent)) continue;
+            var be=level.getBlockEntity(adjacent);
+            if(be==null || be.isRemoved() || be instanceof MolecularAssemblerBlockEntity || extended(be)
+                    || be instanceof PatternProviderLogicHost pp && pp.getLogic() instanceof HubSelfAssembler
+                    || be instanceof IPowerChannelState power && !power.isActive()) continue;
+            var machine=ICraftingMachine.of(level,adjacent,side.getOpposite());
+            if(machine!=null && machine.acceptsPlans()) candidates.add(new Target(machine,side.getOpposite(),speed(be)));
+        }
+        if(allowMatrixLockFree) {
             // Matrix outputs go to its own AE2 return service rather than the sending provider.
             int rate=matrixSpeed.get(level,hub);
             if(rate>0)candidates.add(new Target(null,null,rate));
         }
-        candidates.sort(Comparator.comparingInt(Target::speed).reversed()); // stable for ties
+        if(candidates.size()>1) candidates.sort(Comparator.comparingInt(Target::speed).reversed()); // stable for ties
+        int startCursor = dispatchCursors.getOrDefault(hub, 0);
         var previous=SENDER.get();
         SENDER.set(from.getBlockPos());
         try {
-            for(var target:candidates) {
-                // A rejecting third-party capability must not alter the CPU's retry vector.
-                var attempt=copyInputs(inputs);
-                boolean accepted=target.machine==null ? matrixPush.run(level,hub,pattern,attempt) :
-                    target.machine.pushPattern(pattern,attempt,target.side);
-                if(!accepted)continue;
-                for(int i=0;i<inputs.length;i++){inputs[i].clear();inputs[i].addAll(attempt[i]);}
-                ((PatternProviderLogicInvoker)(Object)logic).ae2lightoptimizer$onPushPatternSuccess(pattern);
-                return true;
+            int n=candidates.size();
+            for(int lo=0;lo<n;) {
+                int bandSpeed=candidates.get(lo).speed;
+                int hi=lo+1;
+                while(hi<n && candidates.get(hi).speed==bandSpeed) hi++;
+                int span=hi-lo;
+                int offset=span>1?Math.floorMod(startCursor,span):0;
+                for(int k=0;k<span;k++) {
+                    int idx=lo+(offset+k)%span;
+                    var target=candidates.get(idx);
+                    // A rejecting third-party capability must not alter the CPU's retry vector.
+                    var attempt=copyInputs(inputs);
+                    boolean accepted=target.machine==null ? matrixPush.run(level,hub,pattern,attempt) :
+                        target.machine.pushPattern(pattern,attempt,target.side);
+                    if(!accepted)continue;
+                    if(span>1) dispatchCursors.put(hub,(offset+k+1)%span);
+                    for(int i=0;i<inputs.length;i++){inputs[i].clear();inputs[i].addAll(attempt[i]);}
+                    ((PatternProviderLogicInvoker)(Object)logic).ae2lightoptimizer$onPushPatternSuccess(pattern);
+                    return true;
+                }
+                lo=hi;
             }
         } finally { if(previous==null) SENDER.remove();else SENDER.set(previous); }
         return false;

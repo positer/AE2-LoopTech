@@ -11,8 +11,13 @@ import net.minecraft.world.level.block.entity.BlockEntity;
 public final class HubControllerAdapters {
     private HubControllerAdapters(){}
 
+    private static final java.util.concurrent.ConcurrentHashMap<net.minecraft.world.level.block.Block, String> BLOCK_IDS =
+            new java.util.concurrent.ConcurrentHashMap<>();
+
     private static String id(Object o){
-        return o instanceof BlockEntity be?BuiltInRegistries.BLOCK.getKey(be.getBlockState().getBlock()).toString():"";
+        if(!(o instanceof BlockEntity be)) return "";
+        return BLOCK_IDS.computeIfAbsent(be.getBlockState().getBlock(),
+                block -> BuiltInRegistries.BLOCK.getKey(block).toString());
     }
     private record Api(Method config,Method wireless){}
     private static final ClassValue<Api> API=new ClassValue<>(){

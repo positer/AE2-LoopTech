@@ -82,8 +82,12 @@ class BroadcastFamilyTest {
         assertTrue(DEDICATED.allowsBorrow());
         assertTrue(EMBEDDED.allowsBorrow());
         assertTrue(ADVANCED.allowsBorrow());
-        assertFalse(REGISTERED.allowsBorrow());
+        assertTrue(REGISTERED.allowsBorrow());
         assertFalse(UNKNOWN.allowsBorrow());
+        assertEquals(DEDICATED, provider("com.appliedmoremachines.FactoryControllerBlockEntity"));
+        assertEquals(DEDICATED, provider("com.appliedmoremachines.ReactorControllerBlockEntity"));
+        assertEquals(DEDICATED, provider("com.appliedmoremachines.factory.FactoryCraftingProvider"));
+        assertEquals(DEDICATED, provider("com.appliedmoremachines.reactor.ReactorCraftingProvider"));
         assertEquals(ADVANCED, provider("net.pedroksl.advanced_ae.common.entities.SmallAdvPatternProviderEntity"));
         assertEquals(FACTORY, provider("com.example.ae2lightoptimizer.factory.FactoryBlockEntity"));
         assertEquals(ASSEMBLER, provider("com.glodblock.github.extendedae.common.tileentities.matrix.TileAssemblerMatrixPattern"));

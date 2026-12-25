@@ -91,9 +91,11 @@ public final class HubOmniSequence {
 
     public static boolean inHub(BlockEntity block) {
         if (!(block.getLevel() instanceof ServerLevel level) || block.isRemoved()) return false;
-        var hub = HubStructures.find(level, block.getBlockPos());
-        return hub != null && hub.members().contains(block.getBlockPos())
-                && level.getBlockEntity(block.getBlockPos()) == block;
+        var pos = block.getBlockPos();
+        var hub = HubStructures.find(level, pos);
+        return hub != null && hub.contains(pos)
+                && !(level.getBlockState(pos).getBlock() instanceof com.example.ae2lightoptimizer.hub.HubBlock)
+                && level.getBlockEntity(pos) == block;
     }
 
     public static boolean ownsBlueprint(BlockEntity controller) {
@@ -113,14 +115,12 @@ public final class HubOmniSequence {
         if (!hasComputationController(world, pos)) return null;
         var level = (ServerLevel) world;
         var hub = HubStructures.find(level, pos);
-        int owners = 0;
-        var found = new HashSet<String>();
-        for (var member : hub.members()) {
-            String role = role(level, member);
-            if (role.equals(COMPUTATION)) owners++;
-            if (COMPUTATION_CORES.contains(role)) found.add(role);
+        int owners = HubOmniExtras.positions(level, hub, COMPUTATION).size();
+        int found = 0;
+        for (String coreRole : COMPUTATION_CORES) {
+            if (!HubOmniExtras.positions(level, hub, coreRole).isEmpty()) found++;
         }
-        int missing = COMPUTATION_CORES.size() - found.size();
+        int missing = COMPUTATION_CORES.size() - found;
         int conflicts = Math.max(0, owners - 1);
         int total = COMPUTATION_CORES.size() + 1;
         boolean formed = missing == 0 && conflicts == 0;
@@ -190,7 +190,9 @@ public final class HubOmniSequence {
         if (api == null || !(world instanceof ServerLevel level) || nativePositions.size() <= api.controllerIndex) return null;
         var pos = nativePositions.get(api.controllerIndex);
         var hub = HubStructures.find(level, pos);
-        if (hub == null || !hub.members().contains(pos) || !role(level, pos).equals(WELL + "controller")) return null;
+        if (hub == null || !hub.contains(pos)
+                || level.getBlockState(pos).getBlock() instanceof com.example.ae2lightoptimizer.hub.HubBlock
+                || !role(level, pos).equals(WELL + "controller")) return null;
         var well = stations(level, hub);
         int total = REQUIRED.size() + 1;
         int defeated = Math.min(total, well.missing + well.conflicts);
