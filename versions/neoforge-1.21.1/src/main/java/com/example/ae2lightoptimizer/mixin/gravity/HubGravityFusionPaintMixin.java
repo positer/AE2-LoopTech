@@ -40,6 +40,13 @@ abstract class HubGravityFusionPaintMixin {
         if (!corner.equals(controller)) original.call(level, corner, formed);
     }
 
+    @WrapOperation(method = "checkChamber", at = @At(value = "INVOKE",
+            target = "Lcom/lumina/ae2_gvt/structure/FusionStructure;resetOldFrames(Lnet/minecraft/world/level/Level;Lnet/minecraft/core/BlockPos;)V"), require = 0)
+    private void ae2lpt$resetNativeChamberFrames(Level level, BlockPos corner, Operation<Void> original,
+            ServerLevel world, BlockPos controller, BlockState state) {
+        if (!corner.equals(controller)) original.call(level, corner);
+    }
+
     @WrapOperation(method = "unformOnRemoval", at = @At(value = "INVOKE",
             target = "Lcom/lumina/ae2_gvt/structure/FusionStructure;setFormed(Lnet/minecraft/world/level/Level;Lnet/minecraft/core/BlockPos;Z)V"), require = 0)
     private static void ae2lpt$clearNativeChamber(Level level, BlockPos corner, boolean formed, Operation<Void> original,

@@ -49,6 +49,16 @@ class VirtualLayoutTest {
         assertEquals(List.of(inner),group(result,outer));
     }
 
+    @Test void replacementControllerNeverBorrowsANearbyWeb() {
+        Part inner = at(WEB, 3), outer = at(CELESTIAL, 5), assembly = at(ASSEMBLY, 8);
+        assertEquals(List.of(assembly), group(VirtualLayout.assign(List.of(outer, assembly), true), outer));
+        var result = VirtualLayout.assign(List.of(outer, inner, assembly), true);
+        assertEquals(2, result.size());
+        assertEquals(List.of(assembly), group(result, outer));
+        assertTrue(group(result, inner).isEmpty());
+        assertTrue(VirtualLayout.assign(List.of(outer, assembly), false).isEmpty());
+    }
+
     @Test void celestialSharesEightSlotsAndDoesNotUsePowerCores() {
         var tier2 = at(CELESTIAL,1);
         var parts = new ArrayList<>(List.of(at(WEB,0),tier2,at(ASCENSION,2)));

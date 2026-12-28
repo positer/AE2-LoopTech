@@ -10,7 +10,12 @@ import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
 @Pseudo
-@Mixin(targets = "cn.dancingsnow.neoecoae.multiblock.calculator.NEClusterCalculator", remap = false)
+@Mixin(targets = {
+        "cn.dancingsnow.neoecoae.multiblock.calculator.NEFootprintCalculator",
+        "cn.dancingsnow.neoecoae.multiblock.calculator.NEClusterCalculator",
+        "cn.dancingsnow.neoecoae.multiblock.calculator.NEIntegratedWorkingStationClusterCalculator",
+        "cn.dancingsnow.neoecoae.multiblock.calculator.NEIntegratedWorkingStationControllerCalculator"
+}, remap = false)
 abstract class HubNeoEcoCalculatorMixin {
     @Inject(method = "calculateMultiblock", at = @At("HEAD"), cancellable = true, require = 0)
     private void ae2lpt$skipManagedCalculation(ServerLevel level, BlockPos pos, CallbackInfo ci) {
@@ -19,7 +24,7 @@ abstract class HubNeoEcoCalculatorMixin {
         }
     }
 
-    @Inject(method = "updateMultiblockAfterNeighborUpdate", at = @At("HEAD"), cancellable = true, require = 0)
+    @Inject(method = "updateMultiblockAfterNeighborChange", at = @At("HEAD"), cancellable = true, require = 0)
     private void ae2lpt$skipManagedNeighborUpdate(ServerLevel level, BlockPos pos, BlockPos changedPos, CallbackInfo ci) {
         if (HubNeoEcoMultiblock.ownsTarget(this)) {
             ci.cancel();

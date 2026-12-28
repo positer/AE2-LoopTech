@@ -54,7 +54,9 @@ public final class HubUselessFurnace implements HubStructures.Listener {
         try {
             var adapter = new HubUselessFurnace(new Abi());
             instance = adapter;
-            HubStructures.acceptAdditional(adapter::acceptsMember);
+            HubStructures.acceptAdditional((level, pos, be) ->
+                    com.example.ae2lightoptimizer.config.LoopTechRuntimeConfig.hubBypass().allows("useless_mod")
+                            && adapter.acceptsMember(level, pos, be));
             HubStructures.listen(adapter);
         } catch (ReflectiveOperationException | LinkageError ex) {
             LOG.warn("UselessMod omniversal furnace ABI unavailable; hub furnace adapter disabled.", ex);
@@ -71,11 +73,13 @@ public final class HubUselessFurnace implements HubStructures.Listener {
 
     @Override
     public void formed(ServerLevel level, HubStructure hub) {
+        if (!com.example.ae2lightoptimizer.config.LoopTechRuntimeConfig.hubBypass().allows("useless_mod")) return;
         evaluateAndBind(level, hub);
     }
 
     @Override
     public void tick(ServerLevel level, HubStructure hub) {
+        if (!com.example.ae2lightoptimizer.config.LoopTechRuntimeConfig.hubBypass().allows("useless_mod")) return;
         if (Math.floorMod(level.getGameTime() + hub.anchor().asLong(), 20) != 0) return;
         var existing = byHub.get(hub);
         if (existing != null) {
@@ -274,7 +278,7 @@ public final class HubUselessFurnace implements HubStructures.Listener {
             LOG.error("Native furnace validation delegate failed at {}", corePos, ex);
             return null;
         } finally {
-            IN_NATIVE_CHECK.set(Boolean.FALSE);
+            IN_NATIVE_CHECK.remove();
         }
 
         if (!s.isLeaseIntact(lease)) {

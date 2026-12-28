@@ -9,6 +9,7 @@ import com.example.ae2loprobe.RuntimeRipperProbe;
 import com.example.ae2loprobe.NativeContinuationAssertions;
 import com.example.ae2loprobe.ExactComponentFixture;
 import com.example.ae2loprobe.ToolComponentFixture;
+import com.example.ae2loprobe.PackAcceptanceFixture;
 import net.minecraft.world.level.Level;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
@@ -27,6 +28,7 @@ public abstract class RipperExecutionObserver {
         NativeContinuationAssertions.before(energy, inventory, job, level);
         ExactComponentFixture.beforeRipper(grid, energy, job, level);
         ToolComponentFixture.beforeRipper(grid, energy, job, level);
+        PackAcceptanceFixture.beforeRipper(grid, energy, job, level);
     }
 
     @Inject(method = "execute", at = @At("RETURN"), require = 1)
@@ -37,5 +39,6 @@ public abstract class RipperExecutionObserver {
         NativeContinuationAssertions.after(energy, inventory, job, level, callback.getReturnValue());
         ExactComponentFixture.afterRipper(grid, energy, inventory, job, level, callback.getReturnValue());
         ToolComponentFixture.afterRipper(grid, energy, inventory, job, level, callback.getReturnValue());
+        PackAcceptanceFixture.afterRipper(grid, energy, inventory, job, level, callback.getReturnValue());
     }
 }

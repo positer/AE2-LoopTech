@@ -4,6 +4,19 @@ import net.minecraft.network.chat.Component;
 
 /** Localize on the receiving client, so each player uses their own language. */
 public final class FactoryMessages {
+    public static boolean isError(String message) {
+        if (message == null || message.isEmpty()) return false;
+        if (message.startsWith("Line ")) return true;
+        return switch (message) {
+            case "Provider unavailable", "Encode a recipe first", "Invalid recipe",
+                 "Provider is full", "Provider rejected pattern",
+                 "Insert a Loop Factory Pattern",
+                 "This terminal accepts recipe-free patterns only",
+                 "Unbound" -> true;
+            default -> false;
+        };
+    }
+
     public static Component status(String message) {
         if(message.isEmpty())return Component.empty();
         if (message.startsWith("Saved warning ")) {
@@ -118,6 +131,20 @@ public final class FactoryMessages {
         if(message.equals("Duration overflows 64-bit ticks"))return Component.translatable("gui.ae2lpt.factory.error.time_overflow");
         if(message.equals("Expected indented block"))return Component.translatable("gui.ae2lpt.factory.error.indent_missing");
         if(message.equals("Expected positive 64-bit integer"))return Component.translatable("gui.ae2lpt.factory.error.positive_integer");
+        if(message.equals("channel cannot nest"))return Component.translatable("gui.ae2lpt.factory.error.channel_nest");
+        if(message.equals("Unknown face: <empty>"))return Component.translatable("gui.ae2lpt.factory.error.unknown_face_empty");
+        if(message.equals("Expected touch/hit tag [on face] [using item in container] [holding key&key]"))return Component.translatable("gui.ae2lpt.factory.error.interact_syntax");
+        if(message.startsWith("Invalid held key: "))return Component.translatable("gui.ae2lpt.factory.error.invalid_held_key",message.substring(18));
+        if(message.startsWith("Item tag selector must be written as #namespace:path: "))return Component.translatable("gui.ae2lpt.factory.error.item_tag_format",message.substring(54));
+        if(message.equals("P and O require a recipe with at least one material and one output"))return Component.translatable("gui.ae2lpt.factory.error.parameter_empty_recipe");
+        if(message.equals("P and O require a recipe-bound pattern"))return Component.translatable("gui.ae2lpt.factory.error.parameter_unbound");
+        if(message.equals("Recipe parameter requires assigned materials"))return Component.translatable("gui.ae2lpt.factory.error.parameter_no_materials");
+        if(message.equals("using requires an item ID or a recipe reference"))return Component.translatable("gui.ae2lpt.factory.error.using_syntax");
+        if(message.startsWith("Invalid machine tag expression: "))return Component.translatable("gui.ae2lpt.factory.error.invalid_tag_expr",message.substring(32));
+        if(message.equals("Missing machine tag"))return Component.translatable("gui.ae2lpt.factory.error.missing_tag");
+        if(message.equals("Invalid saved factory tag"))return Component.translatable("gui.ae2lpt.factory.error.invalid_saved_tag");
+        if(message.startsWith("SFM quoted labels cannot contain &: "))return Component.translatable("gui.ae2lpt.factory.error.sfm_quoted_amp",message.substring(36));
+        if(message.startsWith("SFM route destinations must be a single machine tag: "))return Component.translatable("gui.ae2lpt.factory.error.sfm_single_dest",message.substring(53));
         return Component.literal(message);
     }
     private FactoryMessages(){}

@@ -50,6 +50,7 @@ public final class HubAddons implements HubStructures.Listener {
     private Mounted at(ServerLevel l,HubStructure h) {var m=worlds.get(l);return m==null?null:m.get(h.anchor());}
 
     @Override public void formed(ServerLevel l,HubStructure h) {
+        if(!com.example.ae2lightoptimizer.config.LoopTechRuntimeConfig.hubBypass().allows("extendedae")) return;
         List<BlockEntity> tiles=new ArrayList<>(), workers=new ArrayList<>();
         for(var pos:h.members()) {
             var tile=l.getBlockEntity(pos);
@@ -95,6 +96,7 @@ public final class HubAddons implements HubStructures.Listener {
                 && tile instanceof IGridTickable);
     }
     @Override public void tick(ServerLevel l,HubStructure h) {
+        if(!com.example.ae2lightoptimizer.config.LoopTechRuntimeConfig.hubBypass().allows("extendedae")) return;
         // Late native onReady/disconnect may destroy the synthetic geometry once. Reattach
         // only a previously mounted hub after the geometry rescan, never take a foreign cluster.
         if (Math.floorMod(l.getServer().getTickCount(),20)!=0)return;

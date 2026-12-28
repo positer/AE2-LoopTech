@@ -58,6 +58,7 @@ public final class HubOmniSequence {
         try {
             api = Api.load();
             HubStructures.acceptAdditional((level, pos, entity) -> {
+                if (!com.example.ae2lightoptimizer.config.LoopTechRuntimeConfig.hubBypass().allows(MOD)) return false;
                 String role = role(level, pos);
                 return COMPONENTS.contains(role) || REQUIRED.contains(role)
                         || SERVICES.contains(role) && entity != null;
@@ -78,7 +79,9 @@ public final class HubOmniSequence {
         }
         try {
             molecularApi = MolecularApi.load();
-            HubStructures.acceptAdditional((level, pos, entity) -> MOLECULAR_COMPONENTS.contains(role(level, pos)));
+            HubStructures.acceptAdditional((level, pos, entity) ->
+                    com.example.ae2lightoptimizer.config.LoopTechRuntimeConfig.hubBypass().allows(MOD)
+                            && MOLECULAR_COMPONENTS.contains(role(level, pos)));
         } catch (ReflectiveOperationException | LinkageError incompatible) {
             LoggerFactory.getLogger(HubOmniSequence.class).warn("OmniSequence molecular crystal API unavailable", incompatible);
         }
@@ -90,6 +93,7 @@ public final class HubOmniSequence {
     }
 
     public static boolean inHub(BlockEntity block) {
+        if (!com.example.ae2lightoptimizer.config.LoopTechRuntimeConfig.hubBypass().allows(MOD)) return false;
         if (!(block.getLevel() instanceof ServerLevel level) || block.isRemoved()) return false;
         var pos = block.getBlockPos();
         var hub = HubStructures.find(level, pos);
@@ -133,6 +137,7 @@ public final class HubOmniSequence {
     }
 
     public static Object molecularLayout(Level world, BlockPos pos) {
+        if (!com.example.ae2lightoptimizer.config.LoopTechRuntimeConfig.hubBypass().allows(MOD)) return null;
         if (molecularApi == null || !(world instanceof ServerLevel level)) return null;
         var hub = HubStructures.find(level, pos);
         if (hub == null || !role(level, pos).equals(MOLECULAR)) return null;
@@ -187,6 +192,7 @@ public final class HubOmniSequence {
     }
 
     public static Object inspect(Level world, List<BlockPos> nativePositions) {
+        if (!com.example.ae2lightoptimizer.config.LoopTechRuntimeConfig.hubBypass().allows(MOD)) return null;
         if (api == null || !(world instanceof ServerLevel level) || nativePositions.size() <= api.controllerIndex) return null;
         var pos = nativePositions.get(api.controllerIndex);
         var hub = HubStructures.find(level, pos);

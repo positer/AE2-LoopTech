@@ -49,6 +49,9 @@ public final class Ae2GlobalCraftingOptimizer {
         }
 
         try {
+            var knifePlan = RipperKnifePlanner.plan(grid, networkInventory, calculation, requestedKey,
+                    requestedAmount, simulate, missingSink, simulationSink);
+            if (knifePlan.handled()) return knifePlan;
             boolean optimizerOnline = !grid.getActiveMachines(
                     SupercomputingCraftingOptimizerInterfaceBlockEntity.class).isEmpty();
             boolean ringTerminalOnline = !grid.getActiveMachines(
@@ -60,7 +63,7 @@ public final class Ae2GlobalCraftingOptimizer {
             long adapterStarted = System.nanoTime();
             GraphAdapter adapter = collectReachableGraph(grid, networkInventory, requestedKey);
             phaseAdapterNanos = System.nanoTime() - adapterStarted;
-            if (adapter.patterns().isEmpty()) {
+            if (adapter == null || adapter.patterns().isEmpty()) {
                 return OptimizationAttempt.notHandled();
             }
 
@@ -141,6 +144,7 @@ public final class Ae2GlobalCraftingOptimizer {
         }
     }
 
+    @Nullable
     private static GraphAdapter collectReachableGraph(
             IGrid grid, NetworkCraftingSimulationState networkInventory, AEKey target) {
         Map<AEKey, String> resourceIds = new LinkedHashMap<>();
@@ -165,6 +169,7 @@ public final class Ae2GlobalCraftingOptimizer {
                 String patternId = "p" + patternIds.size();
                 PatternConversion converted = convertPattern(
                         grid, networkInventory, details, resourceIds, resources);
+                if (converted == PatternConversion.NATIVE_ONLY) return null;
                 if (converted == null) {
                     continue;
                 }
@@ -199,7 +204,7 @@ public final class Ae2GlobalCraftingOptimizer {
             IGrid grid, NetworkCraftingSimulationState networkInventory, IPatternDetails details,
             Map<AEKey, String> resourceIds, Map<String, AEKey> resources) {
         var level = grid.getPivot().getLevel();
-        if (CraftingRipperPatterns.requiresNativeExecution(details, level)) return null;
+        if (CraftingRipperPatterns.requiresNativeExecution(details, level)) return PatternConversion.NATIVE_ONLY;
         var knifeTemplates = quartzKnifeTemplates(details, level);
         if (!knifeTemplates.isEmpty()) {
             var actualKnives = new LinkedHashSet<AEKey>();
@@ -210,7 +215,7 @@ public final class Ae2GlobalCraftingOptimizer {
             }
             // Native selection can choose a component-bearing knife absent from getPossibleInputs().
             // Decline before reading any remainder; the final submitted plan is classified from usedItems.
-            if (CraftingRipperPatterns.requiresNativeExecution(details, actualKnives, level)) return null;
+            if (CraftingRipperPatterns.requiresNativeExecution(details, actualKnives, level)) return PatternConversion.NATIVE_ONLY;
         }
         Map<String, Long> inputs = new LinkedHashMap<>();
         Map<String, Long> outputs = new LinkedHashMap<>();
@@ -228,16 +233,36 @@ public final class Ae2GlobalCraftingOptimizer {
                 return null;
             }
             AEKey key = stack.what();
+            // The fixed graph assigns a single key per ingredient. AE2 may legitimately
+            // split the ingredient across different component variants, including keys
+            // absent from getPossibleInputs(). Never project those keys onto the icon.
+            for (var candidate : appeng.crafting.execution.CraftingCpuHelper.getValidItemTemplates(
+                    networkInventory, input, level)) {
+                if (!key.equals(candidate.key())
+                        && networkInventory.extract(candidate.key(), candidate.amount(), Actionable.SIMULATE)
+                                >= candidate.amount()) {
+                    return PatternConversion.NATIVE_ONLY;
+                }
+            }
             long amount = Math.multiplyExact(stack.amount(), input.getMultiplier());
             inputs.merge(idFor(key, resourceIds, resources), amount, Math::addExact);
             inputKeys.add(key);
 
         }
         if (!knifeTemplates.isEmpty()
-                && CraftingRipperPatterns.requiresNativeExecution(details, inputKeys, level)) return null;
+                && CraftingRipperPatterns.requiresNativeExecution(details, inputKeys, level)) return PatternConversion.NATIVE_ONLY;
         for (int index = 0; index < inputKeys.size(); index++) {
             var input = details.getInputs()[index];
-            AEKey remaining = input.getRemainingKey(inputKeys.get(index));
+            AEKey selected = inputKeys.get(index);
+            AEKey remaining = input.getRemainingKey(selected);
+            // A fixed edge cannot describe knife -> knife(damage + 1) -> ... . Merely
+            // omitting this producer would also invent shortages in downstream jobs.
+            // Let AE2 plan with the real evolving key. The ripper can still execute it.
+            if (selected instanceof appeng.api.stacks.AEItemKey tool
+                    && remaining instanceof appeng.api.stacks.AEItemKey returned
+                    && tool.getItem() == returned.getItem() && !selected.equals(remaining)) {
+                return PatternConversion.NATIVE_ONLY;
+            }
             if (remaining != null) {
                 outputs.merge(idFor(remaining, resourceIds, resources), input.getMultiplier(), Math::addExact);
             }
@@ -298,6 +323,7 @@ public final class Ae2GlobalCraftingOptimizer {
 
     private record PatternConversion(Map<String, Long> inputs, Map<String, Long> outputs,
                                      List<AEKey> inputKeys) {
+        private static final PatternConversion NATIVE_ONLY = new PatternConversion(Map.of(), Map.of(), List.of());
     }
 
     private record GraphAdapter(Map<AEKey, String> resourceIds, Map<String, AEKey> resources,

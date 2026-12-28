@@ -11,7 +11,7 @@ import com.llamalad7.mixinextras.injector.wrapoperation.*;
 @Pseudo
 @Mixin(targets="net.pedroksl.advanced_ae.common.logic.AdvCraftingCPULogic",remap=false)
 abstract class HubQuantumProviderDispatchMixin {
- @WrapOperation(method="executeCrafting",at=@At(value="INVOKE",target="Lappeng/api/networking/crafting/ICraftingProvider;pushPattern(Lappeng/api/crafting/IPatternDetails;[Lappeng/api/stacks/KeyCounter;)Z"))
+ @WrapOperation(method="executeCrafting",at=@At(value="INVOKE",target="Lappeng/api/networking/crafting/ICraftingProvider;pushPattern(Lappeng/api/crafting/IPatternDetails;[Lappeng/api/stacks/KeyCounter;)Z"),require=0)
  private boolean ae2lpt$route(ICraftingProvider provider, IPatternDetails plan, KeyCounter[] inputs, Operation<Boolean> original) {
    var routed=HubCrafting.dispatch(provider,plan,inputs);
    return routed!=null ? routed : original.call(provider,plan,inputs);

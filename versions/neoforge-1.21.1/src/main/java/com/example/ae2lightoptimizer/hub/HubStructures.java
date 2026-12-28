@@ -81,7 +81,11 @@ public final class HubStructures {
             }
             if(joined!=original)l.setBlock(p,joined,2);
         }
-        if(is(l,p,HubBlock.Kind.FRAME)) idx.frames.get(slot(p)).add(p);
+        // AE2 can deliver onReady before the chunk starts ticking. Remember the frame now:
+        // a second ready callback on entering simulation is not guaranteed. inspect() still requires
+        // the whole volume to be ticking, and unloaded() removes this entry.
+        if (original.getBlock() instanceof HubBlock frame && frame.kind == HubBlock.Kind.FRAME)
+            idx.frames.get(slot(p)).add(p);
         if(be.getBlockState().hasProperty(HubBlock.FORMED) && be.getBlockState().getValue(HubBlock.FORMED)) idx.paint.add(p);
     }
     public static void unloaded(ServerLevel l,HubBlockEntity be,boolean unloading) {
@@ -241,6 +245,18 @@ public final class HubStructures {
                 remove(l,idx,h,true);
         }
     }
+    public static void onConfigReloaded() {
+        for (var entry : List.copyOf(worlds.entrySet())) {
+            var level = entry.getKey();
+            var idx = entry.getValue();
+            if (level == null || idx == null) continue;
+            for (var h : List.copyOf(idx.formed.values())) {
+                remove(level, idx, h, false);
+            }
+            idx.retryAfter.clear();
+        }
+    }
+
     public static void levelUnloading(net.neoforged.neoforge.event.level.LevelEvent.Unload event) {
         if(!(event.getLevel() instanceof ServerLevel l)) return;
         var idx=worlds.remove(l); if(idx!=null) for(var h:List.copyOf(idx.formed.values())) remove(l,idx,h,true);

@@ -1,0 +1,33 @@
+{
+  "type": "ae2lpt:add_item",
+  "conditions": [
+    {
+      "condition": "neoforge:loot_table_id",
+      "loot_table_id": "ae2:blocks/mysterious_cube"
+    },
+    {
+      "condition": "minecraft:survives_explosion"
+    },
+    {
+      "condition": "minecraft:inverted",
+      "term": {
+        "condition": "minecraft:match_tool",
+        "predicate": {
+          "predicates": {
+            "minecraft:enchantments": [
+              {
+                "enchantments": "minecraft:silk_touch",
+                "levels": {
+                  "min": 1
+                }
+              }
+            ]
+          }
+        }
+      }
+    }
+  ],
+  "item": "ae2lpt:loop_crystal",
+  "count": 1,
+  "skip_if_self_dropped": true
+}

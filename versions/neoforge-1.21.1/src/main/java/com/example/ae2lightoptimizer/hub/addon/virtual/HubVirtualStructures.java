@@ -34,6 +34,7 @@ public final class HubVirtualStructures implements HubStructures.Listener {
             var adapter = new HubVirtualStructures(new VirtualApi());
             instance = adapter;
             HubStructures.acceptAdditional((level, pos, entity) -> {
+                if (!com.example.ae2lightoptimizer.config.LoopTechRuntimeConfig.hubBypass().allows("ae2ve")) return false;
                 Kind kind = kind(level.getBlockState(pos));
                 return kind != null && (kind.panel() || entity != null);
             });
@@ -86,6 +87,7 @@ public final class HubVirtualStructures implements HubStructures.Listener {
     }
 
     @Override public void formed(ServerLevel level, HubStructure hub) {
+        if (!com.example.ae2lightoptimizer.config.LoopTechRuntimeConfig.hubBypass().allows("ae2ve")) return;
         var positions = new LinkedHashMap<Part, BlockPos>();
         for (var pos : hub.members()) {
             var role = kind(level.getBlockState(pos));
@@ -98,7 +100,7 @@ public final class HubVirtualStructures implements HubStructures.Listener {
         if (positions.isEmpty()) return;
         var chunks = footprint(hub);
         var mounts = new ArrayList<Mount>();
-        for (var group : VirtualLayout.assign(List.copyOf(positions.keySet()))) {
+        for (var group : VirtualLayout.assign(List.copyOf(positions.keySet()), api.replacesTierOne())) {
             var entity = level.getBlockEntity(positions.get(group.controller()));
             var mount = new Mount(Objects.requireNonNull(entity), group.controller().kind(), chunks);
             for (Part p : group.parts()) {

@@ -33,6 +33,13 @@ public final class WorldSimulatorContent {
     private static final ModConfigSpec.BooleanValue AUTO;
     private static final ModConfigSpec.ConfigValue<java.util.List<? extends String>> ALLOW;
     private static final ModConfigSpec.ConfigValue<java.util.List<? extends String>> DENY;
+    private static final ModConfigSpec.DoubleValue ENERGY_PER_CYCLE_AE;
+    private static final ModConfigSpec.DoubleValue CRYSTAL_OUTPUT_CHANCE;
+    private static final ModConfigSpec.DoubleValue CRYSTAL_OUTPUT_MULTIPLIER;
+    private static final ModConfigSpec.BooleanValue CRYSTAL_DEGRADE_ENABLED;
+    private static final ModConfigSpec.DoubleValue CRYSTAL_DEGRADE_CHANCE;
+    private static final ModConfigSpec.BooleanValue CRYSTAL_FLAWLESS_CAN_DEGRADE;
+    private static final ModConfigSpec.EnumValue<com.example.ae2lightoptimizer.config.LoopTechRuntimeConfig.DegradeMode> CRYSTAL_DEGRADE_MODE;
     private static volatile long configRevision;
 
     static {
@@ -43,6 +50,22 @@ public final class WorldSimulatorContent {
                 .defineListAllowEmpty("allow", java.util.List.of(), WorldSimulatorContent::validPattern);
         DENY = builder.comment("Exact recipe IDs or namespace wildcards. Deny overrides allow.")
                 .defineListAllowEmpty("deny", java.util.List.of(), WorldSimulatorContent::validPattern);
+        ENERGY_PER_CYCLE_AE = builder.comment("AE energy consumed per world simulator settlement cycle (0 = free). At 4 speed cards (1 tick/cycle) this equals AE/t.")
+                .defineInRange("energy_per_cycle_ae", 0.0, 0.0, 1_000_000_000.0);
+        builder.push("crystal_growth");
+        CRYSTAL_OUTPUT_CHANCE = builder.comment("Independent probability (0..1) that each participating budding block produces crystals in a cycle.")
+                .defineInRange("output_chance", 1.0, 0.0, 1.0);
+        CRYSTAL_OUTPUT_MULTIPLIER = builder.comment("Multiplier applied to base mature cluster crystal drops (0..64). Fractional expected values round stochastically.")
+                .defineInRange("output_multiplier", 1.0, 0.0, 64.0);
+        CRYSTAL_DEGRADE_ENABLED = builder.comment("Whether budding blocks can degrade or be consumed during simulated crystal growth.")
+                .define("degrade_enabled", false);
+        CRYSTAL_DEGRADE_CHANCE = builder.comment("Independent probability (0..1) that each eligible budding block degrades in a cycle (decoupled from output_chance).")
+                .defineInRange("degrade_chance", 0.10, 0.0, 1.0);
+        CRYSTAL_FLAWLESS_CAN_DEGRADE = builder.comment("Allow flawless / highest-tier budding blocks to degrade when degrade_enabled is true.")
+                .define("flawless_can_degrade", false);
+        CRYSTAL_DEGRADE_MODE = builder.comment("STEP_DOWN lowers the budding block along its mod's degradation chain until its depleted block; CONSUME removes it.")
+                .defineEnum("degrade_mode", com.example.ae2lightoptimizer.config.LoopTechRuntimeConfig.DegradeMode.STEP_DOWN);
+        builder.pop();
         SPEC = builder.build();
     }
 
@@ -64,6 +87,13 @@ public final class WorldSimulatorContent {
         }));
         bus.addListener((ModConfigEvent.Loading event) -> configChanged(event));
         bus.addListener((ModConfigEvent.Reloading event) -> configChanged(event));
+        bus.addListener((ModConfigEvent.Unloading event) -> {
+            if (event.getConfig().getSpec() == SPEC) {
+                com.example.ae2lightoptimizer.config.LoopTechRuntimeConfig.updateWorldSimulator(
+                        com.example.ae2lightoptimizer.config.LoopTechRuntimeConfig.WorldSimulatorConfig.DEFAULT);
+                configRevision++;
+            }
+        });
         NeoForge.EVENT_BUS.addListener(WorldRecipeCatalog::invalidate);
         container.registerConfig(ModConfig.Type.SERVER, SPEC, "ae2lpt-world-simulator.toml");
     }
@@ -85,8 +115,23 @@ public final class WorldSimulatorContent {
 
     private static void configChanged(ModConfigEvent event) {
         if (event.getConfig().getSpec() == SPEC) {
+            applyConfig();
             configRevision++;
         }
+    }
+
+    public static void applyConfig() {
+        if (!SPEC.isLoaded()) return;
+        var crystal = new com.example.ae2lightoptimizer.config.LoopTechRuntimeConfig.CrystalGrowthConfig(
+                CRYSTAL_OUTPUT_CHANCE.get(),
+                CRYSTAL_OUTPUT_MULTIPLIER.get(),
+                CRYSTAL_DEGRADE_ENABLED.get(),
+                CRYSTAL_DEGRADE_CHANCE.get(),
+                CRYSTAL_FLAWLESS_CAN_DEGRADE.get(),
+                CRYSTAL_DEGRADE_MODE.get());
+        com.example.ae2lightoptimizer.config.LoopTechRuntimeConfig.updateWorldSimulator(
+                new com.example.ae2lightoptimizer.config.LoopTechRuntimeConfig.WorldSimulatorConfig(
+                        ENERGY_PER_CYCLE_AE.get(), crystal));
     }
 
     static long configRevision() {

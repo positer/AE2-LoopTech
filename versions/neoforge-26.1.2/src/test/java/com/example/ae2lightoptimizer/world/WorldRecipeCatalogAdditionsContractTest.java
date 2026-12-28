@@ -126,7 +126,8 @@ final class WorldRecipeCatalogAdditionsContractTest {
         assertTrue(recurrence.contains("AEItems.MATTER_BALL"));
         assertTrue(recurrence.contains("Requirement.raw(stack -> stack.is(matterBall.asItem()), 1)"));
         assertTrue(recurrence.contains("FluidInput.raw("));
-        assertTrue(recurrence.contains("singularity.stack(4)"));
+        assertTrue(recurrence.contains("recrystCfg.worldSingularityImmersionEnabled()"));
+        assertTrue(recurrence.contains("singularity.stack(recrystCfg.worldSingularityYield())"));
         assertFalse(recurrence.contains("stack(64)"));
         assertFalse(recurrence.contains("item(singularity.asItem(), true)"));
         assertTrue(recurrence.contains("EntropyContent.SOURCE.get().isSame(fluid)"));
@@ -135,7 +136,9 @@ final class WorldRecipeCatalogAdditionsContractTest {
         assertTrue(tick >= 0);
         String entityTick = entropy.substring(tick);
         assertTrue(entityTick.contains("item.getItem().is(AEItems.MATTER_BALL.asItem())"));
-        assertTrue(entityTick.contains("AEItems.SINGULARITY.stack(4)"));
+        assertTrue(entityTick.contains("worldSingularityImmersionEnabled()"));
+        assertTrue(entityTick.contains("AEItems.SINGULARITY.stack(recrystCfg.worldSingularityYield())")
+                || entityTick.contains("worldSingularityYield()"));
         assertFalse(entityTick.contains("AEItems.SINGULARITY.stack(64)"));
         assertFalse(entityTick.contains("item.getItem().is(AEItems.SINGULARITY.asItem())"));
     }

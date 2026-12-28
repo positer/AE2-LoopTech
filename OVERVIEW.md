@@ -1,5 +1,38 @@
 # AE2-LoopFactory (AE2LF) Project Overview
 
+## 2026-12-28 追加：0.1.12 正式发布（通用大宗合成/拆解、全矩阵对外兼容收口、核心服务端配置、整合包平衡与数据包修复、工厂易用性验收、PCL 四实例同步、GitHub Release）
+
+本节取代紧随其后的 `matrix.10` / `matrix.9` / `0.1.11-matrix.8 本地候选` 说明；相关源码与修复均已进入 `0.1.12` 正式版。
+
+- **版本与产物**：`versions.json` 与双代 `gradle.properties` 升版至 `0.1.12`；`CHANGELOG.md` 顶部新增 `## 0.1.12` 中英双语段（零时间词契约通过）；`README.md` 顶部基线与 `tools/compatibility-lock.json` 同步至 `0.1.12`。
+  - `ae2lpt-neoforge-mc1.21.1-0.1.12.jar`：`2,684,739 B` | SHA-256 `6EC73C73EA6D5664E9A66E7DA5F09910D0E11A7CB707C6D5247E975FCE818887` | 924 classes | `mods.toml=0.1.12` | 无测试探针 | 无旧神秘方块战利品覆写 | 含 GLM 索引与修改器、双空 `#ae2lpt:loop_ticker_blacklist` 标签、Lithium + Radium 元数据。
+  - `ae2lpt-neoforge-mc26.1.2-0.1.12.jar`：`2,419,079 B` | SHA-256 `6DC392E46D092C3B73F05D5098D482FD729DB1FD3F68C913e7302812BDE4B37A` | 796 classes | `mods.toml=0.1.12` | 无测试探针 | 无旧神秘方块战利品覆写 | 含 `priority: 0` GLM 修改器、双空 `#ae2lpt:loop_ticker_blacklist` 标签、Lithium 元数据。
+- **单测与静态门禁**：`1.21.1` **502/502**、`26.1.2` **483/483**（合计 **985/985**，0 failures / 0 errors / 0 skipped，`ChangelogContractTest` 双代 `PASS`）；`check_integration_hub_assets.py`、`verify_omni_resources.py` 与双代 `verify_loop_machine_assets.py` 均 `EXIT=0`。
+- **实机与兼容性验收**：继承 `0.1.11-matrix.11` 全兼容性矩阵（双代最小无附属零警告、41 对隔离矩阵、`ae2lt-2.2.0-alpha.3`、`AE2VE 1.1.10`、`Mek Energistics 4.0.0-beta1`、`AE2MM` 可选多方块），并叠加本轮 8 项整合包平衡/配置/数据包修复与双代四阶段（`42/42`）及工厂易用性真机验收（见枢纽归档 `../Minecraft Forge Workspace/archive/20261228-192102-ae2lpt-pack-fixes-and-audit/`）。
+- **PCL 部署与发布**：4 个 `AE2 LoopTech-*` PCL 实例已原子部署 `0.1.12` 并通过 `verify_compatibility_matrix.py --pcl`（`ImmortalStorage-*` 与所有存档/其他模组零漂移），Git tag `v0.1.12` 与发布留痕见枢纽归档 `../Minecraft Forge Workspace/archive/20261228-221759-ae2lpt-release-0.1.12/` 及本仓 `archive/entries/2026-12-28-release-0.1.12.md`。
+
+matrix.10 新增 MekSupportTransactionTest、LoopGuidePage，移除 OptimizerFlowContext。旧 AddonRecipeFormats 与 OptionalSelfDropMixin 已于 matrix.9 删除。
+
+## 2026-12-28 循环科技 0.1.11-matrix.8 本地候选
+
+正式版基线仍为 0.1.11。候选版的使用范围与对照结果见[兼容性验收](docs/compatibility-validation.md)，操作见[原生样板和通用大宗](docs/crafting-ripper-patterns.md)。以下列出相对于正式版的新增与变更模块。
+
+| 位置 | 用途 |
+| --- | --- |
+| `shared/src/main/java/…/crafting/BulkQuantity.java`、`BulkPlanner.java` | 安全解析终端数量，用大整数计算配方图、库存、余料、拼批和回溯，不持有游戏类 |
+| `shared/…/compat/AddonRecipeFormats.java` 与 `shared/src/test/…` | 区分可选附属配方格式，测试数量边界、非压缩配方与资源守恒 |
+| 两代各自的 `mixin/BulkAmountScreenMixin`、`BulkAmountMenuMixin`、`BulkNumberAccessor` 和 `menu/BulkMenu` | 复用 AE2 原生数量输入和菜单。确认绑定目标，支持撤销和让位。已移除旧的 `CompressionOrder` |
+| 两代 `block/BulkOrder`、`BulkRipperPatterns` 和 `storage/BulkStorage` | 定位同网 CPU、撕裂者与无限盘。按解码样板验证输入、成品、余物，校验库存快照后提交变更并更新缓存 |
+| 两代 `integration/RipperKnifePlanner`、`CraftingRipperPatterns`、`RipperNativeCrafting` | 解算工具寿命、替代输入、原物归还与实际交付，保留原生样板的组件条件 |
+| 两代 `factory/FactoryPatternDetails`、`FactoryJob`、`FactoryResourceSelector`、`FactoryProviderLogic` | 让工厂与广播的匹配继承原生样板，按实际资源键送入、保存和退回。1.21.1 的 `FactoryProcessingModes` 及同名 Mixin 适配可选按 ID 匹配 |
+| 两代 `block/LoopPatternProviderProviderBlock` 及方块实体、`hub/HubStructures` | 在当前区块仍持有原方块实体时更新外观。加载时登记框架，完整性检查决定是否接管与强制成型 |
+| 1.21.1 的 `hub/addon/virtual`、`mixin/OptionalSelfDropMixin` | 适配虚相执行器新版运行记录与同位替换，依据同资源包配方条件和注册结果核对可选机器自掉落表 |
+| 双代资源、`tools/verify_loop_machine_assets.py`、`tools/runtime-ripper-probe` | 工厂供应器配方使用 1k 核心，检查贴图、语言与配方，提供带组件的原生样板测试件 |
+| `tools/compatibility-lock.json`、`verify_compatibility_matrix.py` | 记录每代版本和 JAR 摘要，校验 PCL 隔离设置、创建独立模组集合和去本体对照 |
+| `tools/verify_broadcast_restart.py`、`test_verify_broadcast_restart.py` | 比对分发、断电、补壳、存盘与重启日志，以及破坏证据时必须失败的反例 |
+
+工作区归档 `../Minecraft Forge Workspace/archive/20261226-101900-ae2lpt-matrix/` 保存首轮实测、原件和教程。后续 `../Minecraft Forge Workspace/archive/20261228-103708-ae2lpt-usability/` 保存配方对比、异常操作、跨包新配方、版本快照和 PCL 证据。两处均不参与构建。
+
 ## 2026-12-25 追加：0.1.11 正式发布（AE2MM 兼容、Mek 附属免重复放样板、双代集成中枢与供应器供应器全兼容性矩阵性能/Debug 验收、PCL 同步、GitHub Release）
 
 本节取代紧随其后的「本地开发，未改版本号/未发布」说明；前一节全部源码功能与修复均包含在 `0.1.11` 正式版本中。
@@ -196,7 +229,9 @@
 - **虚相科技（`ae2ve`）加入兼容性矩阵**：`shared/.../compat/LoopComponentRecipes.java` 新增 `"ae2ve"`，`LoopComponentRecipesTest.java` 与 `docs/compatibility-matrix.md` 同步。
 - 双代构建与测试通过（`1.21.1`: 413/413、`26.1.2`: 404/404、`check_integration_hub_assets.py` 全绿），并已原子部署至 `AE2 LoopTech-1.21.1` 与 `AE2 LoopTech-26.1.2` PCL 实例；完整记录见 `../Minecraft Forge Workspace/archive/20261222-150317-ae2lpt-pattern-provider-provider/README.md`。
 
-双代 storage/CellExcess.java 注册无限盘的超额数量组件，LoopStorageCellInventory.java 管理可见数量、精确余额和同盘结算（非便携盘在宿主内改为延迟持久化，并在无限盘常规 `long` 区间走零 `BigInteger` 快路径与嵌套盘单槽缓存，降低多品类批量写入开销），LoopStorageCellHandler.java 补充精确提示。block/LoopIntegratedCpuBlock.java 接收改名纸订单，CompressionOrder.java 按当前九级工作台样板验算并结算。1.21.1 的 storage/TwinStarCells.java 把同一盘映射到引力科技的大数库存接口。验证见 ../Minecraft Forge Workspace/archive/20261215-000918-ae2lpt-long/。
+双代 `storage/CellExcess.java` 注册无限盘超额数量组件。`LoopStorageCellInventory.java` 管理可见数量、精确余额、分区和延迟持久化。`LoopStorageCellHandler.java` 补充精确提示。1.21.1 的 `storage/TwinStarCells.java` 将同一盘映射到引力科技的大数库存接口。早期存储验证见 `../Minecraft Forge Workspace/archive/20261215-000918-ae2lpt-long/`。
+
+当前大宗入口由双代 `mixin/BulkAmountScreenMixin.java`、`BulkNumberAccessor.java` 与 `BulkAmountMenuMixin.java` 接入原生数量菜单。`menu/BulkMenu.java` 声明动作，`OptionalCompatMixinPlugin.java` 检查竞争入口。`block/BulkOrder.java` 选择同网空闲 CPU、驱动器和撕裂者。`block/BulkRipperPatterns.java` 解析和核验实际 AE2 样板。`shared/src/main/java/com/example/ae2lightoptimizer/crafting/` 的 `BulkQuantity.java` 解析数量，`BulkPlanner.java` 用精确整数规划材料、整批产量和返还。双代 `storage/BulkStorage.java` 预检材料、容量、分区和过期快照，并在服务端同刻结算。原有纸张入口与固定层数执行器已移除。
 
 ## 循环工厂的积木编辑器
 

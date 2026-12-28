@@ -30,7 +30,7 @@ abstract class HubSplitCheckpointMixin {
     /** Manager still unpublishes and marks the children destroyed. Returning their actual
      * reserved stacks after snapshotting would allow those stacks to be used twice. */
     @Redirect(method="destroyChildren",
-            at=@At(value="INVOKE",target="Lappeng/crafting/execution/CraftingCpuLogic;cancel()V",remap=false))
+            at=@At(value="INVOKE",target="Lappeng/crafting/execution/CraftingCpuLogic;cancel()V",remap=false), require=0)
     private static void ae2lpt$cancelUnlessAlreadyCheckpointed(CraftingCpuLogic logic){
         if(!HubSplitGuard.checkpointing())logic.cancel();
     }

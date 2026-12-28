@@ -2,6 +2,7 @@
   "required": true,
   "minVersion": "0.8",
   "package": "com.example.ae2lightoptimizer.mixin.tianshu",
+  "plugin": "com.example.ae2lightoptimizer.compat.OptionalCompatMixinPlugin",
   "compatibilityLevel": "JAVA_21",
   "mixins": [
     "HubTianshuScanMixin",
@@ -12,6 +13,6 @@
     "HubSplitCheckpointMixin"
   ],
   "injectors": {
-    "defaultRequire": 1
+    "defaultRequire": 0
   }
 }

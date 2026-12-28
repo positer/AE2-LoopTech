@@ -82,8 +82,10 @@ public final class HubControllerAdapters {
     public static long units(BlockEntity be){
         if(!(be instanceof ControllerBlockEntity))return -1;
         return switch(id(be)){
-            case "ae2:controller", "ae2lpt:loop_me_controller" ->
+            case "ae2:controller" ->
                     com.example.ae2lightoptimizer.controller.LoopControllerChannels.CONTROLLER_CAPACITY;
+            case "ae2lpt:loop_me_controller" ->
+                    com.example.ae2lightoptimizer.config.LoopTechRuntimeConfig.channels().loopControllerBaseChannels();
             case GRAVITY_CONTROLLER -> Boolean.FALSE.equals(gravitySlave(be)) ? 192L : -1L;
             case "ae2lt:overloaded_controller","ae2lt:wireless_overloaded_controller","ae2lt:advanced_wireless_overloaded_controller"->{
                 try{var m=API.get(be.getClass()).config;var value=m==null?null:m.invoke(null);

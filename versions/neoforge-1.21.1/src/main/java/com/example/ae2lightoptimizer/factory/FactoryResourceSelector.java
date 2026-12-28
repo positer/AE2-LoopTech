@@ -11,25 +11,26 @@ public final class FactoryResourceSelector {
         return parse(source, index -> { throw new IllegalArgumentException("Recipe parameter requires assigned materials"); });
     }
     public static Predicate<AEKey> parse(String source, java.util.function.IntFunction<java.util.Set<AEKey>> parameters) {
-        return parse(source, parameters, FactorySelector.RecipeSet.NONE);
-    }
-    /** Adds the complete recipe sets {@code P} and {@code O} on top of the single material/output operands. */
-    public static Predicate<AEKey> parse(String source, java.util.function.IntFunction<java.util.Set<AEKey>> parameters,
-            FactorySelector.RecipeSet sets) {
         var selector = FactorySelector.parse(source);
-        return key -> {
-            return selector.matches(resourceType(key), key.getId().toString(), index -> parameters.apply(index).contains(key), RESOURCE_TAGS, sets);
-        };
+        return key -> selector.matches(resourceType(key), key.getId().toString(),
+                index -> parameters.apply(index).contains(key), RESOURCE_TAGS);
+    }
+
+    /** A fuzzy recipe binds concrete keys once at admission. P/O mirror Pn/On, including components. */
+    static Predicate<AEKey> parseBound(String source, java.util.function.IntFunction<java.util.Set<AEKey>> parameters,
+            java.util.function.IntFunction<java.util.Set<AEKey>> sets) {
+        var selector = FactorySelector.parse(source);
+        return key -> selector.matches(resourceType(key), key.getId().toString(),
+                index -> parameters.apply(index).contains(key), RESOURCE_TAGS,
+                (kind, type, id) -> sets.apply(kind).contains(key));
     }
     /** Canonical factory resource type of a concrete key, shared by matching and recipe-set resolution. */
     public static String resourceType(AEKey key) {
+        if (FactoryNativeTransfers.isChemicalKey(key)) return "mekanism::chemical";
         return key.getType() == AEKeyType.items() ? "minecraft::item"
                 : key.getType() == AEKeyType.fluids() ? "minecraft::fluid"
                 : com.example.ae2lightoptimizer.storage.PortableEnergyMath.isForgeEnergy(key.getType().getId().toString(),key.getId().toString()) ? "neoforge::fe"
                 : key.getType().getId().toString().replace(":", "::");
-    }
-    public static boolean matchesKey(AEKey key, String keyType, String id) {
-        return resourceType(key).equals(keyType) && key.getId().toString().equals(id);
     }
     /**
      * {@code #namespace:path} operands resolve against the tag registry of the key's own type, so

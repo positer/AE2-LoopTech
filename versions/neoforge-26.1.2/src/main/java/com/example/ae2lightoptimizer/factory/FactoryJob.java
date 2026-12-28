@@ -50,8 +50,9 @@ public final class FactoryJob implements FactoryMachine.Host {
     public FactoryJob(FactoryBlockEntity host, FactoryPatternDetails pattern, KeyCounter[] inputs) {
         this.host = host; this.data = pattern.data();
         primary = pattern.getPrimaryOutput().what();
+        declaredOutputs = List.copyOf(pattern.getOutputs());
         outputCount = pattern.getOutputs().size();
-                parameters = new ArrayList<>();
+        parameters = new ArrayList<>();
         for (var counter : inputs) {
             var values = new ArrayList<GenericStack>();
             for (var entry : counter) if (entry.getLongValue() > 0) values.add(new GenericStack(entry.getKey(), entry.getLongValue()));
@@ -82,14 +83,28 @@ public final class FactoryJob implements FactoryMachine.Host {
         for (var stack : saved.expected()) expected.add(stack.what(), stack.amount());
     }
     public static FactoryJob restore(FactoryBlockEntity host, Saved saved) { return new FactoryJob(host, saved); }
-    private java.util.Set<appeng.api.stacks.AEKey> parameterKeys(int index) {
-        if(index<0) {
-            var recipe=appeng.api.crafting.PatternDetailsHelper.decodePattern(data.recipe(),host.getLevel());
-            if(recipe==null||-index>recipe.getOutputs().size())throw new IllegalArgumentException("Invalid recipe output O"+(-index));
-            return java.util.Set.of(recipe.getOutputs().get(-index-1).what());
+    // Inputs are the actual CPU allocation. Keep the same immutable keys over waits and reloads.
+    private final java.util.Map<Integer, java.util.Set<appeng.api.stacks.AEKey>> boundKeys = new java.util.HashMap<>();
+    private List<GenericStack> declaredOutputs;
+    private List<GenericStack> declaredOutputs() {
+        if (declaredOutputs == null) {
+            var recipe = appeng.api.crafting.PatternDetailsHelper.decodePattern(data.recipe(), host.getLevel());
+            if (recipe == null) throw new IllegalArgumentException("Invalid saved recipe");
+            declaredOutputs = List.copyOf(recipe.getOutputs());
         }
-        if (index < 1 || index > parameters.size()) throw new IllegalArgumentException("Invalid recipe material P" + index);
-        return parameters.get(index - 1).stream().map(GenericStack::what).collect(java.util.stream.Collectors.toUnmodifiableSet());
+        return declaredOutputs;
+    }
+    private java.util.Set<appeng.api.stacks.AEKey> parameterKeys(int index) {
+        return boundKeys.computeIfAbsent(index, i -> {
+            if (i < 0) {
+                var products = declaredOutputs();
+                if (-i > products.size()) throw new IllegalArgumentException("Invalid recipe output O" + (-i));
+                return java.util.Set.of(products.get(-i - 1).what());
+            }
+            if (i < 1 || i > parameters.size()) throw new IllegalArgumentException("Invalid recipe material P" + i);
+            return parameters.get(i - 1).stream().map(GenericStack::what)
+                    .collect(java.util.stream.Collectors.toUnmodifiableSet());
+        });
     }
     private java.util.Set<appeng.api.stacks.AEKey> recipeInputs,recipeOutputs;
     /**
@@ -106,19 +121,15 @@ public final class FactoryJob implements FactoryMachine.Host {
             }
             return recipeInputs;
         }
-        if(recipeOutputs==null) {
-            var recipe=appeng.api.crafting.PatternDetailsHelper.decodePattern(data.recipe(),host.getLevel());
-            if(recipe==null)throw new IllegalArgumentException("Invalid saved recipe");
-            var keys=new java.util.LinkedHashSet<appeng.api.stacks.AEKey>();
-            for(var stack:recipe.getOutputs())keys.add(stack.what());
-            recipeOutputs=java.util.Set.copyOf(keys);
+        if (recipeOutputs == null) {
+            recipeOutputs = declaredOutputs().stream().map(GenericStack::what)
+                    .collect(java.util.stream.Collectors.toUnmodifiableSet());
         }
         return recipeOutputs;
     }
-    private final FactorySelector.RecipeSet recipeSets=(kind,keyType,id)->{
-        for(var key:recipeSet(kind))if(FactoryResourceSelector.matchesKey(key,keyType,id))return true;
-        return false;
-    };
+    private java.util.function.Predicate<appeng.api.stacks.AEKey> filter(String text) {
+        return FactoryResourceSelector.parseBound(text, this::parameterKeys, this::recipeSet);
+    }
     private IActionSource action() { return IActionSource.ofMachine(host); }
     public Saved save() {
         var remaining = new ArrayList<GenericStack>();
@@ -199,7 +210,7 @@ public final class FactoryJob implements FactoryMachine.Host {
     @Override
     public void interact(FactoryInteraction interaction) {
         var source = interaction.item().isEmpty() ? null
-                : FactoryResourceSelector.parse(interaction.item(), this::parameterKeys, recipeSets);
+                : filter(interaction.item());
         FactoryBlockInteraction.execute((ServerLevel) host.getLevel(), interaction, machinePositions(interaction.target()),
                 source == null ? List.of() : machinePositions(interaction.container()),
                 source == null ? null : stack -> source.test(appeng.api.stacks.AEItemKey.of(stack)));
@@ -216,7 +227,7 @@ public final class FactoryJob implements FactoryMachine.Host {
         }
         if (FactoryTags.compound(tag)) return countMachineTags(FactoryTags.expression(tag), resource);
         if(machineTag(tag))return FactoryNativeTransfers.count((ServerLevel)host.getLevel(),machinePositions(tag),nativeFilter(resource));
-        var filter = FactoryResourceSelector.parse(resource, this::parameterKeys, recipeSets);
+        var filter = filter(resource);
         long result = 0;
         for (var storage : targets(tag, "", true)) for (var stack : storage.storage().getAvailableStacks()) {
             if (filter.test(stack.getKey())) result = Math.addExact(result, stack.getLongValue());
@@ -249,7 +260,7 @@ public final class FactoryJob implements FactoryMachine.Host {
         var first=FactorySelector.parse(a);var second=FactorySelector.parse(b);
         var parametersToCheck=new java.util.LinkedHashSet<Integer>(first.parameters());parametersToCheck.addAll(second.parameters());
         if(!parametersToCheck.isEmpty()) {
-            var filter=FactoryResourceSelector.parse(a,this::parameterKeys,recipeSets).and(FactoryResourceSelector.parse(b,this::parameterKeys,recipeSets));
+            var filter=filter(a).and(filter(b));
             for(int parameter:parametersToCheck)if(parameterKeys(parameter).stream().anyMatch(filter))return true;
             return false;
         }
@@ -266,8 +277,8 @@ public final class FactoryJob implements FactoryMachine.Host {
         boolean mustOnly=routes.snapshot().stream().anyMatch(s->s.channel()==channel&&s.must()&&s.remaining()>0&&selectorsOverlap(s.selector(),resource));
         long committed = routes.output(resource, tag, face, limit,s->s.channel()==channel&&(!mustOnly||s.must()), (source, destinationFilter, destinationTag, destinationFace, allowed) -> {
             if(machineTag(source.tag())&&machineTag(destinationTag))return FactoryNativeTransfers.move((ServerLevel)host.getLevel(),expressionPositions(source.tag()),nativeFace(source.face()),expressionPositions(destinationTag),nativeFace(destinationFace),nativeFilter(source.selector()).and(nativeFilter(destinationFilter)),allowed,nativeRecovery::add);
-            var sourceFilter = FactoryResourceSelector.parse(source.selector(), this::parameterKeys, recipeSets);
-            var outputFilter = FactoryResourceSelector.parse(destinationFilter, this::parameterKeys, recipeSets);
+            var sourceFilter = filter(source.selector());
+            var outputFilter = filter(destinationFilter);
             long moved = 0;
             // Resolve both lists before mutation. Unloaded or invalid targets cannot cause partial declaration execution.
             var origins = targets(source.tag(), source.face(), true).stream().map(Target::snapshot).toList();
@@ -290,7 +301,13 @@ public final class FactoryJob implements FactoryMachine.Host {
         for (String part : FactoryTags.expression(tag)) union.addAll(machinePositions(part));
         return List.copyOf(union);
     }
-    private java.util.function.Predicate<FactoryNativeTransfers.Resource> nativeFilter(String text){var selector=FactorySelector.parse(text);return resource->selector.matches(resource.type(),resource.id(),i->parameterKeys(i).stream().anyMatch(resource::matchesParameter),FactoryResourceSelector.RESOURCE_TAGS,recipeSets);}
+    private java.util.function.Predicate<FactoryNativeTransfers.Resource> nativeFilter(String text) {
+        var selector = FactorySelector.parse(text);
+        return resource -> selector.matches(resource.type(), resource.id(),
+                i -> parameterKeys(i).stream().anyMatch(resource::matchesParameter),
+                FactoryResourceSelector.RESOURCE_TAGS,
+                (kind, type, id) -> recipeSet(kind).stream().anyMatch(resource::matchesParameter));
+    }
     private record Target(MEStorage storage, BlockPos position, String face,MEStorage physical) {
         Target(MEStorage storage,BlockPos position,String face){this(storage,position,face,storage);}
         Target snapshot(){return new Target(new FactorySourceView(storage),position,face,physical);}

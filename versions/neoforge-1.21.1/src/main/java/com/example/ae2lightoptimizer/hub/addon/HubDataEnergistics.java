@@ -41,9 +41,10 @@ public final class HubDataEnergistics implements HubStructures.Listener {
             instance = new HubDataEnergistics(new Api());
             var adapter = instance;
             HubStructures.acceptAdditional((level, pos, entity) ->
-                    adapter.api.component.isInstance(level.getBlockState(pos).getBlock())
-                    || adapter.api.depot.isInstance(entity) || adapter.towerSegment(level, pos)
-                    || adapter.planeSegment(level, pos));
+                    com.example.ae2lightoptimizer.config.LoopTechRuntimeConfig.hubBypass().allows("data_energistics")
+                            && (adapter.api.component.isInstance(level.getBlockState(pos).getBlock())
+                                || adapter.api.depot.isInstance(entity) || adapter.towerSegment(level, pos)
+                                || adapter.planeSegment(level, pos)));
             HubStructures.listen(adapter);
         } catch (ReflectiveOperationException | LinkageError incompatible) {
             LoggerFactory.getLogger(HubDataEnergistics.class)
@@ -85,6 +86,7 @@ public final class HubDataEnergistics implements HubStructures.Listener {
 
     @Override
     public void formed(ServerLevel level, HubStructure hub) {
+        if (!com.example.ae2lightoptimizer.config.LoopTechRuntimeConfig.hubBypass().allows("data_energistics")) return;
         for (BlockPos pos : hub.members()) {
             var entity = level.getBlockEntity(pos);
             if (api.owner.isInstance(entity)) {
@@ -109,6 +111,7 @@ public final class HubDataEnergistics implements HubStructures.Listener {
     }
 
     public static Object match(Object view, BlockPos anchor, Direction facing, String structure) {
+        if (!com.example.ae2lightoptimizer.config.LoopTechRuntimeConfig.hubBypass().allows("data_energistics")) return null;
         var adapter = instance;
         if (adapter == null || !adapter.api.level.getDeclaringClass().isInstance(view)) return null;
         if (!"main".equals(structure) && !"cpu".equals(structure) && !"crafting".equals(structure)) return null;

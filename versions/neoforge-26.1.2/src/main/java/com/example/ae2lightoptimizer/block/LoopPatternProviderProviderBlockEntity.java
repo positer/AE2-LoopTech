@@ -21,6 +21,7 @@ import net.minecraft.core.Direction;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.Level;
+import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.storage.ValueInput;
 import net.minecraft.world.level.storage.ValueOutput;
@@ -52,26 +53,34 @@ public final class LoopPatternProviderProviderBlockEntity extends AENetworkedBlo
         if (level == null || level.isClientSide()) return;
         boolean wasBroadcasting = level.getGameTime() < broadcastUntilTick;
         broadcastUntilTick = level.getGameTime() + BROADCAST_HOLD_TICKS;
-        if (!wasBroadcasting) {
-            markForUpdate();
-            syncBlockState();
-        }
+        if (!wasBroadcasting) syncBlockState(true);
     }
 
     void refreshVisualState() {
-        var level = getLevel();
-        if (level == null || level.isClientSide() || isRemoved()) return;
-        syncBlockState();
+        syncBlockState(false);
     }
 
-    private void syncBlockState() {
+    // AE2 can notify us after the chunk was detached but before isRemoved() becomes true.
+    // A world lookup or setBlock then reloads the pre-save chunk and can overwrite newer edits.
+    boolean canSyncVisuals() {
         var level = getLevel();
-        if (level == null || level.isClientSide() || isRemoved()) return;
+        if (level == null || isRemoved()) return false;
+        if (level.isClientSide()) return true;
+        var chunk = level.getChunkSource().getChunkNow(worldPosition.getX() >> 4, worldPosition.getZ() >> 4);
+        return chunk != null && chunk.getBlockEntities().get(worldPosition) == this;
+    }
+
+    private void syncBlockState(boolean notify) {
+        if (!canSyncVisuals()) return;
+        if (notify) markForUpdate();
+        var level = getLevel();
+        if (level == null || level.isClientSide()) return;
         var state = getBlockState();
         if (state.getBlock() instanceof LoopPatternProviderProviderBlock) {
             var desired = visualState();
             if (state.getValue(LoopPatternProviderProviderBlock.STATE) != desired) {
-                level.setBlock(worldPosition, state.setValue(LoopPatternProviderProviderBlock.STATE, desired), 3);
+                level.setBlock(worldPosition, state.setValue(LoopPatternProviderProviderBlock.STATE, desired),
+                        Block.UPDATE_CLIENTS | Block.UPDATE_KNOWN_SHAPE);
             }
         }
     }
@@ -100,7 +109,7 @@ public final class LoopPatternProviderProviderBlockEntity extends AENetworkedBlo
     @Override public void onReady() {
         super.onReady();
         logic.updatePatterns();
-        syncBlockState();
+        syncBlockState(false);
     }
 
     @Override public void onMainNodeStateChanged(IGridNodeListener.State reason) {
@@ -108,8 +117,7 @@ public final class LoopPatternProviderProviderBlockEntity extends AENetworkedBlo
             logic.onMainNodeStateChanged();
             if (logic.hidesMembers()) logic.refreshVisibility();
         }
-        markForUpdate();
-        syncBlockState();
+        syncBlockState(true);
     }
 
     @Override public void addAdditionalDrops(Level level, BlockPos pos, List<ItemStack> drops) {

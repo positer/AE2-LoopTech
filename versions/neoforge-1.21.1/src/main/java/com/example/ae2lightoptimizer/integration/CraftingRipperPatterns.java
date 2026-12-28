@@ -154,7 +154,7 @@ public final class CraftingRipperPatterns {
 
 
     /** Tests real selected stock (including component substitutions) without remainder or damage callbacks. */
-    public static boolean requiresNativeExecution(IPatternDetails pattern, Iterable<AEKey> selectedKeys, Level level) {
+    public static boolean requiresNativeExecution(IPatternDetails pattern, Iterable<? extends AEKey> selectedKeys, Level level) {
         if (requiresNativeExecution(pattern, level)) return true;
         if (!(pattern instanceof AECraftingPattern) || level == null) return false;
         var encoded = pattern.getDefinition().get(appeng.api.ids.AEComponents.ENCODED_CRAFTING_PATTERN);

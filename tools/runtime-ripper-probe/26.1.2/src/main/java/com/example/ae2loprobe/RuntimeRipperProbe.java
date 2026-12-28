@@ -138,6 +138,7 @@ public final class RuntimeRipperProbe {
                     System.getProperty("ae2lo.probe.output", "ae2lo-probe-evidence"))).toAbsolutePath();
             Files.createDirectories(output);
             if (WorldSimulatorFixture.ENABLED) { WorldSimulatorFixture.start(server, player, output); return; }
+            if (PackAcceptanceFixture.ENABLED) { PackAcceptanceFixture.start(server, player, output); return; }
             if (IntegratedCpuFixture.ENABLED) { IntegratedCpuFixture.start(server, player, output); return; }
             if (MachineAudit.ENABLED) { MachineAudit.start(server, player, output); return; }
             if (OmniProbe.ENABLED) { OmniProbe.start(server, player, output); return; }
@@ -195,6 +196,7 @@ public final class RuntimeRipperProbe {
     private static void onTick(ServerTickEvent.Post event) {
         if (level == null || ProbeState.finished) return;
         if (WorldSimulatorFixture.ENABLED) { WorldSimulatorFixture.tick(); return; }
+        if (PackAcceptanceFixture.ENABLED) { PackAcceptanceFixture.tick(); return; }
         if (IntegratedCpuFixture.ENABLED) { IntegratedCpuFixture.tick(); return; }
         if (MachineAudit.ENABLED) { MachineAudit.tick(); return; }
         if (OmniProbe.ENABLED) { OmniProbe.tick(); return; }
@@ -560,6 +562,7 @@ public final class RuntimeRipperProbe {
     public static void onCpuTick(CraftingCpuLogic logic) {
         ToolComponentFixture.onCpuTick(logic);
         ExactComponentFixture.onCpuTick(logic);
+        PackAcceptanceFixture.onCpuTick(logic);
         if (cpu != null && logic == cpu.craftingLogic && "submitted".equals(ProbeState.phase) && logic.hasJob()) cpuCalls++;
     }
 

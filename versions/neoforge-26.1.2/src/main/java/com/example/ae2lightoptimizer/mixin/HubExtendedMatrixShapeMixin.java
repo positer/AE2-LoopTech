@@ -12,7 +12,7 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 @Pseudo
 @Mixin(targets="com.glodblock.github.extendedae.common.tileentities.matrix.TileAssemblerMatrixBase",remap=false)
 public abstract class HubExtendedMatrixShapeMixin {
-    @Inject(method="updateMultiBlock",at=@At("HEAD"),cancellable=true)
+    @Inject(method="updateMultiBlock",at=@At("HEAD"),cancellable=true,require=0)
     private void ae2lpt$keepMountedMatrix(BlockPos changed,CallbackInfo ci){
         if(HubAddons.owns((BlockEntity)(Object)this))ci.cancel();
     }

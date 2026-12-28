@@ -69,7 +69,8 @@ public final class LoopTickerBlockEntity extends AENetworkedBlockEntity
     public void clearContent() { super.clearContent(); upgrades.clear(); }
 
     public int cardMultiplier() {
-        return 1 << Math.min(MAX_CARDS, upgrades.getInstalledUpgrades(appeng.core.definitions.AEItems.SPEED_CARD));
+        int cap = com.example.ae2lightoptimizer.config.LoopTechRuntimeConfig.loopTicker().maxSpeedCards();
+        return 1 << Math.min(Math.min(MAX_CARDS, cap), upgrades.getInstalledUpgrades(appeng.core.definitions.AEItems.SPEED_CARD));
     }
 
     @Override
@@ -77,11 +78,35 @@ public final class LoopTickerBlockEntity extends AENetworkedBlockEntity
         saveChanges();
     }
 
-    public int maxRate() { return BASE_CAP * cardMultiplier(); }
+    public int maxRate() {
+        return com.example.ae2lightoptimizer.config.LoopTechRuntimeConfig.loopTicker().baseRateCap() * cardMultiplier();
+    }
 
     public boolean payForAdvance() {
-        return com.example.ae2lightoptimizer.entropy.EntropyContent.insert(
-                getMainNode(), 1, appeng.api.config.Actionable.MODULATE) == 1;
+        var cfg = com.example.ae2lightoptimizer.config.LoopTechRuntimeConfig.loopTicker();
+        if (!cfg.enabled()) return false;
+        double energyCost = cfg.energyPerAdvanceAe();
+        int entropyCost = cfg.entropyPerAdvanceMb();
+        var grid = getMainNode().getGrid();
+        if (energyCost > 0) {
+            if (grid == null || !getMainNode().isActive()) return false;
+            double available = grid.getEnergyService().extractAEPower(
+                    energyCost, appeng.api.config.Actionable.SIMULATE, appeng.api.config.PowerMultiplier.ONE);
+            if (available + 1e-6 < energyCost) return false;
+        }
+        if (entropyCost > 0 && com.example.ae2lightoptimizer.entropy.EntropyContent.insert(
+                getMainNode(), entropyCost, appeng.api.config.Actionable.SIMULATE) != entropyCost) {
+            return false;
+        }
+        if (entropyCost > 0 && com.example.ae2lightoptimizer.entropy.EntropyContent.insert(
+                getMainNode(), entropyCost, appeng.api.config.Actionable.MODULATE) != entropyCost) {
+            return false;
+        }
+        if (energyCost > 0) {
+            grid.getEnergyService().extractAEPower(
+                    energyCost, appeng.api.config.Actionable.MODULATE, appeng.api.config.PowerMultiplier.ONE);
+        }
+        return true;
     }
 
     @Override

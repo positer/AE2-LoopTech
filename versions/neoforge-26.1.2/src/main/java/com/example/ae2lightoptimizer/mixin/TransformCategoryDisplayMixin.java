@@ -6,6 +6,7 @@ import mezz.jei.api.recipe.RecipeIngredientRole;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.block.Blocks;
 import org.spongepowered.asm.mixin.Mixin;
+import org.spongepowered.asm.mixin.Pseudo;
 import org.spongepowered.asm.mixin.Shadow;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
@@ -16,6 +17,7 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
  * category while aggregating the 64 cores into one slot. The real transform field
  * is untouched, so the actual explosion still consumes 64 cores plus one housing.
  */
+@Pseudo
 @Mixin(targets = "appeng.client.integrations.jei.TransformCategory$1", remap = false)
 abstract class TransformCategoryDisplayMixin {
     @Shadow(aliases = "val$recipe")
@@ -24,7 +26,7 @@ abstract class TransformCategoryDisplayMixin {
     @Shadow(aliases = "val$yOffset")
     private int yOffset;
 
-    @Inject(method = "buildSlots", at = @At("HEAD"), cancellable = true, require = 1)
+    @Inject(method = "buildSlots", at = @At("HEAD"), cancellable = true, require = 0)
     private void ae2lightoptimizer$compressInfinite(IRecipeLayoutBuilder builder, CallbackInfo callback) {
         if (recipe.createResult().is(ModItems.INFINITE_LOOP_STORAGE_CELL.get())) {
             builder.addInputSlot(6, 6)

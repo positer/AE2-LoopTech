@@ -123,6 +123,7 @@ public final class ItemIdInsertionAudit {
             if(phase==-1) {
                 if(!pending.isDone())return;pending.join();
                 if(!(mc.screen instanceof FactoryEditorScreen))return;
+                screen().setBlocksMode(false);
                 caseTicks=0;phase=1;
             }
             if(index>=cases.size()) {

@@ -332,6 +332,10 @@ public final class ClientBootstrap {
             if (ProbeState.finished) advanceNormalShutdown(minecraft);
             return;
         }
+        if (PackAcceptanceFixture.ENABLED) {
+            if (ProbeState.finished) advanceNormalShutdown(minecraft);
+            return;
+        }
         if (LoopTickerPartFixture.ENABLED) {
             if (minecraft.screen instanceof com.example.ae2lightoptimizer.client.LoopTickerScreen
                     && !CAPTURED.contains(LoopTickerPartFixture.MENU_FRAME) && ++uiDelay >= 10) {

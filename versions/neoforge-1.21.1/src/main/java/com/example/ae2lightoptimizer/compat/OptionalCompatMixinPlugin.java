@@ -12,12 +12,13 @@ import org.spongepowered.asm.mixin.extensibility.IMixinInfo;
 public final class OptionalCompatMixinPlugin implements IMixinConfigPlugin {
     private static final List<String> OPTIONAL_NAMESPACES = List.of(
             "dev.ae2virtualexecutor.", "com.appliedmoremachines.", "com.extendedae_plus.", "com.moakiee.", "com.lumina.", "com.glodblock.", "com.lowdragmc.", "com.sorrowmist.",
-            "com.fish_dan_.", "com.atir.", "net.pedroksl.", "cn.dancingsnow.", "io.github.lounode.", "guideme.");
+            "com.fish_dan_.", "com.atir.", "net.pedroksl.", "cn.dancingsnow.", "io.github.lounode.", "cn.furina.", "guideme.");
 
     @Override public void onLoad(String mixinPackage) {}
     @Override public String getRefMapperConfig() { return null; }
 
     @Override public boolean shouldApplyMixin(String targetClassName, String mixinClassName) {
+        // acceptTargets sees active injections, including third-party names unknown at build time.
         if (OPTIONAL_NAMESPACES.stream().noneMatch(targetClassName::startsWith)) return true;
         if (mixinClassName.endsWith(".ThunderboltBorrowedCapacityMixin")
                 && !present("com.moakiee.thunderbolt.core.channel.HighCapacityChannelSupport")) return false;
@@ -58,7 +59,14 @@ public final class OptionalCompatMixinPlugin implements IMixinConfigPlugin {
         }
     }
 
-    @Override public void acceptTargets(Set<String> myTargets, Set<String> otherTargets) {}
+    // At this point all regular configs have registered their targets, irrespective of
+    // their priority. Remove only our own entries, before any of the hooks can apply.
+    @Override public void acceptTargets(Set<String> myTargets, Set<String> otherTargets) {
+        var amount = Set.of("appeng.menu.me.crafting.CraftAmountMenu",
+                "appeng.client.gui.me.crafting.CraftAmountScreen",
+                "appeng.client.gui.widgets.NumberEntryWidget");
+        if (otherTargets.stream().anyMatch(amount::contains)) myTargets.removeAll(amount);
+    }
     @Override public List<String> getMixins() { return null; }
     @Override public void preApply(String targetClassName, ClassNode targetClass, String mixinClassName, IMixinInfo mixinInfo) {}
     @Override public void postApply(String targetClassName, ClassNode targetClass, String mixinClassName, IMixinInfo mixinInfo) {}

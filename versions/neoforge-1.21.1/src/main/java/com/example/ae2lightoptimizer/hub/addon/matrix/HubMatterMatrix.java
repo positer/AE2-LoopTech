@@ -38,7 +38,7 @@ public final class HubMatterMatrix implements HubStructures.Listener {
      return t.assessAmplifierClaim(level,hub);
     }
    });
-   HubStructures.acceptAdditional((l,p,b)->t.realPart(l,p));
+   HubStructures.acceptAdditional((l,p,b)->com.example.ae2lightoptimizer.config.LoopTechRuntimeConfig.hubBypass().allows("ae2lt")&&t.realPart(l,p));
    HubStructures.listen(t);
   }
   catch(ReflectiveOperationException|LinkageError incompatible){LoggerFactory.getLogger("AE2LpT/MatterMatrix").info("Native matter matrix ABI not present; vanilla geometry left untouched.");}
@@ -52,12 +52,14 @@ public final class HubMatterMatrix implements HubStructures.Listener {
  }
  private boolean realPart(ServerLevel l,BlockPos p){return kind(((Enum<?>)call(a.component,null,l,p)).name())!=Kind.IGNORE;}
  @Override public void formed(ServerLevel l,HubStructure h){
+  if(!com.example.ae2lightoptimizer.config.LoopTechRuntimeConfig.hubBypass().allows("ae2lt"))return;
   for(var p:h.members()){
    var be=l.getBlockEntity(p);
    if(a.ctrl.isInstance(be)){retry.put(h,l.getGameTime());return;}
   }
  }
  @Override public void tick(ServerLevel l,HubStructure h){
+  if(!com.example.ae2lightoptimizer.config.LoopTechRuntimeConfig.hubBypass().allows("ae2lt"))return;
   Long nextTick=retry.get(h);
   if(nextTick==null || l.getGameTime()<nextTick)return;
   retry.put(h,l.getGameTime()+10);
@@ -122,6 +124,7 @@ public final class HubMatterMatrix implements HubStructures.Listener {
   return new BaseScan(owner,port,core,mode,all,stores,threads,thermals);
  }
  private OptionalInt assessAmplifierClaim(ServerLevel l,HubStructure h){
+  if(!com.example.ae2lightoptimizer.config.LoopTechRuntimeConfig.hubBypass().allows("ae2lt"))return OptionalInt.empty();
   if(!retry.containsKey(h))return OptionalInt.empty();
   var base=scanBase(l,h);if(base==null)return OptionalInt.empty();
   if(!(boolean)call(a.persistent,base.owner))return OptionalInt.empty();

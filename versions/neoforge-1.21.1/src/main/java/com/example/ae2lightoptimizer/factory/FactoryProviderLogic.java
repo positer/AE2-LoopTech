@@ -59,7 +59,17 @@ public final class FactoryProviderLogic extends PatternProviderLogic {
                 || (!broadcasted && (!factory.data().factoryId().equals(host.factoryId())
                         || !getAvailablePatterns().contains(pattern)))) return false;
         final FactoryJob job;
-        try { job = new FactoryJob(host, factory, inputs); } catch (IllegalArgumentException e) { return false; }
+        try {
+            // Re-decode the carried native stack, including per-slot match modes installed
+            // by addons. Borrowing a broadcast pattern never waives material validation.
+            var current = FactoryPatternDetails.decode(factory.getDefinition(), host.getLevel());
+            if (current == null || !current.data().equals(factory.data())
+                    || !current.getOutputs().equals(factory.getOutputs())
+                    || !current.acceptsInputs(inputs, host.getLevel())) return false;
+            job = new FactoryJob(host, current, inputs);
+        } catch (IllegalArgumentException | ArithmeticException invalid) {
+            return false;
+        }
         jobs.add(job);
         lastError = "";
         ((PatternProviderLogicInvoker) (Object) this).ae2lightoptimizer$onPushPatternSuccess(pattern);
@@ -90,13 +100,23 @@ public final class FactoryProviderLogic extends PatternProviderLogic {
     }
     @Override public void writeToNBT(CompoundTag tag, HolderLookup.Provider registries) {
         super.writeToNBT(tag, registries);
-        tag.putString("FactoryInduction", GenericStack.CODEC.listOf().encodeStart(registries.createSerializationContext(com.mojang.serialization.JsonOps.INSTANCE),induction.snapshot()).getOrThrow().toString());
+        // JsonOps cannot retain numeric tag widths and typed arrays from CUSTOM_DATA.
+        tag.put("FactoryInduction", GenericStack.CODEC.listOf().encodeStart(
+                registries.createSerializationContext(net.minecraft.nbt.NbtOps.INSTANCE), induction.snapshot()).getOrThrow());
         var ops = registries.createSerializationContext(net.minecraft.nbt.NbtOps.INSTANCE);
         tag.put("FactoryJobs", FactoryJob.Saved.CODEC.listOf().encodeStart(ops, jobs.stream().map(FactoryJob::save).toList()).getOrThrow());
     }
     @Override public void readFromNBT(CompoundTag tag, HolderLookup.Provider registries) {
         super.readFromNBT(tag, registries);
-        induction=tag.contains("FactoryInduction")?FactoryBuffer.restore(GenericStack.CODEC.listOf().parse(registries.createSerializationContext(com.mojang.serialization.JsonOps.INSTANCE),com.google.gson.JsonParser.parseString(tag.getString("FactoryInduction"))).getOrThrow()):new FactoryBuffer();
+        induction = new FactoryBuffer();
+        if (tag.contains("FactoryInduction")) {
+            var entries = tag.contains("FactoryInduction", net.minecraft.nbt.Tag.TAG_STRING)
+                    ? GenericStack.CODEC.listOf().parse(registries.createSerializationContext(com.mojang.serialization.JsonOps.INSTANCE),
+                            com.google.gson.JsonParser.parseString(tag.getString("FactoryInduction"))).getOrThrow()
+                    : GenericStack.CODEC.listOf().parse(registries.createSerializationContext(net.minecraft.nbt.NbtOps.INSTANCE),
+                            tag.get("FactoryInduction")).getOrThrow();
+            induction = FactoryBuffer.restore(entries);
+        }
         jobs.clear();
         if (tag.contains("FactoryJobs")) {
             var savedJobs=tag.contains("FactoryJobs",net.minecraft.nbt.Tag.TAG_STRING)

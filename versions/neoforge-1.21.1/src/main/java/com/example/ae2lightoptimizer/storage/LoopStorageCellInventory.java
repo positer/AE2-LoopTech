@@ -98,7 +98,7 @@ public final class LoopStorageCellInventory implements StorageCell {
         return BigInteger.valueOf(storedAmounts.getOrDefault(key, 0L)).add(excess.getOrDefault(key, BigInteger.ZERO));
     }
 
-    private void setExact(AEKey key, BigInteger value) {
+    void setExact(AEKey key, BigInteger value) {
         if (value.signum() == 0) storedAmounts.removeLong(key);
         else storedAmounts.put(key, value.min(CellExcess.WINDOW).longValueExact());
         if (value.compareTo(CellExcess.WINDOW) > 0) excess.put(key, value.subtract(CellExcess.WINDOW));
@@ -138,25 +138,8 @@ public final class LoopStorageCellInventory implements StorageCell {
         return voidUpgrade ? amount : accepted;
     }
 
-    /** Server thread only. Validate all balances before one persist and one drive notification. */
-    public boolean exchange(AEKey from, BigInteger cost, AEKey to, BigInteger result, BigInteger entropy) {
-        if (!supportsExact() || voidUpgrade || from.equals(to) || !(from instanceof AEItemKey)
-                || !(to instanceof AEItemKey) || cost.signum() <= 0 || result.signum() <= 0
-                || entropy.signum() <= 0) return false;
-        var fluid = com.example.ae2lightoptimizer.entropy.EntropyContent.key();
-        var source = IActionSource.empty();
-        if (insert(to, 1, Actionable.SIMULATE, source) != 1
-                || insert(fluid, 1, Actionable.SIMULATE, source) != 1) return false;
-        var left = exactAmount(from).subtract(cost);
-        var stock = exactAmount(to).add(result);
-        var byproduct = exactAmount(fluid).add(entropy);
-        if (left.signum() < 0 || stock.compareTo(CellExcess.LIMIT) > 0
-                || byproduct.compareTo(CellExcess.LIMIT) > 0) return false;
-        setExact(from, left);
-        setExact(to, stock);
-        setExact(fluid, byproduct);
-        saveChanges();
-        return true;
+    public boolean supportsBulk() {
+        return supportsExact() && !voidUpgrade;
     }
 
     void visitExact(java.util.function.BiConsumer<AEKey, BigInteger> visitor) {
@@ -387,7 +370,7 @@ public final class LoopStorageCellInventory implements StorageCell {
         dirty = false;
     }
 
-    private void saveChanges() {
+    void saveChanges() {
         dirty = true;
         if (host != null && !portable) {
             host.saveChanges();

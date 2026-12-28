@@ -41,10 +41,12 @@ public final class HubGravityStructures implements HubStructures.Listener {
         if (!ModList.get().isLoaded(MOD)) return;
         try {
             installed = new HubGravityStructures(new LuminaStructures());
-            HubStructures.acceptAdditional((level, pos, be) -> switch (kind(level.getBlockState(pos))) {
-                case ENERGY, CONSTRAINER, ELEVATOR -> true;
-                default -> false;
-            });
+            HubStructures.acceptAdditional((level, pos, be) ->
+                    com.example.ae2lightoptimizer.config.LoopTechRuntimeConfig.hubBypass().allows(MOD)
+                            && switch (kind(level.getBlockState(pos))) {
+                                case ENERGY, CONSTRAINER, ELEVATOR -> true;
+                                default -> false;
+                            });
             HubStructures.listen(installed);
         } catch (ReflectiveOperationException | LinkageError unsupported) {
             LoggerFactory.getLogger(HubGravityStructures.class)
@@ -62,6 +64,7 @@ public final class HubGravityStructures implements HubStructures.Listener {
     }
 
     public static Object compact(ServerLevel level, BlockPos anchor) {
+        if (!com.example.ae2lightoptimizer.config.LoopTechRuntimeConfig.hubBypass().allows(MOD)) return null;
         if (installed == null || level == null || HubStructures.findForIO(level, anchor) == null) return null;
         var cubes = installed.mounts.get(level);
         return cubes == null ? null : cubes.get(anchor);
@@ -69,6 +72,7 @@ public final class HubGravityStructures implements HubStructures.Listener {
 
     @Override
     public void formed(ServerLevel level, HubStructure hub) {
+        if (!com.example.ae2lightoptimizer.config.LoopTechRuntimeConfig.hubBypass().allows(MOD)) return;
         var anchors = new ArrayList<BlockPos>();
         var parts = new ArrayList<BlockPos>();
         for (var pos : hub.members()) {

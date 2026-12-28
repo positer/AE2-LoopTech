@@ -60,7 +60,9 @@ public final class HubNeoEcoMultiblock implements HubStructures.Listener {
         try {
             var adapter = new HubNeoEcoMultiblock(new Abi());
             instance = adapter;
-            HubStructures.acceptAdditional((level, pos, be) -> adapter.isEcoMultiblockPart(be));
+            HubStructures.acceptAdditional((level, pos, be) ->
+                    com.example.ae2lightoptimizer.config.LoopTechRuntimeConfig.hubBypass().allows("neoecoae")
+                            && adapter.isEcoMultiblockPart(be));
             HubStructures.listen(adapter);
         } catch (ReflectiveOperationException | LinkageError ex) {
             LOG.warn("NeoECOAE multiblock ABI unavailable; generic ECO hub adapter disabled.", ex);
@@ -87,11 +89,13 @@ public final class HubNeoEcoMultiblock implements HubStructures.Listener {
 
     @Override
     public void formed(ServerLevel level, HubStructure hub) {
+        if (!com.example.ae2lightoptimizer.config.LoopTechRuntimeConfig.hubBypass().allows("neoecoae")) return;
         dirtyHubs.add(hub);
     }
 
     @Override
     public void tick(ServerLevel level, HubStructure hub) {
+        if (!com.example.ae2lightoptimizer.config.LoopTechRuntimeConfig.hubBypass().allows("neoecoae")) return;
         if (MBCalculator.isModificationInProgress()) return;
         var current = mounted.get(hub);
         if (current != null && !dirtyHubs.contains(hub)) {

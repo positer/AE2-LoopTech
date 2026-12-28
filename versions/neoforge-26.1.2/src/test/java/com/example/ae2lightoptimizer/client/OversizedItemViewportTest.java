@@ -7,6 +7,13 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class OversizedItemViewportTest {
     @Test
+    void leavesOtherScreensAndBackgroundRenderingAlone() {
+        assertFalse(OversizedItemViewport.ownsScreen(null));
+        assertFalse(OversizedItemViewport.ownsScreen(new Object()));
+        assertTrue(OversizedItemViewport.ownsScreen(this));
+    }
+
+    @Test
     void skipsEmptyOrReversedViewportAndInvalidScale() {
         assertFalse(OversizedItemViewport.hasValidPixelSize(10, 5, 10, 5, 3));
         assertFalse(OversizedItemViewport.hasValidPixelSize(10, 5, 10, 21, 3));

@@ -59,7 +59,17 @@ public final class FactoryProviderLogic extends PatternProviderLogic {
                 || (!broadcasted && (!factory.data().factoryId().equals(host.factoryId())
                         || !getAvailablePatterns().contains(pattern)))) return false;
         final FactoryJob job;
-        try { job = new FactoryJob(host, factory, inputs); } catch (IllegalArgumentException e) { return false; }
+        try {
+            // Re-decode the carried native stack, including per-slot match modes installed
+            // by addons. Borrowing a broadcast pattern never waives material validation.
+            var current = FactoryPatternDetails.decode(factory.getDefinition(), host.getLevel());
+            if (current == null || !current.data().equals(factory.data())
+                    || !current.getOutputs().equals(factory.getOutputs())
+                    || !current.acceptsInputs(inputs, host.getLevel())) return false;
+            job = new FactoryJob(host, current, inputs);
+        } catch (IllegalArgumentException | ArithmeticException invalid) {
+            return false;
+        }
         jobs.add(job);
         lastError = "";
         ((PatternProviderLogicInvoker) (Object) this).ae2lightoptimizer$onPushPatternSuccess(pattern);

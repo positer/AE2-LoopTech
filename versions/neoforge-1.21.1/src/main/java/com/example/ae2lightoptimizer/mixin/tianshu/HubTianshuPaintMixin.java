@@ -8,7 +8,7 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 @Pseudo
 @Mixin(targets="com.moakiee.ae2lt.blockentity.TianshuSupercomputerControllerBlockEntity",remap=false)
 abstract class HubTianshuPaintMixin {
-    @Inject(method="setMemberFormed",at=@At("HEAD"),cancellable=true)
+    @Inject(method="setMemberFormed",at=@At("HEAD"),cancellable=true,require=0)
     private void avoidForeignBlockState(BlockPos position,boolean formed,CallbackInfo callback){
         if(HubTianshu.skipNativePaint((BlockEntity)(Object)this,position))callback.cancel();
     }

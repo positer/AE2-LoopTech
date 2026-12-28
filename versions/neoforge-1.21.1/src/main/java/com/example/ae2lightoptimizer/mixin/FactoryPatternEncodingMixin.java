@@ -31,6 +31,12 @@ public abstract class FactoryPatternEncodingMixin {
         if (!menu.stillValid(menu.getPlayer()) || (replace && original.getCount() != 1)) return;
         var recipe = ((FactoryPatternEncodingAccess) this).ae2lightoptimizer$encodeNativeRecipe();
         if (recipe == null || recipe.isEmpty()) return;
+        if (!com.example.ae2lightoptimizer.compat.FactoryProcessingModes.apply(
+                (PatternEncodingTermMenu) (Object) this,
+                (net.minecraft.server.level.ServerLevel) menu.getPlayer().level(), recipe)) {
+            menu.getPlayer().displayClientMessage(Component.translatable("gui.ae2lpt.factory.pattern_modes_failed"), false);
+            return;
+        }
         var nativePattern = PatternDetailsHelper.decodePattern(recipe, menu.getPlayer().level());
         if (nativePattern == null) return;
         var data = FactoryPatternData.get(original);

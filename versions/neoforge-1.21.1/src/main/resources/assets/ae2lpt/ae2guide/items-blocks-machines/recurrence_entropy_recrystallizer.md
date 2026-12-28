@@ -19,7 +19,7 @@ JEI lists the catalyst recipe and both ore groups. While running, the input floa
 
 Without direct ME access, the Recurrence Entropy Recrystallizer processes the largest batch that fits the current input, Poincaré Recurrence Entropy and nine output slots.
 
-- Each Netherite Scrap in the input acts as a catalyst. Spend 10 mB per scrap to produce four Ancient Debris. A full stack of 64 scraps produces 256 Ancient Debris for 640 mB and keeps all 64 scraps.
+- Each Netherite Scrap in the input acts as a catalyst. Spend 10 mB per scrap to produce one Ancient Debris. A full stack of 64 scraps produces 64 Ancient Debris for 640 mB and keeps all 64 scraps.
 - Each block of material consumes 1 mB and produces one randomly selected ore block. Cobblestone and Stone yield normal ores. Deepslate and Cobbled Deepslate yield deepslate ores. Both can produce diamond, emerald, iron, copper, redstone or lapis ore. Offline, the machine rolls among products it has room to store.
 
 Shift-right-click either input to remember the resource and amount. Repeat with the same contents, or click an empty input, to clear its target. Direct ME Network Access keeps the targets stocked. A Crafting Card lets the machine request missing craftable resources through an active ME crafting CPU.

@@ -8,11 +8,15 @@ import java.util.function.BooleanSupplier;
 
 /** Runs nested accelerations without using the Java call stack. */
 final class LoopTickerCascade<T> {
-    private final int workLimit;
+    private volatile int workLimit;
     private final ThreadLocal<Run<T>> current = new ThreadLocal<>();
 
     LoopTickerCascade(int workLimit) {
-        this.workLimit = workLimit;
+        this.workLimit = Math.max(1, workLimit);
+    }
+
+    void setWorkLimit(int workLimit) {
+        this.workLimit = Math.max(1, workLimit);
     }
 
     void run(T source, int times, BooleanSupplier step) {

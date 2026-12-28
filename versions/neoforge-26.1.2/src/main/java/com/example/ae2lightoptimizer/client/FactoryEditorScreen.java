@@ -108,7 +108,7 @@ public final class FactoryEditorScreen extends AEBaseScreen<FactoryEditorMenu> {
         int statusWidth = 344 - font.width(FactoryCompiler.MAX_SOURCE_LENGTH + "/" + FactoryCompiler.MAX_SOURCE_LENGTH) - 12;
         String text=fullStatus.getString();String shown=font.plainSubstrByWidth(text,statusWidth);
         if(!shown.equals(text))shown=font.plainSubstrByWidth(text,statusWidth-font.width("..."))+"...";
-        setTextContent("status",Component.literal(shown).withStyle(menu.displayStatus().startsWith("Line ")?net.minecraft.ChatFormatting.RED:net.minecraft.ChatFormatting.DARK_GRAY));
+        setTextContent("status",Component.literal(shown).withStyle(FactoryMessages.isError(menu.displayStatus())?net.minecraft.ChatFormatting.RED:net.minecraft.ChatFormatting.DARK_GRAY));
         if (statusHover != null) {
             statusHover.visible = !blocksMode;
             statusHover.setWidth(statusWidth);
@@ -215,6 +215,10 @@ public final class FactoryEditorScreen extends AEBaseScreen<FactoryEditorMenu> {
     }
 
     @Override public boolean keyPressed(net.minecraft.client.input.KeyEvent event) {
+        if ((event.modifiers() & GLFW.GLFW_MOD_CONTROL) != 0 && event.key() == GLFW.GLFW_KEY_S) {
+            if (menu.hasFactoryPattern()) saveCurrentCode();
+            return true;
+        }
         if (blocksMode && blocks != null) {
             if (blocks.isTextEditing() && (event.modifiers() & GLFW.GLFW_MOD_CONTROL) != 0 && event.key() == GLFW.GLFW_KEY_V) { if (blocks.pasteText(minecraft.keyboardHandler.getClipboard())) return true; }
             if (event.key() == GLFW.GLFW_KEY_ESCAPE && blocks.escape()) return true;

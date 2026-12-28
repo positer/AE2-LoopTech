@@ -104,22 +104,180 @@ public final class RipperNativeCrafting {
             for (var pattern : state.remaining.keySet()) {
                 if (!CraftingRipperPatterns.supportsPattern(pattern, level)) return Result.INVALID;
             }
-            Prepared prepared = null;
-            for (var pattern : state.remaining.keySet()) {
-                if (job.ae2lightoptimizer$hasSchedule()) {
-                    var current = job.ae2lightoptimizer$currentPattern();
-                    if (current == null || !current.getDefinition().equals(pattern.getDefinition())) continue;
+            int budget = toolBudget(state, level);
+            var tools = budget > 1 ? ToolSelection.tryCreate(inventory, state.remaining.keySet().iterator().next(), level) : null;
+            if (tools == null) budget = 1;
+            int maxMs = com.example.ae2lightoptimizer.config.LoopTechRuntimeConfig.ripper().nativeToolMaxTickMillis();
+            long deadlineNanos = (budget > 1 && maxMs > 0) ? System.nanoTime() + maxMs * 1_000_000L : Long.MAX_VALUE;
+            for (int i = 0; i < budget; i++) {
+                if (i > 0 && (i & 63) == 0 && System.nanoTime() >= deadlineNanos) break;
+                Prepared prepared = null;
+                for (var pattern : state.remaining.keySet()) {
+                    if (job.ae2lightoptimizer$hasSchedule()) {
+                        var current = job.ae2lightoptimizer$currentPattern();
+                        if (current == null || !current.getDefinition().equals(pattern.getDefinition())) continue;
+                    }
+                    prepared = tools == null ? prepare(pattern, state, inventory, level) : tools.select(level);
+                    if (prepared != null) break;
                 }
-                prepared = prepare(pattern, state, inventory, level);
-                if (prepared != null) break;
+                if (prepared == null) return Result.INVALID;
+                // The first committed operation marks the job as started; no AE is charged for it.
+                state.paid = true;
+                // Each step uses the previous *actual* remainder, including breakage.
+                // No damage roll is predicted, copied, or repeated during preflight.
+                var result = commit(prepared, state, inventory, job, level);
+                if (result != Result.PROGRESSED || !state.credits.isEmpty()) return result;
             }
-            if (prepared == null) return Result.INVALID;
-            // The first committed operation marks the job as started; no AE is charged for it.
-            state.paid = true;
-            return commit(prepared, state, inventory, job, level);
+            return Result.PROGRESSED;
         } catch (IllegalArgumentException | ArithmeticException invalidPlan) {
             state.invalid = true;
             return Result.INVALID;
+        }
+    }
+
+    // Keep maps and mixed world-dependent jobs on their single-operation continuation.
+    // Single-pattern non-map recipes can run up to the configured per-tick budget and soft
+    // wall-clock limit while firing every real remainder/crafting callback.
+    private static int toolBudget(State state, Level level) {
+        if (state.remaining.size() != 1 || !state.credits.isEmpty()) return 1;
+        var pattern = state.remaining.keySet().iterator().next();
+        for (var output : pattern.getOutputs()) {
+            if (output.what() instanceof AEItemKey item
+                    && item.get(net.minecraft.core.component.DataComponents.MAP_POST_PROCESSING) != null) return 1;
+        }
+        int configured = com.example.ae2lightoptimizer.config.LoopTechRuntimeConfig.ripper().nativeToolOpsPerTick();
+        return configured == 0 ? Integer.MAX_VALUE : configured;
+    }
+
+    /**
+     * A single dynamic recipe has no virtual identity credits. Ask AE2 for the real inputs
+     * against the live CPU, reserving only this operation in a read-only view. The next
+     * call sees the actual returned remainder. Selection never calls a random remainder.
+     */
+    private static final class ToolSelection implements appeng.crafting.inv.ICraftingInventory {
+        private final ListCraftingInventory inventory;
+        private final IPatternDetails pattern;
+        private final IPatternDetails selection;
+        private final IMolecularAssemblerSupportedPattern assemblerPattern;
+        private final appeng.crafting.pattern.EncodedCraftingPattern encodedCrafting;
+        private final CraftingRecipe craftingRecipe;
+        private final SmithingRecipe smithingRecipe;
+        private final StonecutterRecipe stonecutterRecipe;
+        private final Map<AEKey, Long> reserved = new LinkedHashMap<>();
+        private final List<ItemStack> grid = new ArrayList<>(java.util.Collections.nCopies(9, ItemStack.EMPTY));
+        private final KeyCounter scratchOut = new KeyCounter();
+        private final KeyCounter scratchRem = new KeyCounter();
+
+        @Nullable
+        static ToolSelection tryCreate(ListCraftingInventory inventory, IPatternDetails pattern, Level level) {
+            if (!(pattern instanceof IMolecularAssemblerSupportedPattern mp)) return null;
+            var rm = ((net.minecraft.server.level.ServerLevel) level).getServer().getRecipeManager();
+            if (pattern instanceof AECraftingPattern) {
+                var encoded = pattern.getDefinition().get(AEComponents.ENCODED_CRAFTING_PATTERN);
+                if (encoded == null) return null;
+                var holder = rm.byKey(encoded.recipeId()).orElse(null);
+                if (holder == null || holder.value().getType() != RecipeType.CRAFTING
+                        || !(holder.value() instanceof CraftingRecipe recipe)) return null;
+                return new ToolSelection(inventory, pattern, mp, encoded, recipe, null, null);
+            }
+            if (pattern instanceof AESmithingTablePattern smithing) {
+                var holder = rm.byKey(smithing.getRecipeId()).orElse(null);
+                if (holder == null || holder.value().getType() != RecipeType.SMITHING
+                        || !(holder.value() instanceof SmithingRecipe recipe)) return null;
+                return new ToolSelection(inventory, pattern, mp, null, null, recipe, null);
+            }
+            if (pattern instanceof CatalogSmithingPattern smithing) {
+                var holder = rm.byKey(smithing.getRecipeId()).orElse(null);
+                if (holder == null || holder.value().getType() != RecipeType.SMITHING
+                        || !(holder.value() instanceof SmithingRecipe recipe)) return null;
+                return new ToolSelection(inventory, pattern, mp, null, null, recipe, null);
+            }
+            if (pattern instanceof AEStonecuttingPattern stonecutting) {
+                var holder = rm.byKey(stonecutting.getRecipeId()).orElse(null);
+                if (holder == null || holder.value().getType() != RecipeType.STONECUTTING
+                        || !(holder.value() instanceof StonecutterRecipe recipe)) return null;
+                return new ToolSelection(inventory, pattern, mp, null, null, null, recipe);
+            }
+            return null;
+        }
+
+        private ToolSelection(ListCraftingInventory inventory, IPatternDetails pattern,
+                IMolecularAssemblerSupportedPattern assemblerPattern,
+                @Nullable appeng.crafting.pattern.EncodedCraftingPattern encodedCrafting,
+                @Nullable CraftingRecipe craftingRecipe,
+                @Nullable SmithingRecipe smithingRecipe,
+                @Nullable StonecutterRecipe stonecutterRecipe) {
+            this.inventory = inventory;
+            this.pattern = pattern;
+            this.selection = withoutRemainders(pattern);
+            this.assemblerPattern = assemblerPattern;
+            this.encodedCrafting = encodedCrafting;
+            this.craftingRecipe = craftingRecipe;
+            this.smithingRecipe = smithingRecipe;
+            this.stonecutterRecipe = stonecutterRecipe;
+        }
+
+        @Override public Iterable<AEKey> findFuzzyTemplates(AEKey key) {
+            return inventory.findFuzzyTemplates(key);
+        }
+
+        @Override public long extract(AEKey key, long amount, Actionable mode) {
+            long free = inventory.list.get(key) - reserved.getOrDefault(key, 0L);
+            if (free < 0 || amount < 0) throw new IllegalArgumentException("Invalid tool reservation");
+            long taken = Math.min(amount, free);
+            if (mode == Actionable.MODULATE && taken > 0) reserved.merge(key, taken, Math::addExact);
+            return taken;
+        }
+
+        @Override public void insert(AEKey key, long amount, Actionable mode) {
+            if (mode != Actionable.MODULATE || amount == 0) return;
+            long held = reserved.getOrDefault(key, 0L);
+            if (amount < 0 || amount > held) throw new IllegalArgumentException("Invalid tool reservation refund");
+            if (amount == held) reserved.remove(key);
+            else reserved.put(key, held - amount);
+        }
+
+        private ItemStack assembleCached(Level level) {
+            if (craftingRecipe != null) {
+                for (int slot = 0; slot < grid.size(); slot++) {
+                    if (GenericStack.unwrapItemStack(grid.get(slot)) != null) {
+                        grid.set(slot, encodedCrafting.inputs().get(slot).copy());
+                    }
+                }
+                var input = CraftingInput.of(3, 3, grid);
+                return craftingRecipe.matches(input, level)
+                        ? craftingRecipe.assemble(input) : ItemStack.EMPTY;
+            }
+            if (smithingRecipe != null) {
+                var input = new SmithingRecipeInput(grid.get(3), grid.get(4), grid.get(5));
+                return smithingRecipe.matches(input, level)
+                        ? smithingRecipe.assemble(input) : ItemStack.EMPTY;
+            }
+            if (stonecutterRecipe != null) {
+                var input = new SingleRecipeInput(grid.get(4));
+                return stonecutterRecipe.matches(input, level)
+                        ? stonecutterRecipe.assemble(input) : ItemStack.EMPTY;
+            }
+            return ItemStack.EMPTY;
+        }
+
+        @Nullable Prepared select(Level level) {
+            reserved.clear();
+            scratchOut.clear();
+            scratchRem.clear();
+            var inputs = CraftingCpuHelper.extractPatternInputs(selection, this, level, scratchOut, scratchRem);
+            if (inputs == null || reserved.isEmpty()) return null;
+            for (int slot = 0; slot < 9; slot++) grid.set(slot, ItemStack.EMPTY);
+            assemblerPattern.fillCraftingGrid(inputs, grid::set);
+            for (var input : inputs) {
+                input.removeZeros();
+                if (!input.isEmpty()) return null;
+            }
+            var output = assembleCached(level);
+            var goal = pattern.getPrimaryOutput();
+            if (output.isEmpty() || output.getCount() != goal.amount()
+                    || !goal.what().equals(AEItemKey.of(output))) return null;
+            return new Prepared(pattern, Map.copyOf(reserved), List.of(), new ArrayList<>(grid), output, List.of());
         }
     }
 

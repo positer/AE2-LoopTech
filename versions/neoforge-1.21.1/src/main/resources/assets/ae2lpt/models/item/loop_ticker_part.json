@@ -3,7 +3,8 @@
   "parent": "ae2:item/part_base",
   "textures": {
     "sides": "ae2lpt:block/loop_ticker_sides",
-    "front": "ae2lpt:block/loop_ticker"
+    "front": "ae2lpt:block/loop_ticker",
+    "particle": "#front"
   },
   "elements": [
     {

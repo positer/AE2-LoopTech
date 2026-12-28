@@ -174,10 +174,33 @@ final class ExternalProviderBridge {
         }
     };
 
+    private static final ClassValue<Optional<Method>> MEK_MODE_IS_INTERFACE_ONLY = new ClassValue<>() {
+        @Override
+        protected Optional<Method> computeValue(Class<?> type) {
+            return findNoArgMethod(type, "isInterfaceOnly");
+        }
+    };
+
     private static final ClassValue<Optional<Method>> MEK_MODE_IS_OUTPUT = new ClassValue<>() {
         @Override
         protected Optional<Method> computeValue(Class<?> type) {
             return findNoArgMethod(type, "isOutputInterface");
+        }
+    };
+
+    private static final ClassValue<Optional<Method>> MEK_STATIC_MODE_OF = new ClassValue<>() {
+        @Override
+        protected Optional<Method> computeValue(Class<?> type) {
+            try {
+                Class<?> api = Class.forName("com.beipuo.mekenergistics.blockentity.api.MeAeMachine",
+                        false, type.getClassLoader());
+                if (!api.isAssignableFrom(type)) return Optional.empty();
+                Method m = api.getMethod("modeOf", api);
+                m.setAccessible(true);
+                return Optional.of(m);
+            } catch (ClassNotFoundException | NoSuchMethodException | LinkageError ignored) {
+                return Optional.empty();
+            }
         }
     };
 
@@ -235,19 +258,37 @@ final class ExternalProviderBridge {
     private static final ClassValue<Optional<Field>> MEK_SUPPORT_PATTERNS = new ClassValue<>() {
         @Override
         protected Optional<Field> computeValue(Class<?> type) {
-            for (Class<?> cur = type; cur != null && cur != Object.class; cur = cur.getSuperclass()) {
-                try {
-                    Field f = cur.getDeclaredField("patterns");
-                    if (List.class.isAssignableFrom(f.getType())) {
-                        f.setAccessible(true);
-                        return Optional.of(f);
-                    }
-                } catch (NoSuchFieldException | LinkageError ignored) {
-                }
-            }
-            return Optional.empty();
+            return findSupportCollectionField(type, "patterns", List.class);
         }
     };
+
+    private static final ClassValue<Optional<Field>> MEK_SUPPORT_PATTERN_LOOKUP = new ClassValue<>() {
+        @Override
+        protected Optional<Field> computeValue(Class<?> type) {
+            return findSupportCollectionField(type, "patternLookup", Set.class);
+        }
+    };
+
+    private static final ClassValue<Optional<Field>> MEK_SUPPORT_PATTERN_DEFS = new ClassValue<>() {
+        @Override
+        protected Optional<Field> computeValue(Class<?> type) {
+            return findSupportCollectionField(type, "patternDefinitions", Set.class);
+        }
+    };
+
+    private static Optional<Field> findSupportCollectionField(Class<?> type, String name, Class<?> expected) {
+        for (Class<?> cur = type; cur != null && cur != Object.class; cur = cur.getSuperclass()) {
+            try {
+                Field f = cur.getDeclaredField(name);
+                if (expected.isAssignableFrom(f.getType())) {
+                    f.setAccessible(true);
+                    return Optional.of(f);
+                }
+            } catch (NoSuchFieldException | LinkageError ignored) {
+            }
+        }
+        return Optional.empty();
+    }
 
     private static Optional<Method> findNoArgMethod(Class<?> type, String methodName) {
         var visited = Collections.newSetFromMap(new IdentityHashMap<Class<?>, Boolean>());
@@ -273,16 +314,41 @@ final class ExternalProviderBridge {
     private static boolean isMekOutputInterface(Object owner, ICraftingProvider provider) {
         if (!MEK_UPGRADE_OWNER.get(owner.getClass()) && !MEK_UPGRADE_OWNER.get(provider.getClass())) return false;
         try {
-            Object target = MEK_MODE_GETTER.get(owner.getClass()).isPresent() ? owner : provider;
-            Method modeGetter = MEK_MODE_GETTER.get(target.getClass()).orElse(null);
-            if (modeGetter == null) return false;
-            Object mode = modeGetter.invoke(target);
-            if (mode == null) return false;
-            Method flag = MEK_MODE_IS_OUTPUT.get(mode.getClass()).orElse(null);
-            return flag != null && Boolean.TRUE.equals(flag.invoke(mode));
+            Object mode = resolveMekMode(owner, provider);
+            return isExcludedMekMode(mode);
         } catch (ReflectiveOperationException | RuntimeException | LinkageError ignored) {
             return false;
         }
+    }
+
+    private static Object resolveMekMode(Object owner, Object provider) throws ReflectiveOperationException {
+        Method modeGetter = MEK_MODE_GETTER.get(owner.getClass()).orElse(null);
+        if (modeGetter != null) return modeGetter.invoke(owner);
+        if (provider != null) {
+            modeGetter = MEK_MODE_GETTER.get(provider.getClass()).orElse(null);
+            if (modeGetter != null) return modeGetter.invoke(provider);
+        }
+        Method staticMode = MEK_STATIC_MODE_OF.get(owner.getClass()).orElse(null);
+        if (staticMode != null) return staticMode.invoke(null, owner);
+        if (provider != null) {
+            staticMode = MEK_STATIC_MODE_OF.get(provider.getClass()).orElse(null);
+            if (staticMode != null) return staticMode.invoke(null, provider);
+        }
+        return null;
+    }
+
+    static boolean isExcludedMekMode(Object mode) throws ReflectiveOperationException {
+        if (mode == null) return false;
+        // Mek Energistics 4.x: COMBINED has both isPatternProvider() and isOutputInterface(),
+        // and only OUTPUT_INTERFACE returns isInterfaceOnly() == true.
+        // Built-in ME machines default to NONE (not excluded when exposed as ICraftingProvider).
+        Method isInterfaceOnly = MEK_MODE_IS_INTERFACE_ONLY.get(mode.getClass()).orElse(null);
+        if (isInterfaceOnly != null) {
+            return Boolean.TRUE.equals(isInterfaceOnly.invoke(mode));
+        }
+        // Mek Energistics 3.x: only OUTPUT_INTERFACE returns isOutputInterface() == true.
+        Method flag = MEK_MODE_IS_OUTPUT.get(mode.getClass()).orElse(null);
+        return flag != null && Boolean.TRUE.equals(flag.invoke(mode));
     }
 
     private static boolean implementsAnyInterface(Class<?> cls, String... names) {
@@ -639,31 +705,60 @@ final class ExternalProviderBridge {
             if (support == null) return false;
             // Ensure MekEnergistics initializes its lazy pattern cache before borrowing into patterns.
             provider.getAvailablePatterns();
-            Field patternsField = MEK_SUPPORT_PATTERNS.get(support.getClass()).orElse(null);
-            if (patternsField == null) return false;
-            Object raw = patternsField.get(support);
-            if (!(raw instanceof List<?>)) return false;
-            List<Object> patterns = castList(raw);
-            var def = pattern.getDefinition();
-            for (Object existing : patterns) {
-                if (existing == pattern || (existing instanceof IPatternDetails pd
-                        && def != null && def.equals(pd.getDefinition()))) {
-                    return false;
-                }
-            }
-            int addedIndex = patterns.size();
-            patterns.add(pattern);
-            try (var ignored = BroadcastDispatchContext.enter(provider, pattern)) {
-                return provider.pushPattern(pattern, attempt);
-            } finally {
-                if (addedIndex < patterns.size() && patterns.get(addedIndex) == pattern) {
-                    patterns.remove(addedIndex);
-                } else {
-                    patterns.removeIf(e -> e == pattern);
-                }
-            }
+            return borrowMekSupportCollections(support, pattern, pattern.getDefinition(),
+                    () -> {
+                        try (var ignored = BroadcastDispatchContext.enter(provider, pattern)) {
+                            return provider.pushPattern(pattern, attempt);
+                        }
+                    });
         } catch (ReflectiveOperationException | RuntimeException | LinkageError ignored) {
             return false;
+        }
+    }
+
+    static boolean borrowMekSupportCollections(Object support, Object pattern, Object def,
+            java.util.function.BooleanSupplier pushAction) throws ReflectiveOperationException {
+        Field patternsField = MEK_SUPPORT_PATTERNS.get(support.getClass()).orElse(null);
+        if (patternsField == null) return false;
+        Object raw = patternsField.get(support);
+        if (!(raw instanceof List<?>)) return false;
+        List<Object> patterns = castList(raw);
+        for (Object existing : patterns) {
+            if (existing == pattern || (existing instanceof IPatternDetails pd
+                    && def != null && def.equals(pd.getDefinition()))) {
+                return false;
+            }
+        }
+        Field lookupField = MEK_SUPPORT_PATTERN_LOOKUP.get(support.getClass()).orElse(null);
+        Object rawLookup = lookupField == null ? null : lookupField.get(support);
+        Set<Object> lookup = rawLookup instanceof Set<?> ? castSet(rawLookup) : null;
+        Field defsField = MEK_SUPPORT_PATTERN_DEFS.get(support.getClass()).orElse(null);
+        Object rawDefs = defsField == null ? null : defsField.get(support);
+        Set<Object> defs = rawDefs instanceof Set<?> ? castSet(rawDefs) : null;
+        if (defs != null && def != null && defs.contains(def)) {
+            return false;
+        }
+        int addedIndex = patterns.size();
+        patterns.add(pattern);
+        try {
+            // Each successful insertion must be protected before touching the next optional cache.
+            boolean addedLookup = lookup != null && lookup.add(pattern);
+            try {
+                boolean addedDef = defs != null && def != null && defs.add(def);
+                try {
+                    return pushAction.getAsBoolean();
+                } finally {
+                    if (addedDef) defs.remove(def);
+                }
+            } finally {
+                if (addedLookup) lookup.remove(pattern);
+            }
+        } finally {
+            if (addedIndex < patterns.size() && patterns.get(addedIndex) == pattern) {
+                patterns.remove(addedIndex);
+            } else {
+                patterns.removeIf(e -> e == pattern);
+            }
         }
     }
 

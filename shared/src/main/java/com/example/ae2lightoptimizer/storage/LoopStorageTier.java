@@ -36,7 +36,7 @@ public enum LoopStorageTier {
     }
 
     public long capacityBytes() {
-        return infinite ? Long.MAX_VALUE : Math.multiplyExact(singleTypeCapacityBytes, aggregateMultiplier);
+        return infinite ? Long.MAX_VALUE : Math.multiplyExact(singleTypeCapacityBytes, aggregateMultiplier());
     }
 
     public long singleTypeCapacityBytes() {
@@ -44,19 +44,26 @@ public enum LoopStorageTier {
     }
 
     public int aggregateMultiplier() {
-        return aggregateMultiplier;
+        if (infinite || aggregateMultiplier <= 1) return aggregateMultiplier;
+        return com.example.ae2lightoptimizer.config.LoopTechRuntimeConfig.storage().megaTierAggregateMultiplier();
     }
 
     public boolean usesAggregatePool() {
-        return infinite || aggregateMultiplier > 1;
+        return infinite || aggregateMultiplier() > 1;
     }
 
     public int bytesPerType() {
-        return bytesPerType;
+        if (infinite || aggregateMultiplier <= 1) return bytesPerType;
+        if (com.example.ae2lightoptimizer.config.LoopTechRuntimeConfig.storage().megaTierUnlimitedTypes()) {
+            return 0;
+        }
+        return Math.toIntExact(Math.max(1L, singleTypeCapacityBytes / 128L));
     }
 
     public int maxTypes() {
-        return maxTypes;
+        if (infinite || aggregateMultiplier <= 1) return maxTypes;
+        return com.example.ae2lightoptimizer.config.LoopTechRuntimeConfig.storage().megaTierUnlimitedTypes()
+                ? Integer.MAX_VALUE : 63;
     }
 
     public boolean infinite() {
@@ -64,7 +71,7 @@ public enum LoopStorageTier {
     }
 
     public boolean hasTypeLimit() {
-        return maxTypes != Integer.MAX_VALUE;
+        return maxTypes() != Integer.MAX_VALUE;
     }
 
     public double idleDrain() {

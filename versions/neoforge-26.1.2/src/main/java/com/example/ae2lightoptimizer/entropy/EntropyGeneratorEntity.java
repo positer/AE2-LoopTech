@@ -69,9 +69,17 @@ public final class EntropyGeneratorEntity extends AENetworkedInvBlockEntity {
     public long currentRate() { return currentRate; }
     public long storedFe() { return storedFe; }
 
+    private static int fuelPerTick() {
+        return com.example.ae2lightoptimizer.config.LoopTechRuntimeConfig.entropyGenerator().fuelPerTickMb();
+    }
+
     private long ratedOutput() {
+        var cfg = com.example.ae2lightoptimizer.config.LoopTechRuntimeConfig.entropyGenerator();
         long base = (coreSize * 4L) << upgrades.getInstalledUpgrades(AEItems.SPEED_CARD);
-        return upgrades.isInstalled(ModItems.LOOP_CARD.get()) ? base / 8 : base;
+        double scaled = base * cfg.outputMultiplier();
+        long raw = scaled >= (Long.MAX_VALUE / 8000L) ? (Long.MAX_VALUE / 8000L) : Math.max(0L, Math.round(scaled));
+        return cfg.allowLoopCardRecycling() && upgrades.isInstalled(ModItems.LOOP_CARD.get())
+                ? raw / cfg.loopCardOutputDivisor() : raw;
     }
 
     public long capacityFe() { return 8000L * ratedOutput(); }
@@ -111,7 +119,9 @@ public final class EntropyGeneratorEntity extends AENetworkedInvBlockEntity {
         long rate = ratedOutput();
         currentRate = 0;
         var grid = networkInteraction ? getMainNode().getGrid() : null;
-        boolean recycling = upgrades.isInstalled(ModItems.LOOP_CARD.get());
+        var cfg = com.example.ae2lightoptimizer.config.LoopTechRuntimeConfig.entropyGenerator();
+        boolean recycling = cfg.allowLoopCardRecycling() && upgrades.isInstalled(ModItems.LOOP_CARD.get());
+        int fuelCost = fuelPerTick();
         // A full buffer must be able to resume production on the same tick that an output opens.
         boolean preFlushed = networkInteraction && storedFe > capacityFe() - rate;
         if (preFlushed) distribute(level, grid, rate, enabled);
@@ -119,21 +129,21 @@ public final class EntropyGeneratorEntity extends AENetworkedInvBlockEntity {
         if (networkInteraction && recovered > 0) returnEntropy();
         if (enabled && storedFe <= capacityFe() - rate) {
             // With a Loop Card, request only the deficit for one cycle. Never prefetch the refund.
-            int target = recycling ? FLUID_PER_TICK : TANK_CAPACITY;
+            int target = recycling ? fuelCost : TANK_CAPACITY;
             if (grid != null && getMainNode().isActive() && fuelAmount() < target
-                    && (fuelAmount() < FLUID_PER_TICK || level.getGameTime() % 5 == 0)) {
+                    && (fuelAmount() < fuelCost || level.getGameTime() % 5 == 0)) {
                 int pulled = (int) grid.getStorageService().getInventory().extract(EntropyContent.key(),
                         target - fuelAmount(), Actionable.MODULATE, IActionSource.ofMachine(this));
                 if (pulled > 0) setFuel(fuelAmount() + pulled);
             }
-            if (fuelAmount() >= FLUID_PER_TICK) {
+            if (fuelAmount() >= fuelCost) {
                 // Consume recovered fuel first. An equal refund fits even when the tank is full.
-                recovered = recycling ? FLUID_PER_TICK : 0;
+                recovered = recycling ? fuelCost : 0;
                 if (recycling) {
                     setChanged();
                     if (networkInteraction) returnEntropy();
                 } else {
-                    setFuel(fuelAmount() - FLUID_PER_TICK);
+                    setFuel(fuelAmount() - fuelCost);
                 }
                 storedFe += rate;
                 currentRate = rate;
@@ -313,7 +323,7 @@ public final class EntropyGeneratorEntity extends AENetworkedInvBlockEntity {
     @Override public void loadTag(ValueInput data) {
         super.loadTag(data);
         setFuel(Math.clamp(data.getIntOr("fuel", 0), 0, TANK_CAPACITY));
-        recovered = Math.clamp(data.getIntOr("recovered", 0), 0, Math.min(fuelAmount(), FLUID_PER_TICK));
+        recovered = Math.clamp(data.getIntOr("recovered", 0), 0, Math.min(fuelAmount(), fuelPerTick()));
         storedFe = Math.max(0, data.getLongOr("storedFe", 0));
         spentFraction = data.getDoubleOr("spentFraction", 0);
         redstoneMode = Math.clamp(data.getIntOr("redstoneMode", 0), 0, 2);

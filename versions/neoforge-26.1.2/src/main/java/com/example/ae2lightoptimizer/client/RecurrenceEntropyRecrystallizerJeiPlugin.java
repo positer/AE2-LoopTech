@@ -41,7 +41,7 @@ public final class RecurrenceEntropyRecrystallizerJeiPlugin implements IModPlugi
 
     @Override
     public void registerRecipes(IRecipeRegistration registration) {
-        registration.addRecipes(TYPE, List.of(Recipe.values()));
+        registration.addRecipes(TYPE, java.util.Arrays.stream(Recipe.values()).filter(Recipe::isEnabled).toList());
     }
 
     @Override

@@ -13,7 +13,7 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 @Pseudo
 @Mixin(targets="com.glodblock.github.extendedae.common.tileentities.matrix.TileAssemblerMatrixPattern",remap=false)
 public abstract class HubExtendedMatrixPatternMixin {
-    @Inject(method="pushPattern",at=@At("HEAD"),cancellable=true)
+    @Inject(method="pushPattern",at=@At("HEAD"),cancellable=true,require=0)
     private void ae2lpt$onlinePoolOnly(IPatternDetails details,KeyCounter[] in,CallbackInfoReturnable<Boolean> cir){
         if(!HubAddons.acceptsNativePattern((BlockEntity)(Object)this,details))cir.setReturnValue(false);
     }

@@ -121,7 +121,12 @@ public final class WorldRecipeCatalog {
 
     record Entry(ResourceLocation id, int priority, List<Requirement> requirements,
                  FluidInput fluidInput, FluidOutput fluidOutput,
-                 ItemStack result, Consumer<ItemStack> prepareResult) {
+                 ItemStack result, Consumer<ItemStack> prepareResult, boolean crystalGrowth) {
+        Entry(ResourceLocation id, int priority, List<Requirement> requirements,
+              FluidInput fluidInput, FluidOutput fluidOutput,
+              ItemStack result, Consumer<ItemStack> prepareResult) {
+            this(id, priority, requirements, fluidInput, fluidOutput, result, prepareResult, false);
+        }
         int totalRequired() {
             int total = 0;
             for (var requirement : requirements) {
@@ -231,7 +236,8 @@ public final class WorldRecipeCatalog {
 
     static List<Entry> entries(MinecraftServer server) {
         synchronized (CACHE) {
-            long revision = WorldSimulatorContent.configRevision();
+            long revision = WorldSimulatorContent.configRevision()
+                    + com.example.ae2lightoptimizer.config.LoopTechRuntimeConfig.revision();
             var recipeManager = server.getRecipeManager();
             var cached = CACHE.get(server);
             if (cached == null || cached.configRevision != revision || cached.recipeManager != recipeManager) {
@@ -299,12 +305,14 @@ public final class WorldRecipeCatalog {
     private static List<Entry> discover(Iterable<RecipeHolder<?>> recipes, RegistryAccess registries) {
         var entries = new ArrayList<Entry>();
         var recurrence = ResourceLocation.parse("ae2lpt:singularity_recurrence");
-        if (WorldSimulatorContent.permits(recurrence.toString(), "ae2lpt:fluid_immersion")) {
+        var recrystCfg = com.example.ae2lightoptimizer.config.LoopTechRuntimeConfig.recrystallizer();
+        if (recrystCfg.worldSingularityImmersionEnabled()
+                && WorldSimulatorContent.permits(recurrence.toString(), "ae2lpt:fluid_immersion")) {
             var matterBall = appeng.core.definitions.AEItems.MATTER_BALL;
             var singularity = appeng.core.definitions.AEItems.SINGULARITY;
             entries.add(new Entry(recurrence, 0, List.of(Requirement.raw(stack -> stack.is(matterBall.asItem()), 1)),
                     FluidInput.raw(fluid -> com.example.ae2lightoptimizer.entropy.EntropyContent.SOURCE.get().isSame(fluid), 1000),
-                    null, singularity.stack(4), null));
+                    null, singularity.stack(recrystCfg.worldSingularityYield()), null));
         }
         // 1000 mB lava (raw material) with pointed dripstone and cauldron catalysts -> 1250 mB lava per batch.
         var lavaRenewal = ResourceLocation.parse(WorldSimulatorExtraRecipes.LAVA_RENEWAL_ID);
@@ -498,7 +506,7 @@ public final class WorldRecipeCatalog {
                     FluidInput.fuel(fluid -> fluid.defaultFluidState().isSource()
                             && "minecraft:water".equals(BuiltInRegistries.FLUID.getKey(fluid).toString()),
                             WorldSimulatorExtraRecipes.WATER_PER_CRYSTAL_GROWTH),
-                    null, new ItemStack(product, family.outputCount()), null));
+                    null, new ItemStack(product, family.outputCount()), null, true));
         }
     }
 

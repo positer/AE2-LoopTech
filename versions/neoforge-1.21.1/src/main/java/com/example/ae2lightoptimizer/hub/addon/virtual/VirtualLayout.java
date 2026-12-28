@@ -67,11 +67,15 @@ final class VirtualLayout {
     }
 
     static List<Group> assign(List<Part> parts) {
+        return assign(parts, false);
+    }
+
+    static List<Group> assign(List<Part> parts, boolean replacesTierOne) {
         var pools = new EnumMap<Kind, List<Part>>(Kind.class);
         for (Kind kind : Kind.values()) pools.put(kind, new ArrayList<>());
         parts.stream().sorted(POSITION).forEach(p -> pools.get(p.kind).add(p));
         var machines = new ArrayList<Slots>();
-        // A Tier 1 web remains a controller while enclosed. Pair only webs with the same owner.
+        // Older webs remain controllers while enclosed. New webs replace the inner controller.
         for (var web : pools.get(Kind.WEB)) machines.add(new Slots(web));
         reserve(pools, machines, Kind.STELLAR, Kind.ASSEMBLY);
         // Two confluence cores in the same stellar unit are invalid in AE2VE.
@@ -80,7 +84,11 @@ final class VirtualLayout {
             machines.removeIf(s -> s.controller.kind == Kind.STELLAR);
         }
         reserve(pools, machines, Kind.STRIP, Kind.HATCH);
-        reserve(pools, machines, Kind.CELESTIAL, Kind.WEB);
+        if (replacesTierOne) {
+            for (var core : pools.get(Kind.CELESTIAL)) machines.add(new Slots(core));
+        } else {
+            reserve(pools, machines, Kind.CELESTIAL, Kind.WEB);
+        }
         machines.sort(Comparator.comparing(s -> s.controller, POSITION));
         // Keep all real sockets exclusive. Give the unique power core priority over a second upgrade.
         for (var kind : List.of(Kind.POWER, Kind.ASSEMBLY, Kind.ASCENSION, Kind.HATCH,

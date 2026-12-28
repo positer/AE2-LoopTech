@@ -13,7 +13,7 @@ import net.neoforged.neoforge.registries.DeferredHolder;
 /** Only the part above AE2's visible long is stored here. Keep the complete key, including components. */
 public record CellExcess(GenericStack identity, String digits) {
     static final BigInteger WINDOW = BigInteger.valueOf(Long.MAX_VALUE);
-    static final BigInteger LIMIT = BigInteger.TEN.pow(64).subtract(BigInteger.ONE);
+    static final BigInteger LIMIT = com.example.ae2lightoptimizer.crafting.BulkQuantity.MAX;
     private static final Codec<List<CellExcess>> ENTRIES = RecordCodecBuilder.<CellExcess>create(i -> i.group(
             GenericStack.CODEC.fieldOf("key").forGetter(CellExcess::identity),
             Codec.string(1, 64).validate(s -> s.matches("[1-9][0-9]*")

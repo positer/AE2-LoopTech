@@ -442,13 +442,35 @@ public final class WorldSimulatorBlockEntity extends appeng.blockentity.grid.AEN
 
         refreshPlan(level, direct);
         if (plans.isEmpty() || ++work < cycleTicks()) return false;
+        double energyCost = com.example.ae2lightoptimizer.config.LoopTechRuntimeConfig.worldSimulator().energyPerCycleAe();
+        appeng.api.networking.energy.IEnergyService energyService = null;
+        if (energyCost > 0.0) {
+            var powerGrid = getMainNode().getGrid();
+            if (powerGrid == null) {
+                work = cycleTicks();
+                return false;
+            }
+            energyService = powerGrid.getEnergyService();
+            double available = energyService.extractAEPower(energyCost, Actionable.SIMULATE,
+                    appeng.api.config.PowerMultiplier.ONE);
+            if (available + 1e-6 < energyCost) {
+                work = cycleTicks();
+                return false;
+            }
+        }
         work = 0;
         boolean crafted = false;
         for (var batch : plans) {
-            if (!finish(batch, storage)) break;
+            if (!finish(level, batch, storage)) break;
             crafted = true;
         }
-        if (crafted) dirty = true;
+        if (crafted) {
+            if (energyService != null && energyCost > 0.0) {
+                energyService.extractAEPower(energyCost, Actionable.MODULATE,
+                        appeng.api.config.PowerMultiplier.ONE);
+            }
+            dirty = true;
+        }
         return crafted;
     }
 
@@ -666,8 +688,11 @@ public final class WorldSimulatorBlockEntity extends appeng.blockentity.grid.AEN
         return amount;
     }
 
-    private boolean finish(WorldRecipeCatalog.Plan batch, MEStorage storage) {
+    private boolean finish(ServerLevel level, WorldRecipeCatalog.Plan batch, MEStorage storage) {
         var recipe = batch.recipe();
+        if (recipe.crystalGrowth()) {
+            return finishCrystalGrowth(level, batch, storage);
+        }
         int count = batch.items().batches();
         var result = recipe.result();
         if (!result.isEmpty()) {
@@ -694,6 +719,82 @@ public final class WorldSimulatorBlockEntity extends appeng.blockentity.grid.AEN
             if (consumed > 0) {
                 var stack = items.getStackInSlot(slot);
                 items.setItemDirect(slot, stack.copyWithCount(stack.getCount() - consumed));
+            }
+        }
+        if (recipe.fluidInput() != null) {
+            int consumed = recipe.fluidInput().consumedFor(count);
+            if (consumed > 0) {
+                var input = getFluid(0);
+                setFluid(0, input.copyWithAmount(input.getAmount() - consumed));
+            }
+            if (!batch.fluidOutput().isEmpty()) {
+                deliver(storage, AEFluidKey.of(batch.fluidOutput()), batch.fluidOutput().getAmount());
+            }
+        }
+        return true;
+    }
+
+    private boolean finishCrystalGrowth(ServerLevel level, WorldRecipeCatalog.Plan batch, MEStorage storage) {
+        var recipe = batch.recipe();
+        int count = batch.items().batches();
+        var cfg = com.example.ae2lightoptimizer.config.LoopTechRuntimeConfig.worldSimulator().crystalGrowth();
+        var rng = level.getRandom();
+        var result = recipe.result();
+        if (!result.isEmpty()) {
+            long produced = CrystalGrowthSettlement.rollOutputAmount(count, result.getCount(), cfg, rng::nextDouble);
+            if (produced > 0L) {
+                deliver(storage, AEItemKey.of(result), produced);
+            }
+        }
+        if (cfg.degradeEnabled() && !recipe.requirements().isEmpty()) {
+            var req = recipe.requirements().get(0);
+            int remainingParticipating = count;
+            var toReturnBudding = new ArrayList<ItemStack>();
+            for (int slot = 0; slot < INPUT_SLOTS && remainingParticipating > 0; slot++) {
+                var stack = items.getStackInSlot(slot);
+                if (stack.isEmpty() || !req.matches().test(stack)) continue;
+                int used = Math.min(remainingParticipating, stack.getCount());
+                remainingParticipating -= used;
+                if (!(stack.getItem() instanceof net.minecraft.world.item.BlockItem blockItem)) continue;
+                String blockId = net.minecraft.core.registries.BuiltInRegistries.BLOCK.getKey(blockItem.getBlock()).toString();
+                boolean flawless = WorldSimulatorExtraRecipes.isFlawlessBudding(blockId);
+                int degraded = CrystalGrowthSettlement.rollDegradedCount(used, flawless, cfg, rng::nextDouble);
+                if (degraded <= 0) continue;
+                int left = stack.getCount() - degraded;
+                items.setItemDirect(slot, left > 0 ? stack.copyWithCount(left) : ItemStack.EMPTY);
+                dirty = true;
+                if (cfg.degradeMode() == com.example.ae2lightoptimizer.config.LoopTechRuntimeConfig.DegradeMode.STEP_DOWN) {
+                    String nextId = WorldSimulatorExtraRecipes.degradedBlockId(blockId);
+                    if (nextId != null) {
+                        var nextKey = net.minecraft.resources.Identifier.parse(nextId);
+                        var nextBlock = net.minecraft.core.registries.BuiltInRegistries.BLOCK.getOptional(nextKey).orElse(null);
+                        var nextItem = nextBlock == null ? net.minecraft.world.item.Items.AIR : nextBlock.asItem();
+                        if (nextItem != net.minecraft.world.item.Items.AIR) {
+                            if (WorldSimulatorExtraRecipes.crystalFamily(nextId) != null) {
+                                toReturnBudding.add(new ItemStack(nextItem, degraded));
+                            } else {
+                                deliver(storage, AEItemKey.of(nextItem), degraded);
+                            }
+                        }
+                    }
+                }
+            }
+            for (var degradedStack : toReturnBudding) {
+                var leftover = degradedStack.copy();
+                for (int slot = 0; slot < INPUT_SLOTS && !leftover.isEmpty(); slot++) {
+                    var existing = items.getStackInSlot(slot);
+                    if (!existing.isEmpty() && ItemStack.isSameItemSameComponents(existing, leftover)) {
+                        leftover = items.insertItem(slot, leftover, false);
+                    }
+                }
+                for (int slot = 0; slot < INPUT_SLOTS && !leftover.isEmpty(); slot++) {
+                    if (items.getStackInSlot(slot).isEmpty()) {
+                        leftover = items.insertItem(slot, leftover, false);
+                    }
+                }
+                if (!leftover.isEmpty()) {
+                    deliver(storage, AEItemKey.of(leftover), leftover.getCount());
+                }
             }
         }
         if (recipe.fluidInput() != null) {

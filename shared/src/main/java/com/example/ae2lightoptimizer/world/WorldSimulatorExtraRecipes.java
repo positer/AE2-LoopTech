@@ -247,4 +247,72 @@ public final class WorldSimulatorExtraRecipes {
         }
         return null;
     }
+
+    private static final java.util.Set<String> FLAWLESS_BUDDING_BLOCKS = java.util.Set.of(
+            "ae2:flawless_budding_quartz",
+            "extendedae:entro_budding_fully",
+            "extendedae_plus:lattra_budding_fully",
+            "ae2lt:flawless_budding_overload_crystal",
+            "neoecoae:flawless_budding_energized_crystal",
+            "neoecoprototype:flawless_budding_grette",
+            "molecularmanipulator:flawless_star_marrow_parent_rock",
+            "ae2_gvt:almost_flawless_budding_paradox",
+            "data_energistics:budding_data_crystal_4");
+
+    private static final Map<String, String> DEGRADATION_CHAIN = Map.ofEntries(
+            // AE2
+            Map.entry("ae2:flawless_budding_quartz", "ae2:flawed_budding_quartz"),
+            Map.entry("ae2:flawed_budding_quartz", "ae2:chipped_budding_quartz"),
+            Map.entry("ae2:chipped_budding_quartz", "ae2:damaged_budding_quartz"),
+            Map.entry("ae2:damaged_budding_quartz", "ae2:quartz_block"),
+            // ExtendedAE
+            Map.entry("extendedae:entro_budding_fully", "extendedae:entro_budding_mostly"),
+            Map.entry("extendedae:entro_budding_mostly", "extendedae:entro_budding_half"),
+            Map.entry("extendedae:entro_budding_half", "extendedae:entro_budding_hardly"),
+            Map.entry("extendedae:entro_budding_hardly", "extendedae:entro_block"),
+            // ExtendedAE Plus
+            Map.entry("extendedae_plus:lattra_budding_fully", "extendedae_plus:lattra_budding_mostly"),
+            Map.entry("extendedae_plus:lattra_budding_mostly", "extendedae_plus:lattra_budding_half"),
+            Map.entry("extendedae_plus:lattra_budding_half", "extendedae_plus:lattra_budding_hardly"),
+            Map.entry("extendedae_plus:lattra_budding_hardly", "extendedae_plus:lattra_crystal_block"),
+            // Lightning Tech (ae2lt)
+            Map.entry("ae2lt:flawless_budding_overload_crystal", "ae2lt:flawed_budding_overload_crystal"),
+            Map.entry("ae2lt:flawed_budding_overload_crystal", "ae2lt:cracked_budding_overload_crystal"),
+            Map.entry("ae2lt:cracked_budding_overload_crystal", "ae2lt:damaged_budding_overload_crystal"),
+            Map.entry("ae2lt:damaged_budding_overload_crystal", "ae2lt:overload_crystal_block"),
+            // Neo ECO
+            Map.entry("neoecoae:flawless_budding_energized_crystal", "neoecoae:flawed_budding_energized_crystal"),
+            Map.entry("neoecoae:flawed_budding_energized_crystal", "neoecoae:chipped_budding_energized_crystal"),
+            Map.entry("neoecoae:chipped_budding_energized_crystal", "neoecoae:damaged_budding_energized_crystal"),
+            Map.entry("neoecoae:damaged_budding_energized_crystal", "neoecoae:energized_crystal_block"),
+            // Neo ECO Prototype
+            Map.entry("neoecoprototype:flawless_budding_grette", "neoecoprototype:flawed_budding_grette"),
+            Map.entry("neoecoprototype:flawed_budding_grette", "neoecoprototype:chipped_budding_grette"),
+            Map.entry("neoecoprototype:chipped_budding_grette", "neoecoprototype:damaged_budding_grette"),
+            Map.entry("neoecoprototype:damaged_budding_grette", "neoecoprototype:grette_crystal_block"),
+            // OmniSequence (molecularmanipulator)
+            Map.entry("molecularmanipulator:flawless_star_marrow_parent_rock", "molecularmanipulator:flawed_star_marrow_parent_rock"),
+            Map.entry("molecularmanipulator:flawed_star_marrow_parent_rock", "molecularmanipulator:damaged_star_marrow_parent_rock"),
+            Map.entry("molecularmanipulator:damaged_star_marrow_parent_rock", "molecularmanipulator:heavily_damaged_star_marrow_parent_rock"),
+            Map.entry("molecularmanipulator:heavily_damaged_star_marrow_parent_rock", "molecularmanipulator:star_marrow_crystal_block"),
+            // Gravity Tech (ae2_gvt)
+            Map.entry("ae2_gvt:almost_flawless_budding_paradox", "ae2_gvt:flawed_budding_paradox"),
+            Map.entry("ae2_gvt:flawed_budding_paradox", "ae2_gvt:chipped_budding_paradox"),
+            Map.entry("ae2_gvt:chipped_budding_paradox", "ae2_gvt:damaged_budding_paradox"),
+            Map.entry("ae2_gvt:damaged_budding_paradox", "ae2_gvt:paradox_block"),
+            // Data Energistics (verified via DataCrystalBuddingBlock#tryDecay: 4 is flawless, 3->2->1->0)
+            Map.entry("data_energistics:budding_data_crystal_4", "data_energistics:budding_data_crystal_3"),
+            Map.entry("data_energistics:budding_data_crystal_3", "data_energistics:budding_data_crystal_2"),
+            Map.entry("data_energistics:budding_data_crystal_2", "data_energistics:budding_data_crystal_1"),
+            Map.entry("data_energistics:budding_data_crystal_1", "data_energistics:budding_data_crystal_0"));
+
+    /** True for the highest-tier / flawless budding block of any supported crystal family. */
+    public static boolean isFlawlessBudding(String blockId) {
+        return blockId != null && FLAWLESS_BUDDING_BLOCKS.contains(blockId);
+    }
+
+    /** Returns the next degraded/depleted block id in the family's chain, or null if consumed directly. */
+    public static String degradedBlockId(String blockId) {
+        return blockId == null ? null : DEGRADATION_CHAIN.get(blockId);
+    }
 }

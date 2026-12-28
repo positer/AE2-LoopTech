@@ -5,6 +5,7 @@
   "plugin": "com.example.ae2lightoptimizer.compat.OptionalCompatMixinPlugin",
   "compatibilityLevel": "JAVA_21",
   "mixins": [
+    "BulkAmountMenuMixin",
     "EntropyFlowMixin",
     "HubLightReaderAccess",
     "HubNativeLightEmissionMixin",
@@ -25,6 +26,7 @@
     "HubProviderDispatchMixin",
     "HubQuantumProviderDispatchMixin",
     "HubTimeWheelProviderDispatchMixin",
+    "HubTimeWheelHandoverDispatchMixin",
     "HubAssemblerReturnMixin",
     "HubRipperMembershipMixin",
     "HubRipperLogicMixin",
@@ -33,6 +35,7 @@
     "HubExtendedMatrixPatternMixin",
     "HubNeoEcoBlockEntityMixin",
     "HubNeoEcoCalculatorMixin",
+    "HubNeoEcoBaseCalculatorMixin",
     "HubNeoEcoStationMixin",
     "HubUselessFurnaceStructureMixin",
     "HubUselessFurnaceCoreMixin",
@@ -73,6 +76,7 @@
     "FactoryPatternEncodingMixin",
     "FactoryPatternSlotMixin",
     "FactoryPatternLoadMixin",
+    "FactoryProcessingModesMixin",
     "FactorySignalMixin",
     "FactoryInductionTickerMixin",
     "RipperPatternMenuMixin",
@@ -129,6 +133,8 @@
     "defaultRequire": 1
   },
   "client": [
+    "BulkAmountScreenMixin",
+    "BulkNumberAccessor",
     "LoopControllerStatusScreenMixin",
     "LoopCondenserScreenMixin",
     "EntropyFluidTooltipMixin",

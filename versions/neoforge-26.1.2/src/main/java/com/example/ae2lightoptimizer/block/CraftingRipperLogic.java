@@ -1,6 +1,8 @@
 package com.example.ae2lightoptimizer.block;
 
+import java.math.BigInteger;
 import java.util.List;
+import appeng.api.stacks.AEItemKey;
 import appeng.api.crafting.IPatternDetails;
 import appeng.api.crafting.PatternDetailsHelper;
 import appeng.api.inventories.InternalInventory;
@@ -87,7 +89,7 @@ public final class CraftingRipperLogic extends PatternProviderLogic {
                 coveredOutputs.add(pattern.getPrimaryOutput().what());
             }
         }
-        if (host.isLoopCardInstalled()) {
+        if (host.isLoopCardInstalled() && com.example.ae2lightoptimizer.config.LoopTechRuntimeConfig.ripper().allowLoopCardAutoCatalog()) {
             var grid = host.getMainNode().getGrid();
             if (grid != observedGrid) {
                 observedInputs.clear();
@@ -134,9 +136,47 @@ public final class CraftingRipperLogic extends PatternProviderLogic {
         }
     }
 
+    /** One proxy withdrawal and delivery, even when ingredients span drives or providers. */
+    BulkOrder.Result craftBulk(BulkOrder.Context context, AEItemKey target, BigInteger requested) {
+        if (isBusy() || !BulkOrder.online(host, context.grid())) return BulkOrder.failed("pattern");
+        var storage = context.snapshot();
+        var catalog = new BulkRipperPatterns(context.rippers(), storage.stock());
+        var planner = catalog.planner();
+        var plan = planner.plan(target, requested);
+        if (plan == null) {
+            if (planner.limited()) return BulkOrder.failed("complex");
+            var shortage = planner.shortage();
+            if (shortage != null && shortage.item() instanceof AEItemKey item) {
+                return new BulkOrder.Result("ingredients", BigInteger.ZERO, item, shortage.amount());
+            }
+            return BulkOrder.failed("ingredients");
+        }
+        var used = new java.util.LinkedHashMap<CraftingRipperLogic, IPatternDetails>();
+        for (var step : plan.steps()) {
+            var source = step.pattern();
+            if (!source.ready(context)) return BulkOrder.failed("pattern");
+            used.put(source.host().getLogic(), source.pattern());
+        }
+        if (!context.connected()) return BulkOrder.failed("invalid");
+        if (!storage.commit(plan)) return BulkOrder.failed("capacity");
+        // Direct disk writes bypass the usual ME network insertion/extraction callbacks.
+        context.grid().getStorageService().invalidateCache();
+        // Entropy is already included in the atomic disk transaction.
+        used.forEach((logic, pattern) -> logic.onRipperCrafted(pattern, 0));
+        return new BulkOrder.Result("done", plan.credits().get(target));
+    }
+
     /** Called once after the CPU atomically commits this ripper's complete crafting chain. */
     public void onRipperCrafted(IPatternDetails pattern, long operations) {
-        pendingEntropy = operations;
+        int perOp = com.example.ae2lightoptimizer.config.LoopTechRuntimeConfig.ripper().entropyPerOperationMb();
+        if (operations > 0 && perOp > 0) {
+            long total = java.math.BigInteger.valueOf(operations)
+                    .multiply(java.math.BigInteger.valueOf(perOp))
+                    .min(java.math.BigInteger.valueOf(Long.MAX_VALUE)).longValueExact();
+            pendingEntropy = total;
+        } else {
+            pendingEntropy = 0;
+        }
         flushEntropy();
         var nativeLogic = (com.example.ae2lightoptimizer.mixin.PatternProviderLogicInvoker) (Object) this;
         nativeLogic.ae2lightoptimizer$onPushPatternSuccess(pattern);

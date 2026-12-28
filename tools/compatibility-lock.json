@@ -1,0 +1,393 @@
+{
+  "1.21.1": {
+    "loader": "21.1.251",
+    "base": [
+      "ae2",
+      "ae2lpt",
+      "guideme"
+    ],
+    "profiles": {
+      "base": [],
+      "crystal": [
+        "ae2cs",
+        "ae2wtlib"
+      ],
+      "extended": [
+        "extendedae",
+        "glodium"
+      ],
+      "flux": [
+        "appflux",
+        "glodium"
+      ],
+      "eco": [
+        "neoecoae",
+        "ldlib2"
+      ],
+      "lightning": [
+        "ae2lt",
+        "thunderbolt",
+        "ae2wtlib"
+      ],
+      "advanced": [
+        "advanced_ae",
+        "geckolib"
+      ],
+      "wireless": [
+        "ae2wtlib"
+      ],
+      "jdt": [
+        "justdirethings"
+      ],
+      "eco-lightning": [
+        "neoecoae",
+        "ldlib2",
+        "ae2lt",
+        "thunderbolt",
+        "ae2wtlib"
+      ],
+      "crystal-negative": [
+        "ae2cs"
+      ],
+      "mek": [
+        "mekanism"
+      ],
+      "chemical": [
+        "mekanism",
+        "appmek"
+      ],
+      "mek-upgrade": [
+        "mekanism",
+        "appmek",
+        "mekenergistics"
+      ],
+      "mek-integration": [
+        "mekanism",
+        "appmek",
+        "mekanismae"
+      ],
+      "mek-both": [
+        "mekanism",
+        "appmek",
+        "mekenergistics",
+        "mekanismae"
+      ],
+      "machines": [
+        "ae2mm"
+      ],
+      "gravity": [
+        "ae2_gvt",
+        "geckolib"
+      ],
+      "virtual": [
+        "ae2ve"
+      ],
+      "split": [
+        "ae2_split_cpu"
+      ],
+      "plus": [
+        "extendedae",
+        "glodium",
+        "extendedae_plus"
+      ],
+      "prototype": [
+        "neoecoprototype",
+        "neoecoae",
+        "ldlib2"
+      ],
+      "data": [
+        "data_energistics",
+        "ae2wtlib",
+        "ldlib2"
+      ],
+      "omni": [
+        "molecularmanipulator",
+        "appliedenhancements",
+        "extendedae",
+        "glodium",
+        "ldlib2"
+      ],
+      "native-order": [
+        "allthecompressed"
+      ],
+      "eco-advanced": [
+        "neoecoae",
+        "ldlib2",
+        "advanced_ae",
+        "geckolib",
+        "ae2wtlib",
+        "extendedae",
+        "glodium"
+      ],
+      "data-crystal": [
+        "data_energistics",
+        "ae2wtlib",
+        "ldlib2",
+        "ae2cs"
+      ],
+      "jei": [
+        "jei",
+        "mezz_config"
+      ]
+    },
+    "jars": {
+      "advanced_ae": {
+        "file": "AdvancedAE-1.6.12-1.21.1.jar",
+        "sha256": "a01d9718667ac13899013e91c5b0b7708b9b9db1da9b8e380772dde54bbe8f41"
+      },
+      "ae2": {
+        "file": "appliedenergistics2-19.2.20.jar",
+        "sha256": "219cbf2b3e677567d843ddeea568eda75db35dea545b04b7b904c8587c264077"
+      },
+      "ae2_gvt": {
+        "file": "ae2_gvt-21.0.0.4-beta.jar",
+        "sha256": "4a7e3c5b5763b786fa8517470d031498688446177db9f7d6873c112e64471566"
+      },
+      "ae2_split_cpu": {
+        "file": "ae2-split-cpu-1.2.6-neoforge-1.21.1.jar",
+        "sha256": "0b8669275481619e782b650837f8c52cc57ffe23b0ac61cc8a8575323c32510f"
+      },
+      "ae2cs": {
+        "file": "ae2cs-1.21.1-1.2.1.jar",
+        "sha256": "fb0d921c68d43e3ff76c9da16b6e3b8ba4944849064fd42aeb27e0f9ed099dde"
+      },
+      "ae2lpt": {
+        "file": "ae2lpt-neoforge-mc1.21.1-0.1.12.jar",
+        "sha256": "6ec73c73ea6d5664e9a66e7da5f09910d0e11a7cb707c6d5247e975fce818887"
+      },
+      "ae2lt": {
+        "file": "ae2lt-2.1.4-beta3.jar",
+        "sha256": "8a59b5f07d35292e62e73cdcc4b739acf4e87c9a5a7c917b4447edc9bfd20d6f"
+      },
+      "ae2mm": {
+        "file": "ae2mm-1.7.jar",
+        "sha256": "93b7c60fb7138e5663afee03f114e63e6f8d125b0f4fee7f12b3ab07fd48be60"
+      },
+      "ae2ve": {
+        "file": "ae2ve-1.1.1.jar",
+        "sha256": "509ad8eb6f819f40cd1cb9fa4e6a7a824addd9c7376fc81cdd59df32520580f0"
+      },
+      "ae2wtlib": {
+        "file": "ae2wtlib-19.5.1.jar",
+        "sha256": "407e7300351353cb4cb7698286e180aef2bd6e7a97ec7efc6493f9daa4dbffe5"
+      },
+      "allthecompressed": {
+        "file": "allthecompressed-1.21.1-4.4.0.jar",
+        "sha256": "d1b0c1135d8c206b8f18c73afa08256c74f8b9504626f90e2a64614c92163c36"
+      },
+      "appflux": {
+        "file": "AppliedFlux-1.21-2.1.5-neoforge.jar",
+        "sha256": "57e6a2c0f38e660c9e8416f9081d8c515f5ad096d6793d7b7f039e8e210d245b"
+      },
+      "appliedenhancements": {
+        "file": "appliedenhancements-1.1.9.jar",
+        "sha256": "6a4c82cc24c7572eeb00690363a56dd79de1fd98c46564bcafaec6d4447ba956"
+      },
+      "appmek": {
+        "file": "Applied-Mekanistics-1.6.3.jar",
+        "sha256": "8946fea39451dbce8e709dedbef40a52ba337bdf7a25ac0c4b503800b1bf0773"
+      },
+      "data_energistics": {
+        "file": "data_energistics-1.21.1-3.4.4.jar",
+        "sha256": "42665043fe92bb9a4ab6522d1e3b6e4ff92c79d92d792eafcbec9817d45d7e36"
+      },
+      "extendedae": {
+        "file": "ExtendedAE-1.21-2.2.41-neoforge.jar",
+        "sha256": "7484b0a2372e3b639f534e14acc274a15c6c94ba51063752f00aaa3dd23e6f12"
+      },
+      "extendedae_plus": {
+        "file": "extendedae_plus-1.6.4.1.jar",
+        "sha256": "1bfe8540493dd73c6db106937209abc6791f5d2e0e81a2be478cc8b337e77237"
+      },
+      "geckolib": {
+        "file": "geckolib-neoforge-1.21.1-4.9.2.jar",
+        "sha256": "5e548466af9ab6aca7a91a7c7d4dc0dc8bc385e22958aed5da0e7bebd0fa3fba"
+      },
+      "glodium": {
+        "file": "Glodium-1.21-2.2-neoforge.jar",
+        "sha256": "369e99753df0bdc90a38a8c52df4abb37baf6b18c6ca130af4c7bc75fb160a85"
+      },
+      "guideme": {
+        "file": "guideme-21.1.22.jar",
+        "sha256": "108337ff98c706b18ed2fbec077b3337ba72c08f8b46a273534886280e89ef0d"
+      },
+      "jei": {
+        "file": "jei-1.21.1-neoforge-19.70.0.460.jar",
+        "sha256": "097cdfae99b208dfb94f8c55e813af10e55688ecf4e42116fed1b7e26f0f4fcf"
+      },
+      "justdirethings": {
+        "file": "justdirethings-1.5.6.jar",
+        "sha256": "501e6f23f09479ed24858dc3a11ee4a4ae2be623e7bf91a27f95ef4cb636de6d"
+      },
+      "ldlib2": {
+        "file": "ldlib2-neoforge-1.21.1-2.2.46.a-all.jar",
+        "sha256": "5b0330f38e4a68f6c585b387c6f2f31ba7e5af0dc07a69ccdc98731379acbeeb"
+      },
+      "mekanism": {
+        "file": "Mekanism-1.21.1-10.7.19.85.jar",
+        "sha256": "004dbc9f3106f4d192aeaa1ee1190dd16ec9ca8059ed3d093b80034f4c574f43"
+      },
+      "mekanismae": {
+        "file": "mekanismae-0.3.0.jar",
+        "sha256": "06f2cd7e9fa52e132943d3b770750ee62fe736b3c84267b3ca324dea11580140"
+      },
+      "mekenergistics": {
+        "file": "mekenergistics-3.1.0.jar",
+        "sha256": "18fe0a21f51f39bd5d33a05576562f4f0ceccf7e4041c25769bd52e5ed7e4008"
+      },
+      "mezz_config": {
+        "file": "mezz_config-1.21.1-neoforge-0.6.9-standalone.jar",
+        "sha256": "deedd2c3cc30b142d1a50d4a82190970e33a70a86f89c9e5ba7eed8286087f9f"
+      },
+      "molecularmanipulator": {
+        "file": "omnisequence-transfinite-21.3.0.7.jar",
+        "sha256": "b402e96f36b771faec4da25593c723acdaebc655a5a5a2151238f298da0dbb05"
+      },
+      "neoecoae": {
+        "file": "neoecoae-21.3.0.jar",
+        "sha256": "f453b62c3676a92682b4487f5f5a87ba738355bc0e51d16bc2ce7e69324e5fbf"
+      },
+      "neoecoprototype": {
+        "file": "neoecoprototype-1.5.2.jar",
+        "sha256": "83e124d19e6174a35ad1e3ae100e52c36f578b5585e767f47555e0e8895b464e"
+      },
+      "thunderbolt": {
+        "file": "thunderbolt-2.0.3.jar",
+        "sha256": "fe3be9a409f4d90da41e95ec1d6c8545d8c2004434dc23420442913c07a9f79f"
+      }
+    }
+  },
+  "26.1.2": {
+    "loader": "26.1.2.126",
+    "base": [
+      "ae2",
+      "ae2lpt",
+      "guideme"
+    ],
+    "profiles": {
+      "base": [],
+      "crystal": [
+        "ae2cs"
+      ],
+      "extended": [
+        "extendedae",
+        "glodium"
+      ],
+      "flux": [
+        "appflux",
+        "glodium"
+      ],
+      "eco": [
+        "neoecoae",
+        "ldlib2"
+      ],
+      "lightning": [
+        "ae2lt",
+        "thunderbolt",
+        "ae2wtlib"
+      ],
+      "advanced": [
+        "advanced_ae",
+        "geckolib"
+      ],
+      "wireless": [
+        "ae2wtlib"
+      ],
+      "jdt": [
+        "justdirethings"
+      ],
+      "eco-lightning": [
+        "neoecoae",
+        "ldlib2",
+        "ae2lt",
+        "thunderbolt",
+        "ae2wtlib"
+      ],
+      "native-order": [
+        "allthecompressed"
+      ],
+      "eco-advanced": [
+        "neoecoae",
+        "ldlib2",
+        "advanced_ae",
+        "geckolib",
+        "ae2wtlib",
+        "extendedae",
+        "glodium"
+      ],
+      "jei": [
+        "jei"
+      ]
+    },
+    "jars": {
+      "advanced_ae": {
+        "file": "AdvancedAE-26.1.7.jar",
+        "sha256": "fae810b62ecd1746ab9b74ba6e0b5242ab7c0e92d291704e4ea755c83230b233"
+      },
+      "ae2": {
+        "file": "appliedenergistics2-26.1.16-beta.jar",
+        "sha256": "0144f7314d67c8688d91444b209cb9b5135db1d1c2b319e8c08d479a13870965"
+      },
+      "ae2cs": {
+        "file": "ae2cs-26.1.2-neoforge-1.1.12.jar",
+        "sha256": "c867d17631c489d24801039fbb0cfcc46681b6c9ea340a8adde089a3a366dd47"
+      },
+      "ae2lpt": {
+        "file": "ae2lpt-neoforge-mc26.1.2-0.1.12.jar",
+        "sha256": "6dc392e46d092c3b73f05d5098d482fd729db1fd3f68c913e7302812bde4b37a"
+      },
+      "ae2lt": {
+        "file": "ae2lt-2.2.0-alpha+26.1.2.jar",
+        "sha256": "869126c57a617b5897919994e76d640ae56c7eb9b9c586aa85485c9c68196bf2"
+      },
+      "ae2wtlib": {
+        "file": "ae2wtlib-26.1.4-beta.jar",
+        "sha256": "6b766288bb0e6dfb0c770b75e4dce11b5905f39c034a0131d34fed1e0bd9efa0"
+      },
+      "allthecompressed": {
+        "file": "allthecompressed-26.1.2-5.0.1.jar",
+        "sha256": "4eaf8ee434c627d57026b953f4c1d49a5e95ad173ba9e9f149d6798fcf8812ee"
+      },
+      "appflux": {
+        "file": "AppliedFlux-26.1-1.0.1-neoforge.jar",
+        "sha256": "e0bccc01c61ad7177a94202d8c402fe5ff1d502b6f935b7d88a41e6155a674ba"
+      },
+      "extendedae": {
+        "file": "ExtendedAE-26.1-1.0.5-neoforge.jar",
+        "sha256": "2db0d95459aec2ce9640455179a3f5c7036f2151ef14a1fc862c7080321f3170"
+      },
+      "geckolib": {
+        "file": "geckolib-neoforge-26.1.2-5.5.3.jar",
+        "sha256": "89ff84f7c76b468e609d09553d8e7e197bb2be902af204319d88ccf6b3a184c9"
+      },
+      "glodium": {
+        "file": "Glodium-26.1-1.2-neoforge.jar",
+        "sha256": "522b6898cf76f3636cdd1b71ac55ce1eb7d0b47b793c5cb146374759b1d4a107"
+      },
+      "guideme": {
+        "file": "guideme-26.1.17-beta.jar",
+        "sha256": "613a11017cb843e424d5021161d21adff955de26dde508c126933c7a5d53ced0"
+      },
+      "jei": {
+        "file": "jei-26.1.2-neoforge-29.37.0.100.jar",
+        "sha256": "75ec1b563f5873d56547a35dc1dcefc10f82a79b35b7c0df1547256c73fa044c"
+      },
+      "justdirethings": {
+        "file": "justdirethings-1.6.11.jar",
+        "sha256": "27d26abcba9607b0c069de316541c781aebbbb167b1553aea6ca6934d3219436"
+      },
+      "ldlib2": {
+        "file": "ldlib2-neoforge-26.1-26.1.2.46.jar",
+        "sha256": "69074657abd22136caf9068e9e2f4b81951d0c2da4298b60b3b10f76ff1dfa99"
+      },
+      "neoecoae": {
+        "file": "neoecoae-26.2.17.jar",
+        "sha256": "19c041855303b1047dc741a369d817939d98400cc1339635f8c49ee5e39a118d"
+      },
+      "thunderbolt": {
+        "file": "thunderbolt-2.1.0-alpha+26.1.2.jar",
+        "sha256": "790905acce9c08affbc316ae6e17dd6781c3bec612ab364d8535647ce2dfebac"
+      }
+    }
+  }
+}

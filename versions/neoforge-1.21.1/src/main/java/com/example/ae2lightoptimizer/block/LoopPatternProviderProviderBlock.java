@@ -70,7 +70,7 @@ public final class LoopPatternProviderProviderBlock extends AEBaseEntityBlock<Lo
     @Override
     protected BlockState updateBlockStateFromBlockEntity(BlockState state, LoopPatternProviderProviderBlockEntity host) {
         var level = host.getLevel();
-        if (level != null && level.getBlockState(host.getBlockPos()).getBlock() != this) {
+        if (!host.canSyncVisuals() || level == null || level.getBlockState(host.getBlockPos()).getBlock() != this) {
             return state;
         }
         return state.setValue(STATE, host.visualState());

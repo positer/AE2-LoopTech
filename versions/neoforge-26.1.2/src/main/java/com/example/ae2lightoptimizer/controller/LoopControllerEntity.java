@@ -18,8 +18,24 @@ import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.level.block.state.BlockState;
 
 public final class LoopControllerEntity extends ControllerBlockEntity implements OmniEndpoint {
+    private static final java.util.Map<LoopControllerEntity, Boolean> ACTIVE =
+            java.util.Collections.synchronizedMap(new java.util.WeakHashMap<>());
     private boolean refillFromFe;
     private String linkId = "";
+
+    public static void repathAll() {
+        java.util.List<LoopControllerEntity> snapshot;
+        synchronized (ACTIVE) {
+            snapshot = new java.util.ArrayList<>(ACTIVE.keySet());
+        }
+        for (var controller : snapshot) {
+            if (controller == null || controller.isRemoved()) continue;
+            var level = controller.getLevel();
+            if (level == null || level.isClientSide()) continue;
+            var grid = controller.getMainNode().getGrid();
+            if (grid != null) grid.getPathingService().repath();
+        }
+    }
 
     public LoopControllerEntity(BlockPos pos, BlockState state) {
         super(LoopControllerContent.ENTITY.get(), pos, state);
@@ -31,13 +47,14 @@ public final class LoopControllerEntity extends ControllerBlockEntity implements
     }
 
     public void toggleFeRefill() {
+        if (!com.example.ae2lightoptimizer.config.LoopTechRuntimeConfig.channels().allowControllerFeRefill()) return;
         if (EntropyContent.forgeEnergyKey() == null) return;
         refillFromFe = !refillFromFe;
         saveChanges();
     }
 
     void tickController() {
-        if (!refillFromFe) return;
+        if (!refillFromFe || !com.example.ae2lightoptimizer.config.LoopTechRuntimeConfig.channels().allowControllerFeRefill()) return;
         var grid = getMainNode().getGrid();
         var key = EntropyContent.forgeEnergyKey();
         if (grid == null || key == null) return;
@@ -76,15 +93,18 @@ public final class LoopControllerEntity extends ControllerBlockEntity implements
 
     @Override public void onReady() {
         super.onReady();
+        if (getLevel() != null && !getLevel().isClientSide()) ACTIVE.put(this, Boolean.TRUE);
         attach();
     }
 
     @Override public void setRemoved() {
+        ACTIVE.remove(this);
         OmniNetworks.remove(this);
         super.setRemoved();
     }
 
     @Override public void onChunkUnloaded() {
+        ACTIVE.remove(this);
         OmniNetworks.remove(this);
         super.onChunkUnloaded();
     }

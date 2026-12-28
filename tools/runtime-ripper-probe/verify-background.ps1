@@ -1,6 +1,6 @@
 param(
     [Parameter(Mandatory=$true)][ValidateSet('1.21.1','26.1.2')][string]$Generation,
-    [Parameter(Mandatory=$true)][ValidateSet('omni','omni_access','ae2lt_capacity','factory_wireless','template','channel_capacity','smithing','layered','core256m','catalog_audit','native_catalog','exact_components','pack_catalog','tool_components','loop_condenser','loop_ticker','machine_audit','omni_memory_card','loop_ticker_part','integrated_cpu','world_simulator')][string]$Chain,
+    [Parameter(Mandatory=$true)][ValidateSet('omni','omni_access','ae2lt_capacity','factory_wireless','template','channel_capacity','smithing','layered','core256m','catalog_audit','native_catalog','exact_components','pack_catalog','tool_components','pack_acceptance','loop_condenser','loop_ticker','machine_audit','omni_memory_card','loop_ticker_part','integrated_cpu','world_simulator')][string]$Chain,
     [Parameter(Mandatory=$true)][ValidatePattern('^ripper-[A-Za-z0-9_.-]+$')][string]$EvidenceName,
     [string]$EvidenceRoot,
     [string[]]$AdditionalMods = @(),
@@ -107,10 +107,10 @@ function Assert-RuntimeMatchesProduction {
 function Assert-GameplayEvidence([string]$world) {
     $report = Read-PassingFixture 'report.json'
     if ($report.minecraft -ne $Generation -or $report.world -ne $world) { throw 'Report generation/world is not this run' }
-    $chainNames = @{omni='omni_connector';omni_access='omni_access';ae2lt_capacity='ae2lt_capacity';factory_wireless='factory_wireless';channel_capacity='channel_capacity';template='template_growth';smithing='template_growth_then_netherite_pickaxe_smithing';layered='logs_planks_sticks_tool_and_template_growth_then_smithing';core256m='all_ten_core_tiers_crystal_growth_and_netherite_ingots';native_catalog='native_catalog_map_extension';exact_components='exact_components';catalog_audit='catalog_audit';pack_catalog='pack_catalog';loop_condenser='loop_condenser';loop_ticker='loop_ticker';machine_audit='machine_audit';omni_memory_card='omni_memory_card';loop_ticker_part='loop_ticker_part';integrated_cpu='integrated_cpu';world_simulator='world_simulator';tool_components='tool_components'}
+    $chainNames = @{omni='omni_connector';omni_access='omni_access';ae2lt_capacity='ae2lt_capacity';factory_wireless='factory_wireless';channel_capacity='channel_capacity';template='template_growth';smithing='template_growth_then_netherite_pickaxe_smithing';layered='logs_planks_sticks_tool_and_template_growth_then_smithing';core256m='all_ten_core_tiers_crystal_growth_and_netherite_ingots';native_catalog='native_catalog_map_extension';exact_components='exact_components';catalog_audit='catalog_audit';pack_catalog='pack_catalog';loop_condenser='loop_condenser';loop_ticker='loop_ticker';machine_audit='machine_audit';omni_memory_card='omni_memory_card';loop_ticker_part='loop_ticker_part';integrated_cpu='integrated_cpu';world_simulator='world_simulator';tool_components='tool_components';pack_acceptance='pack_acceptance'}
     if ($report.chain -ne $chainNames[$Chain]) { throw 'The requested chain is not the completed fixture' }
     # 0.0.6 removed the ripper's own idle drain; older evidence keeps its recorded 5 AE/t.
-    if ($Chain -notin @('omni','omni_access','ae2lt_capacity','factory_wireless','machine_audit','loop_ticker_part','integrated_cpu','world_simulator') -and $report.ripperConfiguredIdleAEPerTick -ne 0) { throw 'Ripper idle drain is not zero' }
+    if ($Chain -notin @('omni','omni_access','ae2lt_capacity','factory_wireless','machine_audit','loop_ticker_part','integrated_cpu','world_simulator','pack_acceptance') -and $report.ripperConfiguredIdleAEPerTick -ne 0) { throw 'Ripper idle drain is not zero' }
     if ($Chain -eq 'omni_access' -and $report.ripperIdlePower -ne 0) { throw 'Ripper idle drain is no longer zero' }
     if ($Chain -eq 'omni') {
         foreach ($check in @('four_loaded_endpoints','one_star_hub','connected_without_power','connectors_require_no_channels',
@@ -185,7 +185,7 @@ function Assert-GameplayEvidence([string]$world) {
     }
     $independentReports = @{
         exact_components=@('exact-components-report.json');native_catalog=@('native-catalog-report.json','native-continuation-roundtrip.json');
-        pack_catalog=@('pack-catalog-report.json');tool_components=@('tool-components-report.json');catalog_audit=@('catalog-report.json')
+        pack_catalog=@('pack-catalog-report.json');tool_components=@('tool-components-report.json');pack_acceptance=@('pack-acceptance-report.json');catalog_audit=@('catalog-report.json')
     }
     if ($independentReports.ContainsKey($Chain)) {
         foreach ($file in $independentReports[$Chain]) { $null = Read-PassingFixture $file }
@@ -285,7 +285,7 @@ function Assert-GameplayEvidence([string]$world) {
         elseif ($Chain -eq 'loop_ticker_part') { @('ae2lo-ripper-loop-ticker-part-menu.png') }
         elseif ($Chain -eq 'omni') { @('ae2lo-ripper-omni-ui.png','ae2lo-ripper-omni-world.png') }
         elseif ($Chain -eq 'omni_access') { @('ae2lo-ripper-omni-access-ui.png','ae2lo-ripper-omni-access-private-toggle.png','ae2lo-ripper-omni-access-private-created.png','ae2lo-ripper-omni-access-zh-2x.png','ae2lo-ripper-omni-access-en-2x.png') }
-        elseif ($Chain -eq 'ae2lt_capacity' -or $Chain -eq 'factory_wireless') { @() }
+        elseif ($Chain -eq 'ae2lt_capacity' -or $Chain -eq 'factory_wireless' -or $Chain -eq 'pack_acceptance') { @() }
         else { @('ae2lo-ripper-after.png','ae2lo-ripper-ui.png') }
     foreach ($frame in $requiredFrames) {
         $framePath = Join-Path $evidence ('screenshots/' + $frame)

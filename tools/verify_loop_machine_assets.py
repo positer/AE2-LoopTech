@@ -58,6 +58,7 @@ with zipfile.ZipFile(a.ae2_jar) as z:
     original_model = json.loads(z.read('assets/ae2/models/part/export_bus_base.json'))
     assert original_model['elements'] == model['elements'], 'world model geometry differs'
     item = json.loads((assets/'models/item/loop_ticker_part.json').read_text(encoding='utf-8'))
+    assert item['textures'].get('particle') == '#front', 'ticker part particle texture missing'
     original_item = json.loads(z.read('assets/ae2/models/item/export_bus.json'))
     assert item['elements'] == original_item['elements'] and item['parent'] == original_item['parent'], 'item model differs'
     def asset(path):

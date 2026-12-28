@@ -48,6 +48,7 @@ public final class HubOmniExtras {
             LoggerFactory.getLogger(HubOmniExtras.class).warn("OmniSequence stationary singularity API unavailable", error);
         }
         HubStructures.acceptAdditional((level, pos, block) -> {
+            if (!com.example.ae2lightoptimizer.config.LoopTechRuntimeConfig.hubBypass().allows("molecularmanipulator")) return false;
             var role = HubOmniSequence.role(level, pos);
             return star != null && (role.equals(PORT) || role.equals(PLINTH) || role.equals(TRIM) || ANCHORS.contains(role))
                     || singularity != null && SINGULARITY_PARTS.containsKey(role);
@@ -148,12 +149,14 @@ public final class HubOmniExtras {
     }
 
     public static boolean isStarMember(Level level, BlockPos pos) {
+        if (!com.example.ae2lightoptimizer.config.LoopTechRuntimeConfig.hubBypass().allows("molecularmanipulator")) return false;
         if (star == null || !(level instanceof ServerLevel world) || HubStructures.find(world, pos) == null) return false;
         var role = HubOmniSequence.role(level, pos);
         return role.equals(PORT) || ANCHORS.contains(role);
     }
 
     public static BlockEntity starOwner(Level level, BlockPos pos) {
+        if (!com.example.ae2lightoptimizer.config.LoopTechRuntimeConfig.hubBypass().allows("molecularmanipulator")) return null;
         var server = (ServerLevel) level;
         var hub = HubStructures.find(server, pos);
         var owners = positions(server, hub, STAR);
@@ -182,6 +185,7 @@ public final class HubOmniExtras {
     }
 
     public static Object singularityInspection(Level world, BlockPos pos, int version) {
+        if (!com.example.ae2lightoptimizer.config.LoopTechRuntimeConfig.hubBypass().allows("molecularmanipulator")) return null;
         if (singularity == null || !(world instanceof ServerLevel level)) return null;
         var hub = HubStructures.find(level, pos);
         if (hub == null || version != singularity.version || !HubOmniSequence.role(world, pos).equals(SINGULARITY)) return null;

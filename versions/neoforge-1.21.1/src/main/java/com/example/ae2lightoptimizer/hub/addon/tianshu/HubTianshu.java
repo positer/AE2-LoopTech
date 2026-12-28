@@ -62,7 +62,9 @@ public final class HubTianshu implements HubStructures.Listener {
                     return candidate.assessAmplifierClaim(level, hub);
                 }
             });
-            HubStructures.acceptAdditional(candidate::isComponent);
+            HubStructures.acceptAdditional((l, p, b) ->
+                    com.example.ae2lightoptimizer.config.LoopTechRuntimeConfig.hubBypass().allows("ae2lt")
+                            && candidate.isComponent(l, p, b));
             HubStructures.listen(candidate);
         }catch(ReflectiveOperationException|LinkageError invalid){
             LoggerFactory.getLogger("AE2LpT/Tianshu").warn("No supported native TimeWheel ABI; default Lightning geometry retained.",invalid);
@@ -73,11 +75,13 @@ public final class HubTianshu implements HubStructures.Listener {
     }
     private String role(Level l,BlockPos p){return ((Enum<?>)call(api.component,null,l,p)).name();}
     @Override public void formed(ServerLevel l,HubStructure h){
+        if(!com.example.ae2lightoptimizer.config.LoopTechRuntimeConfig.hubBypass().allows("ae2lt"))return;
         for(var p:h.members()) if(api.controller.isInstance(l.getBlockEntity(p))){
             retry.put(h,l.getGameTime());return;
         }
     }
     @Override public void tick(ServerLevel l,HubStructure h){
+        if(!com.example.ae2lightoptimizer.config.LoopTechRuntimeConfig.hubBypass().allows("ae2lt"))return;
         try {
             tickMount(l,h);
         } catch(RuntimeException e) {
@@ -196,6 +200,7 @@ public final class HubTianshu implements HubStructures.Listener {
         return true;
     }
     private OptionalInt assessAmplifierClaim(ServerLevel l,HubStructure h){
+        if(!com.example.ae2lightoptimizer.config.LoopTechRuntimeConfig.hubBypass().allows("ae2lt"))return OptionalInt.empty();
         var base=scanBase(l,h);
         if(!canClaimBase(l,h,base))return OptionalInt.empty();
         if("MULTIDIMENSIONAL".equals(base.main))return OptionalInt.of(0);
@@ -203,6 +208,7 @@ public final class HubTianshu implements HubStructures.Listener {
         return OptionalInt.of(limit);
     }
     private HubSharedPartArbitration.CpuEligibility assessCpu(ServerLevel l,HubStructure h){
+        if(!com.example.ae2lightoptimizer.config.LoopTechRuntimeConfig.hubBypass().allows("ae2lt"))return HubSharedPartArbitration.CpuEligibility.ineligible();
         if(!retry.containsKey(h))return HubSharedPartArbitration.CpuEligibility.ineligible();
         var parts=find(l,h);
         if(parts==null || !canClaimBase(l,h,new BaseScan(parts.controller,parts.port,parts.main,parts.facing,

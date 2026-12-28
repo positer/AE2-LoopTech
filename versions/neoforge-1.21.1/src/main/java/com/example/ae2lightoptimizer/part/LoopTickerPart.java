@@ -80,13 +80,36 @@ public final class LoopTickerPart extends AEBasePart
     }
 
     public int maxRate() {
+        var cfg = com.example.ae2lightoptimizer.config.LoopTechRuntimeConfig.loopTicker();
         int installed = upgrades.getInstalledUpgrades(AEItems.SPEED_CARD);
-        return BASE_CAP << Math.min(installed, MAX_CARDS);
+        return cfg.baseRateCap() << Math.min(installed, Math.min(MAX_CARDS, cfg.maxSpeedCards()));
     }
 
     public boolean payForAdvance() {
-        return com.example.ae2lightoptimizer.entropy.EntropyContent.insert(
-                getMainNode(), 1, appeng.api.config.Actionable.MODULATE) == 1;
+        var cfg = com.example.ae2lightoptimizer.config.LoopTechRuntimeConfig.loopTicker();
+        if (!cfg.enabled()) return false;
+        double energyCost = cfg.energyPerAdvanceAe();
+        int entropyCost = cfg.entropyPerAdvanceMb();
+        var grid = getMainNode().getGrid();
+        if (energyCost > 0) {
+            if (grid == null || !getMainNode().isActive()) return false;
+            double available = grid.getEnergyService().extractAEPower(
+                    energyCost, appeng.api.config.Actionable.SIMULATE, appeng.api.config.PowerMultiplier.ONE);
+            if (available + 1e-6 < energyCost) return false;
+        }
+        if (entropyCost > 0 && com.example.ae2lightoptimizer.entropy.EntropyContent.insert(
+                getMainNode(), entropyCost, appeng.api.config.Actionable.SIMULATE) != entropyCost) {
+            return false;
+        }
+        if (entropyCost > 0 && com.example.ae2lightoptimizer.entropy.EntropyContent.insert(
+                getMainNode(), entropyCost, appeng.api.config.Actionable.MODULATE) != entropyCost) {
+            return false;
+        }
+        if (energyCost > 0) {
+            grid.getEnergyService().extractAEPower(
+                    energyCost, appeng.api.config.Actionable.MODULATE, appeng.api.config.PowerMultiplier.ONE);
+        }
+        return true;
     }
 
     @Override

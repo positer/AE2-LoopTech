@@ -71,7 +71,11 @@ public final class EntropyContent {
         private static final AEKey KEY = decode();
 
         private static AEKey decode() {
-            var fluxType = AEKeyTypes.get(net.minecraft.resources.Identifier.fromNamespaceAndPath("appflux", "flux"));
+            // AEKeyTypes.get throws for an unregistered id, including when Applied Flux is absent.
+            var fluxId = net.minecraft.resources.Identifier.fromNamespaceAndPath("appflux", "flux");
+            var fluxType = AEKeyTypes.getAll().stream()
+                    .filter(type -> fluxId.equals(type.getId()))
+                    .findFirst().orElse(null);
             if (fluxType == null) return null;
             var encoded = new com.google.gson.JsonObject();
             encoded.addProperty("type", "FE");
@@ -104,6 +108,7 @@ public final class EntropyContent {
                 living.addEffect(new MobEffectInstance(MobEffects.LEVITATION, 100));
             }
         }
+        if (!com.example.ae2lightoptimizer.config.LoopTechRuntimeConfig.recrystallizer().worldSingularityImmersionEnabled()) return;
         if (!(entity instanceof ItemEntity item) || !item.isAlive()
                 || !item.getItem().is(AEItems.MATTER_BALL.asItem())) return;
         var pos = item.blockPosition();
@@ -111,7 +116,8 @@ public final class EntropyContent {
         if (!level.setBlock(pos, Blocks.AIR.defaultBlockState(), Block.UPDATE_ALL)) return;
         item.getItem().shrink(1);
         if (item.getItem().isEmpty()) item.discard();
-        var output = new ItemEntity(level, item.getX(), item.getY(), item.getZ(), AEItems.SINGULARITY.stack(4));
+        int yield = com.example.ae2lightoptimizer.config.LoopTechRuntimeConfig.recrystallizer().worldSingularityYield();
+        var output = new ItemEntity(level, item.getX(), item.getY(), item.getZ(), AEItems.SINGULARITY.stack(yield));
         output.setDefaultPickUpDelay();
         level.addFreshEntity(output);
     }

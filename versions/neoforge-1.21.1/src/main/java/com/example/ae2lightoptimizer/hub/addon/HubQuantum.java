@@ -83,6 +83,7 @@ public final class HubQuantum implements HubStructures.Listener {
     private static void announce(IGridNode n){if(n!=null)n.getGrid().postEvent(new GridCraftingCpuChange(n));}
 
     @Override public void formed(ServerLevel l,HubStructure h){
+        if(!com.example.ae2lightoptimizer.config.LoopTechRuntimeConfig.hubBypass().allows("advanced_ae"))return;
         var spots=h.members().stream().filter(b->a.tile.isInstance(l.getBlockEntity(b))).toList();
         if(!spots.isEmpty())candidates.put(h,spots);
     }
@@ -124,6 +125,7 @@ public final class HubQuantum implements HubStructures.Listener {
         return new CandidateState(pieces,core,old,hasPendingCheckpoint(core));
     }
     private HubSharedPartArbitration.CpuEligibility assess(ServerLevel l,HubStructure h){
+        if(!com.example.ae2lightoptimizer.config.LoopTechRuntimeConfig.hubBypass().allows("advanced_ae"))return HubSharedPartArbitration.CpuEligibility.ineligible();
         if(failed.contains(h))return HubSharedPartArbitration.CpuEligibility.ineligible();
         var priorMount=hubs.get(h);
         if(priorMount!=null && !((IAECluster)priorMount.cluster).isDestroyed()){

@@ -68,12 +68,14 @@ public final class Ae2mmBroadcastBridge {
 
         final Method factoryFormed;
         final Method factoryHost;
+        final Method factoryProcessor;
         final Method factoryFormation;
         final Method factoryFormationPos;
         final Method factoryPatternOffsets;
         final Method factoryDef;
         final Method reactorFormed;
         final Method reactorHost;
+        final Method reactorProcessor;
         final Method reactorFormation;
         final Method reactorFormationPos;
         final Method reactorPatternOffsets;
@@ -92,9 +94,9 @@ public final class Ae2mmBroadcastBridge {
 
         private ReflectionHolder(
                 Class<?> factoryControllerClass, Class<?> reactorControllerClass,
-                Method factoryFormed, Method factoryHost, Method factoryFormation,
+                Method factoryFormed, Method factoryHost, Method factoryProcessor, Method factoryFormation,
                 Method factoryFormationPos, Method factoryPatternOffsets, Method factoryDef,
-                Method reactorFormed, Method reactorHost, Method reactorFormation,
+                Method reactorFormed, Method reactorHost, Method reactorProcessor, Method reactorFormation,
                 Method reactorFormationPos, Method reactorPatternOffsets, Method reactorDef,
                 Method displayRole, Method displayFormed, Method displayLeftMystic,
                 Method towerEntries, Method towerMatch, Constructor<?> selectionCtor,
@@ -103,12 +105,14 @@ public final class Ae2mmBroadcastBridge {
             this.reactorControllerClass = reactorControllerClass;
             this.factoryFormed = factoryFormed;
             this.factoryHost = factoryHost;
+            this.factoryProcessor = factoryProcessor;
             this.factoryFormation = factoryFormation;
             this.factoryFormationPos = factoryFormationPos;
             this.factoryPatternOffsets = factoryPatternOffsets;
             this.factoryDef = factoryDef;
             this.reactorFormed = reactorFormed;
             this.reactorHost = reactorHost;
+            this.reactorProcessor = reactorProcessor;
             this.reactorFormation = reactorFormation;
             this.reactorFormationPos = reactorFormationPos;
             this.reactorPatternOffsets = reactorPatternOffsets;
@@ -148,10 +152,10 @@ public final class Ae2mmBroadcastBridge {
                 ownerField.setAccessible(true);
                 return new ReflectionHolder(
                         fbe, rbe,
-                        fbe.getMethod("isFormed"), fp.getMethod("host", fbe),
+                        fbe.getMethod("isFormed"), fp.getMethod("host", fbe), fbe.getMethod("processor"),
                         fbe.getMethod("formation"), ff.getMethod("position", BlockPos.class),
                         fs.getMethod("patternOffsets"), fs.getMethod("definition"),
-                        rbe.getMethod("isFormed"), rp.getMethod("host", rbe),
+                        rbe.getMethod("isFormed"), rp.getMethod("host", rbe), rbe.getMethod("processor"),
                         rbe.getMethod("formation"), rf.getMethod("position", BlockPos.class),
                         rs.getMethod("patternOffsets"), rs.getMethod("definition"),
                         dbe.getMethod("role"), dbe.getMethod("formed"), dbe.getMethod("leftMysticController"),
@@ -312,6 +316,27 @@ public final class Ae2mmBroadcastBridge {
             }
         }
         return scope.pattern();
+    }
+
+    public static IPatternDetails borrowedPatternForProcessor(Object processor, Object requestedKey) {
+        DispatchScope scope = ACTIVE_DISPATCH.get();
+        ReflectionHolder api = ReflectionHolder.INSTANCE;
+        if (scope == null || api == null || processor == null) return null;
+        BlockEntity controller = scope.controller();
+        String name = controller.getClass().getName();
+        try {
+            Object expectedProcessor;
+            if (FACTORY_BE.equals(name)) {
+                expectedProcessor = api.factoryProcessor.invoke(controller);
+            } else if (REACTOR_BE.equals(name)) {
+                expectedProcessor = api.reactorProcessor.invoke(controller);
+            } else {
+                return null;
+            }
+            return expectedProcessor == processor ? borrowedPattern(controller, requestedKey) : null;
+        } catch (ReflectiveOperationException | RuntimeException ignored) {
+            return null;
+        }
     }
 
     public static Object matchBorrowedTower(IPatternDetails pattern) {

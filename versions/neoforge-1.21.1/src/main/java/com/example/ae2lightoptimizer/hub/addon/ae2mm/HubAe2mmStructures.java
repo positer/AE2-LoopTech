@@ -53,6 +53,7 @@ public final class HubAe2mmStructures implements HubStructures.Listener {
             var adapter = new HubAe2mmStructures(new Ae2mmApi());
             instance = adapter;
             HubStructures.acceptAdditional((level, pos, entity) -> {
+                if (!com.example.ae2lightoptimizer.config.LoopTechRuntimeConfig.hubBypass().allows(MOD_ID)) return false;
                 var id = BuiltInRegistries.BLOCK.getKey(level.getBlockState(pos).getBlock());
                 String key = id.toString();
                 if (Ae2mmLayout.UPGRADE_BLOCKS.containsKey(key)) return true;
@@ -119,6 +120,7 @@ public final class HubAe2mmStructures implements HubStructures.Listener {
 
     @Override
     public void formed(ServerLevel level, HubStructure hub) {
+        if (!com.example.ae2lightoptimizer.config.LoopTechRuntimeConfig.hubBypass().allows(MOD_ID)) return;
         var parts = new ArrayList<Part>();
         var partEntities = new LinkedHashMap<Part, BlockEntity>();
         for (BlockPos pos : hub.members()) {

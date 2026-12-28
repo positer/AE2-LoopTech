@@ -12,7 +12,7 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.level.block.entity.BlockEntity;
 
-/** AE2VE 1.1.1. Resolve all optional symbols once. No third-party types enter the mod's ABI. */
+/** Resolve the installed AE2VE layout once. No third-party types enter the mod's ABI. */
 final class VirtualApi {
     private static Class<?> type(String name) throws ClassNotFoundException {
         return Class.forName("dev.ae2virtualexecutor." + name, false, VirtualApi.class.getClassLoader());
@@ -63,7 +63,9 @@ final class VirtualApi {
     private final Field stripMissing = field(strip, "missing");
     private final Field stripPart = field(strip, "missingPart");
     private final Field stripFormed = field(strip, "formed");
-    private final Field progress = field(strip, "progress");
+    record StripReset(Field field, Object value) {}
+    private final StripReset stripReset;
+    private final boolean replacesTierOne;
     private final Field power = field(strip, "powerMode");
     private final List<Field> stellarOwnerFields = List.of(field(assembly, "ownerPos"),
             field(type("content.DimensionalModuleEntity"), "ownerPos"),
@@ -79,7 +81,38 @@ final class VirtualApi {
         method(strip, "hatches");
         method(strip, "activeModule", type("stripping.StrippingLayout$Part"));
         method(celestial, "envelopedTier1Pos");
+        // In newer layouts the tier-two controller occupies the old controller's position.
+        // Compare actual anchors instead of inferring a layout from a mod version string.
+        var first = field(type("starweb.StarwebLayout"), "CONTROLLER").get(null);
+        var second = field(type("starweb.StarwebT2Layout"), "CONTROLLER").get(null);
+        replacesTierOne = first instanceof BlockPos && first.equals(second);
+        stripReset = resolveStripReset(strip);
     }
+
+    static StripReset resolveStripReset(Class<?> stripClass) throws ReflectiveOperationException {
+        try {
+            var progress = field(stripClass, "progress");
+            if (progress.getType() == int.class) return new StripReset(progress, 0);
+        } catch (NoSuchFieldException ledgerLayout) {
+            // Newer native structures clear current power on disassembly while the run ledger
+            // owns paid work and progression and must survive the loss of the shell.
+            field(stripClass, "runLedger");
+            try {
+                var powerDraw = field(stripClass, "actualPower");
+                if (powerDraw.getType() == long.class) return new StripReset(powerDraw, 0L);
+            } catch (NoSuchFieldException paymentLayout) {
+                var tickPower = field(stripClass, "tickPower");
+                var noneField = field(tickPower.getType(), "NONE");
+                Object none = noneField.get(null);
+                if (none != null && tickPower.getType().isInstance(none)) {
+                    return new StripReset(tickPower, none);
+                }
+            }
+        }
+        throw new NoSuchFieldException("Unsupported stripping state");
+    }
+
+    boolean replacesTierOne() { return replacesTierOne; }
 
     Object builder(BlockEntity host) {
         try { return auto.get(host); }
@@ -152,7 +185,7 @@ final class VirtualApi {
                     stripPart.set(c, null);
                     stripFormed.setBoolean(c, active);
                     if (!active && !unloading) {
-                        progress.setInt(c, 0);
+                        stripReset.field().set(c, stripReset.value());
                         power.setInt(c, 0);
                     }
                     if (!unloading) m.paint(level, active);

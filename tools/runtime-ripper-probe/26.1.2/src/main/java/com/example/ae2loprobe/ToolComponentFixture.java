@@ -183,9 +183,9 @@ public final class ToolComponentFixture {
                 if (nativeIdentity == null) nativeIdentity = state.identity();
                 require(nativeIdentity.equals(state.identity()), "Native tool state identity changed");
                 long increment = operationsAfter - operationsBefore;
-                require(increment >= 0 && increment <= 1 && callRemainders == increment, "Random remainder was evaluated outside the single committed operation");
-                if (increment == 1) {
-                    require(lastCommitTick < executeTick, "Random tool operations were batched in one tick"); lastCommitTick = executeTick;
+                require(increment == OPERATIONS && callRemainders == increment, "Expected exactly one real damage callback per committed cut");
+                if (increment > 0) {
+                    lastCommitTick = executeTick;
                     var allTools = toolStock(inventory.list);
                     for (var entry : toolStock(grid.getStorageService().getInventory().getAvailableStacks()).entrySet()) add(allTools, entry.getKey(), entry.getValue());
                     require(allTools.equals(callbackToolBalance), "Actual CPU/network tool keys differ from real callback remainders");
@@ -238,7 +238,8 @@ public final class ToolComponentFixture {
         if (round == 1) require(!sawNative && ripCalls == 1 && cpuCalls == 1 && firstExecuteTick - submitTick <= 1
                 && damageTotal == OPERATIONS, "Ordinary knife failed exact one-tick deterministic damage control");
         else require(sawNative && committed == OPERATIONS && executionRemainders == OPERATIONS
-                && lastCommitTick - firstExecuteTick >= OPERATIONS - 1 && knives.equals(callbackToolBalance), "Random tool order bypassed real per-operation remainder callbacks");
+                && ripCalls == 1 && cpuCalls == 1 && firstExecuteTick - submitTick <= 1
+                && lastCommitTick == firstExecuteTick && knives.equals(callbackToolBalance), "Random tool order bypassed real per-operation remainder callbacks");
         var waiting = new HashSet<AEKey>(); cpu.craftingLogic.getAllWaitingFor(waiting);
         require(!link.isCanceled() && (link.isStandalone() || link.isDone()) && !cpu.isBusy() && !cpu.craftingLogic.hasJob()
                 && cpu.craftingLogic.getInventory().list.isEmpty() && waiting.isEmpty(), "Native CPU did not finish cleanly");

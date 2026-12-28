@@ -219,4 +219,46 @@ final class WorldSimulatorExtraRecipesTest {
         assertNull(WorldSimulatorExtraRecipes.crystalFamily("other:flawless_budding_quartz"));
         assertNull(WorldSimulatorExtraRecipes.crystalFamily(null));
     }
+
+    @Test
+    void allNineBuddingFamiliesHaveCompleteDegradationChainsAndFlawlessSet() {
+        List<String> flawless = List.of(
+                "ae2:flawless_budding_quartz",
+                "extendedae:entro_budding_fully",
+                "extendedae_plus:lattra_budding_fully",
+                "ae2lt:flawless_budding_overload_crystal",
+                "neoecoae:flawless_budding_energized_crystal",
+                "neoecoprototype:flawless_budding_grette",
+                "molecularmanipulator:flawless_star_marrow_parent_rock",
+                "ae2_gvt:almost_flawless_budding_paradox",
+                "data_energistics:budding_data_crystal_4");
+        for (String id : flawless) {
+            assertTrue(WorldSimulatorExtraRecipes.isFlawlessBudding(id), "Expected flawless: " + id);
+        }
+        assertFalse(WorldSimulatorExtraRecipes.isFlawlessBudding("data_energistics:budding_data_crystal_3"));
+        assertFalse(WorldSimulatorExtraRecipes.isFlawlessBudding("ae2:flawed_budding_quartz"));
+        assertFalse(WorldSimulatorExtraRecipes.isFlawlessBudding(null));
+
+        Map<String, String> terminal = Map.of(
+                "ae2:flawless_budding_quartz", "ae2:quartz_block",
+                "extendedae:entro_budding_fully", "extendedae:entro_block",
+                "extendedae_plus:lattra_budding_fully", "extendedae_plus:lattra_crystal_block",
+                "ae2lt:flawless_budding_overload_crystal", "ae2lt:overload_crystal_block",
+                "neoecoae:flawless_budding_energized_crystal", "neoecoae:energized_crystal_block",
+                "neoecoprototype:flawless_budding_grette", "neoecoprototype:grette_crystal_block",
+                "molecularmanipulator:flawless_star_marrow_parent_rock", "molecularmanipulator:star_marrow_crystal_block",
+                "ae2_gvt:almost_flawless_budding_paradox", "ae2_gvt:paradox_block",
+                "data_energistics:budding_data_crystal_4", "data_energistics:budding_data_crystal_0");
+        terminal.forEach((start, expectedEnd) -> {
+            String cur = start;
+            for (int step = 0; step < 4; step++) {
+                String next = WorldSimulatorExtraRecipes.degradedBlockId(cur);
+                assertNotNull(next, "Missing degradation step from " + cur);
+                cur = next;
+            }
+            assertEquals(expectedEnd, cur, "Wrong terminal block for " + start);
+            assertNull(WorldSimulatorExtraRecipes.degradedBlockId(cur), "Terminal block must stop degrading: " + cur);
+            assertNull(WorldSimulatorExtraRecipes.crystalFamily(cur), "Terminal block must not be budding: " + cur);
+        });
+    }
 }

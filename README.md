@@ -2,7 +2,7 @@
 
 ![AE2LPT · 循环水晶](versions/neoforge-1.21.1/src/main/resources/ae2lightoptimizer.png)
 
-**Version 0.1.11 • NeoForge for Minecraft 1.21.1 (Java 21) and 26.1.2 (Java 25) • Client & Server**
+**Version 0.1.12 • NeoForge for Minecraft 1.21.1 (Java 21) and 26.1.2 (Java 25) • Client & Server**
 
 Applied Energistics 2 (AE2) is required; all other integrations are optional and activate according to the installed Minecraft and mod versions. See the bilingual in-game AE2 GuideME pages, JEI/EMI (where installed), [CHANGELOG.md](CHANGELOG.md), [docs/compatibility-matrix.md](docs/compatibility-matrix.md), and [docs/world-simulator.md](docs/world-simulator.md).
 
@@ -66,13 +66,15 @@ The AE2 LoopTech creative tab groups ME and hub equipment, crafting, factory too
 
 Use the 20 storage-cell slots to configure a native AE2 crafting CPU. Item cells add the same number of bytes as the matching AE2 crafting storage block (for example, a 1k item cell adds 1,024 bytes). Fluid cells add 1 co-processor per 256 rated bytes (a 256k fluid cell adds 1,024 co-processors). Loop Storage Cells and compatible Quantum Omni cells contribute to both totals using their rated tier. An Infinite Loop Storage Cell gives the CPU unlimited crafting storage and co-processor capacity. A cell’s contents and partition do not change its contribution. On an active CPU, use the top-right tab or sneak-right-click to open AE2’s native crafting status.
 
-**Nine-level bulk orders.** Put an Infinite Loop Storage Cell in the idle integrated CPU and another in slot 1 of an adjacent ME Drive. Place one Crafting Ripper next to the CPU on the same powered network. Encode exact 9-to-1 crafting patterns (no substitutes or remainders) in slots 1–9 from base to tier 9, and the reverse 1-to-9 patterns in slots 10–18 from tier 9 down. Right-click the CPU with paper named `unpack 1E` or `pack 1E`, where `E` multiplies by 10¹⁸ and the number counts tier-9 items in either direction. This dedicated order uses the drive’s first cell (keep it plain/unpartitioned with no void card) to settle inputs, outputs, and entropy. Ordinary AE2 requests remain limited to `long` quantities.
+**Bulk crafting and disassembly.** Install an Infinite Loop Storage Cell in an idle integrated CPU. Store the ingredients in one or more non-portable infinite cells without void cards, in any slots of online ME Drives on that network. Place the encoded AE2 crafting patterns in any slots of the network’s Crafting Rippers. Include the reverse recipes if you want to disassemble a product.
+
+Pick the **desired output** in the AE2 terminal. For quantities above 2,147,483,647, enter an integer or an expression such as `3E` (3 × 10¹⁸), then confirm twice. Whole batches can yield extra items. For example, crafting three oak fences consumes four planks and two sticks. Encode the plank, stick and fence recipes in any order. A job for `3E` fences can start with `1250P` logs. The infinite cells receive any surplus and entropy. Hover over the cell for exact balances beyond the terminal’s display limit. A competing amount-screen mixin takes precedence. See the [test matrix and limits](docs/compatibility-validation.md).
 
 Craft it with iron ingots in the corners, Loop Crystals at top center, middle left, and middle right, an AE2 Crafting Unit at the center, and an ME Drive at bottom center.
 
 ### Loop machines
 
-- **Loop Tick Accelerator.** Aim the block’s green top at the target (all six directions supported). Craft the block alone to turn it into a cable part, or craft the part alone to get the block back. A mounted part targets the block directly in front of its mounted face. Right-click with an empty hand to open the rate controls. An online accelerator adds 1–4 extra calls per tick by default; each Acceleration Card doubles the upper limit, up to 64 with four cards. Multiple block or part accelerators add their selected rates alongside the target’s normal ticking. Actual throughput still depends on the target’s inputs, power, and internal limits.
+- **Loop Tick Accelerator.** Aim the block’s green top at the target (all six directions supported). Craft the block alone to turn it into a cable part, or craft the part alone to get the block back. A mounted part targets the block directly in front of its mounted face. Right-click with an empty hand to open the rate controls. An online accelerator adds 1–4 extra calls per tick by default; each Acceleration Card doubles the upper limit, up to 64 with four cards. Multiple block or part accelerators add their selected rates alongside the target’s normal ticking. Actual throughput still depends on the target’s inputs, power, and internal limits. Modpack authors can exclude blocks or block entities without code via `#ae2lpt:loop_ticker_blacklist` (empty by default).
 - **Chaining, entropy, and Applied Flux.** Accelerators can target other accelerators; a chain stops if it revisits an accelerator already in the current path, and each originating activation is guarded at 8,192 scheduled steps (this does not limit FE output). Each extra tick produces 1 mB of Poincaré Recurrence Entropy; provide ME fluid storage, because **acceleration pauses when entropy cannot be accepted**. With Applied Flux installed, one Induction Card in its dedicated slot pulls AE from the ME network and pushes FE to the adjacent machine through only the face touching the green block face or part mounting face (it exposes no FE port and adds no extra FE cap).
 - **Loop Matter Condenser.** Use a Cell Workbench to partition a Loop Storage Cell with the items you want to process. Place the cell in the condenser’s template slot, connect an active ME channel, and choose matter-ball, singularity, or trash mode. It pulls matching items from ME storage every server tick and returns products to the network. An Inverter Card on the template cell excludes marked items and a Fuzzy Card enables fuzzy matching. If the network cannot take a product, the condenser retains its matter credit for later. Native manual inputs remain supported.
 
@@ -99,7 +101,7 @@ Craft the simulator with iron ingots in the corners, a Loop Crystal at top cente
 Poincaré Recurrence Entropy flows upward and gives immersed creatures five seconds of Levitation. Immerse one AE2 Matter Ball in an entropy source block to consume both and produce **4 Singularities** (simulator: 1 Matter Ball + 1,000 mB entropy); this replaces the old singularity duplication recipe. Both Minecraft generations ship automatic compatibility metadata for Lithium / Radium (disabling only `mixin.block.fluid.flow`, with no dependency required) so upward entropy flow works alongside their other optimizations.
 
 - **Entropy Recovery Generator.** Ten tiers from 1k to 256M (upgraded with the matching Loop Storage Core and previous tier). Consumes 2 mB/t to produce 4× the core’s nominal tier in FE; up to four Acceleration Cards each double output. Features an 8,000 mB fuel tank, a **tool charging slot**, and an FE buffer holding 8,000 ticks of rated production (hover the leftmost gauge for exact reserve/capacity). All six faces accept fluid and allow passive FE extraction. Redstone and active-output faces configure automation; Direct ME Network Access pulls fuel, feeds enabled neighbors first, converts remaining power to AE for the ME network, offers overflow to Applied Flux FE storage, and keeps unaccepted FE buffered. One Loop Card returns its 2 mB fuel per cycle at 1/8 normal output (back to ME or retained locally for reuse).
-- **Recurrence Entropy Recrystallizer.** Craft it around a Molecular Assembler with a Formation Core on the left, an Annihilation Core on the right, iron ingots at the corners, and Loop Processors above and below. Netherite Scrap is a retained catalyst: 10 mB entropy per scrap produces 4 Ancient Debris (64 scraps + 640 mB → 256 debris). Stone/Cobblestone yield regular ores and Deepslate/Cobbled Deepslate yield deepslate ores at 1 mB entropy per block (diamond, emerald, iron, copper, redstone, lapis lazuli). Nine output slots, separate fluid tanks, six-sided passive automation, face-selective active outputs, ME restock presets, optional Crafting Card, and 20/10/5/3/1-tick cycles with 0–4 Acceleration Cards. Runs offline or joins ME without a channel.
+- **Recurrence Entropy Recrystallizer.** Craft it around a Molecular Assembler with a Formation Core on the left, an Annihilation Core on the right, iron ingots at the corners, and Loop Processors above and below. Netherite Scrap is a retained catalyst: 10 mB entropy per scrap produces 1 Ancient Debris by default (64 scraps + 640 mB → 64 debris; configurable in `ae2lpt-server.toml`). Stone/Cobblestone yield regular ores and Deepslate/Cobbled Deepslate yield deepslate ores at 1 mB entropy per block (diamond, emerald, iron, copper, redstone, lapis lazuli). Nine output slots, separate fluid tanks, six-sided passive automation, face-selective active outputs, ME restock presets, optional Crafting Card, and 20/10/5/3/1-tick cycles with 0–4 Acceleration Cards. Runs offline or joins ME without a channel.
 
 With Direct ME Network Access enabled, the generator, simulator, and recrystallizer continue exporting buffered products during a redstone pause. Online Direct ME output on the simulator and recrystallizer supports batches larger than visible output slots (each pair of Quantum Entangled Singularities gets its own frequency) and retains any rejected overflow for retry before the next batch.
 
@@ -184,6 +186,7 @@ A full six-sided block that can also sit inside a Loop Integration Hub as a memb
 
 ### Compatibility notes
 
+- **Server configuration:** Reloadable core settings live in `ae2lpt-server.toml` (storage scaling, component recipes, hub dimensions and per-mod blueprint-free switches, tick accelerator, generator, recrystallizer, ripper native tool budgets, optimizer/controller channels, and Mysterious Cube drops) alongside `ae2lpt-world-simulator.toml` (including `energy_per_cycle_ae` and `[crystal_growth]` output/degradation options); all defaults preserve standard behavior. Mysterious Cube drops use a NeoForge Global Loot Modifier instead of overriding `data/ae2/loot_table/blocks/mysterious_cube.json`.
 - **Lithium / Radium:** Both Minecraft generations ship optional mod-metadata overrides disabling only `mixin.block.fluid.flow` (including the legacy per-mod table for older Radium on 1.21.1), preventing startup collisions with upward Poincaré Recurrence Entropy flow while keeping all other optimizations enabled and requiring no dependency.
 - **Add-on matrix:** Full mod-by-mod support across 1.21.1 and 26.1.2 (including AE2 Crystal Science, ExtendedAE, ExtendedAE Plus, Applied Flux, Neo ECO, Lightning Tech, Neo ECO Prototype, OmniSequence, Data Energistics, AE2 Wireless Terminals, AE2 Split CPU, Gravity Tech, AE2VE, AE2MM, AdvancedAE, and Just Dire Things) is maintained in [docs/compatibility-matrix.md](docs/compatibility-matrix.md).
 
@@ -191,7 +194,7 @@ A full six-sided block that can also sit inside a Loop Integration Hub as a memb
 
 **应用能源：循环科技（AE2LpT）** 为应用能源 2 加入可编程工厂、跨维度 ME 连接、共享存储磁盘、多方块集成中枢、样板广播器与循环合成。先给 ME 网络供电，再接入终端查看库存或提交合成。小型网络可以用能源接收器和线缆直接组网，需要频道的设备遵循 AE2 的频道分配。
 
-**版本：0.1.11 • NeoForge 1.21.1（Java 21）与 26.1.2（Java 25）• 客户端与服务端。** 必装 Applied Energistics 2（AE2）；其他附属均为可选，按已安装的 Minecraft 与模组版本启用。请参阅游戏内双语 AE2 GuideME 指南、JEI/EMI（若已安装）、[CHANGELOG.md](CHANGELOG.md)、[docs/compatibility-matrix.md](docs/compatibility-matrix.md) 与 [docs/world-simulator.md](docs/world-simulator.md)。
+**版本：0.1.12 • NeoForge 1.21.1（Java 21）与 26.1.2（Java 25）• 客户端与服务端。** 必装 Applied Energistics 2（AE2）；其他附属均为可选，按已安装的 Minecraft 与模组版本启用。请参阅游戏内双语 AE2 GuideME 指南、JEI/EMI（若已安装）、[CHANGELOG.md](CHANGELOG.md)、[docs/compatibility-matrix.md](docs/compatibility-matrix.md) 与 [docs/world-simulator.md](docs/world-simulator.md)。
 
 ### 循环水晶与材料
 
@@ -249,13 +252,17 @@ A full six-sided block that can also sit inside a Loop Integration Hub as a memb
 
 用 20 个磁盘槽配置原生 AE2 合成 CPU：物品磁盘按标称字节增加合成存储（如 1k 物品盘提供 1,024 字节）；流体磁盘每 256 标称字节提供一个协处理器（256k 流体盘提供 1,024 个）；循环磁盘和兼容量子全能磁盘按标称档位同时贡献两项数值。放入一张无限循环存储磁盘即可解除两项容量限制。磁盘内容和分区不影响贡献。在线时可点击右上角标签或潜行右键打开 AE2 原生合成状态。
 
-**九重整链大数订单：** 给空闲的循环集成 CPU 装一张无限循环盘，相邻同网 ME 驱动器首槽放另一张无限盘（无分区、无销毁卡），旁边放合成撕裂者。撕裂者第 1–9 槽按基础到九重放置精确 9 合 1 样板（无替代、无返还），第 10–18 槽从九重往基础放 1 拆 9 样板。用铁砧把纸改名为 `unpack 1E` 或 `pack 1E`（`E` 表示乘以 10¹⁸，数字均代表九重产物数量），主手持纸右键 CPU，原料、产物与回归熵在驱动器首槽一次结算。普通 AE2 终端订单仍受 `long` 上限约束。
+**大宗合成与拆解**　在空闲的循环集成 CPU 里装一张无限循环存储盘。把原料存入同网 ME 驱动器中的非便携无限盘，任意槽位都行，可以跨盘取料。取下销毁卡，检查分区是否允许存入成品、余物和回归熵。把所需的 AE2 工作台样板放入同网在线的合成撕裂者，顺序不限，也可以分到多台机器。要拆解时请编码对应的反向配方。
+
+在 AE2 终端选**想得到的物品**，填写成品数。超过 2,147,483,647 个时，依次点“大宗合成”和“确认下单”。例如把栅栏、木板、木棍样板混放，用 `1250P` 橡木原木就能下 `3E` 橡木栅栏的订单。产量按配方整批向上取整，多出的成品也会入盘。另一个例子是将 `1E` 个九重压缩圆石全部拆回普通圆石。请选普通圆石，输入 `1E*9^9`。这里的 9 来自这组配方的倍率和层数。`E` 表示 10¹⁸。终端数量达到显示上限后，将鼠标悬停在无限盘上即可核对精确余额。
+
+如有其他模组接管 AE2 数量界面，本模组会让出入口。涉及逐次耐久、随机结果等动态配方，请走常规订单。[兼容性验证与使用边界](docs/compatibility-validation.md) 列出了复测步骤和已知限制。
 
 工作台合成配方：四角放铁锭，上中、左中、右中放循环水晶，正中放 AE2 合成单元，下中放 ME 磁盘驱动器。
 
 ### 循环机器
 
-- **循环进刻器。** 将方块的绿色顶面对准目标，支持六向旋转。把方块单独放入合成格可换成线缆部件，把部件单独合成可换回方块。线缆部件加速安装面正前方的相邻方块。空手右键打开倍率界面。在线时默认每 tick 追加 1–4 次调用，每张加速卡让倍率上限翻倍，四张最高 64。多台方块或部件对准同一目标时，追加次数与目标正常运转叠加。实际产量还受原料、电力和内部限制影响。
+- **循环进刻器。** 将方块的绿色顶面对准目标，支持六向旋转。把方块单独放入合成格可换成线缆部件，把部件单独合成可换回方块。线缆部件加速安装面正前方的相邻方块。空手右键打开倍率界面。在线时默认每 tick 追加 1–4 次调用，每张加速卡让倍率上限翻倍，四张最高 64。多台方块或部件对准同一目标时，追加次数与目标正常运转叠加。实际产量还受原料、电力和内部限制影响。整合包作者可通过 `#ae2lpt:loop_ticker_blacklist` 方块/方块实体标签（默认空）零代码封禁指定目标。
 - **连锁、回归熵与感应卡。** 进刻器可加速另一台进刻器，遇到当前路径已访问的设备会停止防环，每次初始激活最多安排 8,192 个目标步骤（不限制感应卡 FE 输出）。每追加 1 tick 向 ME 写入 1 mB 庞加莱回归熵；请提供 ME 流体存储，**熵无法入库时进刻器暂停加速**。装有 Applied Flux 时，专用槽可装 1 张感应卡，从 ME 取电并仅向绿色面或部件安装面所接的相邻面输出 FE（不暴露 FE 端口，也不额外限流）。
 - **循环物质聚合器。** 先在元件工作台为循环磁盘标记要处理的物品，再放入模板槽。接入可用的 ME 频道，选择物质球、奇点或销毁模式。聚合器逐 tick 从网络抽取匹配物品并将产物送回网络。模板磁盘装反相卡可排除标记物品，装模糊卡可使用模糊匹配。网络暂时装不下产物时保留物质余额待结算；也支持原生手动输入。
 
@@ -282,7 +289,7 @@ A full six-sided block that can also sit inside a Loop Integration Hub as a memb
 庞加莱回归熵向上流动，浸入生物获得 5 秒漂浮。将 1 个 AE2 物质球投入回归熵源会消耗两者并产出 **4 个奇点**（模拟器对应 1 物质球 + 1,000 mB 回归熵），取代旧奇点复制配方。两代均已通过模组元数据自动兼容 Lithium / Radium（仅禁用 `mixin.block.fluid.flow`，无需额外依赖），保留回归熵向上流动与其他全部优化。
 
 - **回归熵能回收发电机：** 1k 至 256M 十档（用对应循环存储核心与前档升级），每 tick 消耗 2 mB，产出核心标称档位的 4 倍 FE；最多 4 张加速卡，每张产量翻倍。含 8,000 mB 燃料罐、**工具充能槽**与可储存 8,000 刻额定产量的 FE 缓存（悬停左侧竖条查看精确储量/上限）。六面均支持灌装流体与被动抽电。可配置红石与主动输出面；直接入网可抽燃料、先供主动输出面、余量转 AE 供网、溢出存 Applied Flux FE 库存，其余留存本机缓存。装 1 张循环卡每轮消耗并等量返还 2 mB 回归熵，发电量为同配置的 1/8（优先送回 ME 或留本机循环）。
-- **回归熵重结晶器：** 工作台中央放分子装配室、左放合成核心、右放破坏核心、四角放铁锭、上下放循环处理器。下界合金碎片作保留催化剂：每片消耗 10 mB 熵产出 4 块远古残骸（64 片 + 640 mB → 256 块）。石头/圆石产普通矿石、深板岩/深板岩圆石产深层矿石，每块消耗 1 mB 熵（矿池含钻石、绿宝石、铁、铜、红石、青金石）。九格输出、独立流体槽、六面被动自动化、指定面主动输出、ME 预设补货、合成卡、0–4 张加速卡对应 20/10/5/3/1 tick；可离线运行或零频道接入 ME。
+- **回归熵重结晶器：** 工作台中央放分子装配室、左放合成核心、右放破坏核心、四角放铁锭、上下放循环处理器。下界合金碎片作保留催化剂：每片消耗 10 mB 熵默认产出 1 块远古残骸（64 片 + 640 mB → 64 块，可在 `ae2lpt-server.toml` 中调整）。石头/圆石产普通矿石、深板岩/深板岩圆石产深层矿石，每块消耗 1 mB 熵（矿池含钻石、绿宝石、铁、铜、红石、青金石）。九格输出、独立流体槽、六面被动自动化、指定面主动输出、ME 预设补货、合成卡、0–4 张加速卡对应 20/10/5/3/1 tick；可离线运行或零频道接入 ME。
 
 开启直接与 ME 网络交互后，发电机、模拟器与重结晶器在红石暂停期间仍会继续输出积压产物。在线直连时，模拟器与重结晶器单批产出可超过可见输出槽上限（每对量子缠绕奇点独立分配频率），拒收余量保留并在下一批前重试。
 
@@ -367,8 +374,9 @@ FE 存储键存在时，左栏闪电按钮可从可访问的 FE 存储补电，�
 
 ### 兼容性说明
 
+- **服务端配置：** 可热重载的核心配置位于 `ae2lpt-server.toml`（覆盖存储、组件配方、中枢尺寸及按模组免蓝图开关、进刻器、发电机、重结晶器、撕裂者原生预算、优化器/控制器频道与神秘方块掉落），世界合成模拟器配置位于 `ae2lpt-world-simulator.toml`（含 `energy_per_cycle_ae` 与 `[crystal_growth]` 产出/退化选项）；全部默认值保持既有设计不变。神秘方块循环水晶掉落改用 NeoForge 全局战利品修改器，不再覆写 `data/ae2/loot_table/blocks/mysterious_cube.json`。
 - **Lithium / Radium：** 两代均通过模组元数据仅禁用 `mixin.block.fluid.flow`（1.21.1 同时写入旧版 Radium 所需的逐模组表），避免启动时流体 Mixin 冲突，保留回归熵向上流动及其他全部优化且无需依赖。
-- **附属矩阵：** 1.21.1 与 26.1.2 的完整模组支持清单（含水晶科技、ExtendedAE、EAEP、Applied Flux、Neo ECO、闪电科技、Neo ECO Prototype、万象构序、数据能源、AE2 Wireless Terminals、AE2 Split CPU、引力科技、AE2VE、AE2MM、AdvancedAE 与 Just Dire Things）详见 [docs/compatibility-matrix.md](docs/compatibility-matrix.md)。
+- **附属矩阵**　查看 [各附属提供的玩法](docs/compatibility-matrix.md) 和 [双代实测组合与排查步骤](docs/compatibility-validation.md)。1.21.1 的联动测试包括 Mekanism、Applied Mekanistics、Mek Energistics、Mekanism ME Integration 和 AE2MM。两代另用 AllTheCompressed 做压力测试。
 
 ### 美术来源 / Art attribution
 

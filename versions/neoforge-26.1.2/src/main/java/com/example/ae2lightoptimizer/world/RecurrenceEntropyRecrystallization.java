@@ -14,7 +14,7 @@ public final class RecurrenceEntropyRecrystallization {
     static final int FIRST_OUTPUT = 1;
 
     public enum Recipe {
-        ANCIENT_DEBRIS(List.of(Items.NETHERITE_SCRAP), 10, 4, false, Items.ANCIENT_DEBRIS),
+        ANCIENT_DEBRIS(List.of(Items.NETHERITE_SCRAP), 10, 1, false, Items.ANCIENT_DEBRIS),
         ORES(List.of(Items.COBBLESTONE, Items.STONE), 1, 1, true, Items.DIAMOND_ORE, Items.EMERALD_ORE, Items.IRON_ORE,
                 Items.COPPER_ORE, Items.REDSTONE_ORE, Items.LAPIS_ORE),
         DEEPSLATE_ORES(List.of(Items.COBBLED_DEEPSLATE, Items.DEEPSLATE), 1, 1, true, Items.DEEPSLATE_DIAMOND_ORE, Items.DEEPSLATE_EMERALD_ORE,
@@ -38,17 +38,34 @@ public final class RecurrenceEntropyRecrystallization {
 
         static Recipe forInput(ItemStack stack) {
             for (var recipe : ALL) {
-                if (recipe.inputs.contains(stack.getItem())) return recipe;
+                if (recipe.isEnabled() && recipe.inputs.contains(stack.getItem())) return recipe;
             }
             return null;
         }
 
+        public boolean isEnabled() {
+            var cfg = com.example.ae2lightoptimizer.config.LoopTechRuntimeConfig.recrystallizer();
+            if (!cfg.enabled()) return false;
+            return this == ANCIENT_DEBRIS ? cfg.ancientDebrisEnabled() : cfg.oreRecrystallizationEnabled();
+        }
+
         public List<Item> inputs() { return inputs; }
-        public int entropyPerUnit() { return entropyPerUnit; }
-        public boolean consumesItem() { return consumesItem; }
+        public int entropyPerUnit() {
+            var cfg = com.example.ae2lightoptimizer.config.LoopTechRuntimeConfig.recrystallizer();
+            return this == ANCIENT_DEBRIS ? cfg.ancientDebrisEntropyMb() : cfg.oreEntropyMb();
+        }
+        public int yield() {
+            var cfg = com.example.ae2lightoptimizer.config.LoopTechRuntimeConfig.recrystallizer();
+            return this == ANCIENT_DEBRIS ? cfg.ancientDebrisYield() : yield;
+        }
+        public boolean consumesItem() {
+            var cfg = com.example.ae2lightoptimizer.config.LoopTechRuntimeConfig.recrystallizer();
+            return this == ANCIENT_DEBRIS ? cfg.ancientDebrisConsumesInput() : consumesItem;
+        }
 
         public List<ItemStack> displayProducts() {
-            return products.stream().map(product -> product.copyWithCount(yield)).toList();
+            int y = this.yield();
+            return products.stream().map(product -> product.copyWithCount(y)).toList();
         }
 
         int capacity(AppEngInternalInventory inventory) {
@@ -62,15 +79,16 @@ public final class RecurrenceEntropyRecrystallization {
                     space += Math.max(0, held.getMaxStackSize() - held.getCount());
                 }
             }
-            return space / yield;
+            return space / this.yield();
         }
 
         void rollBatch(List<GenericStack> output, int units, RandomSource random) {
+            int y = this.yield();
             int[] amounts = new int[products.size()];
             if (products.size() == 1) {
-                amounts[0] = units * yield;
+                amounts[0] = units * y;
             } else {
-                for (int i = 0; i < units; i++) amounts[random.nextInt(products.size())] += yield;
+                for (int i = 0; i < units; i++) amounts[random.nextInt(products.size())] += y;
             }
             for (int i = 0; i < amounts.length; i++) {
                 if (amounts[i] > 0) output.add(new GenericStack(AEItemKey.of(products.get(i)), amounts[i]));
@@ -78,9 +96,10 @@ public final class RecurrenceEntropyRecrystallization {
         }
 
         void produce(AppEngInternalInventory inventory, int units, RandomSource random) {
+            int y = this.yield();
             if (products.size() == 1) {
                 var product = products.getFirst();
-                int remaining = units * yield;
+                int remaining = units * y;
                 while (remaining > 0) {
                     int slot = availableSlot(inventory, product);
                     int stored = inventory.getStackInSlot(slot).getCount();

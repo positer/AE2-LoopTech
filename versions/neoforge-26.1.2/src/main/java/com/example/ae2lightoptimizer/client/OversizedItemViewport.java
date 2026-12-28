@@ -1,5 +1,7 @@
 package com.example.ae2lightoptimizer.client;
 
+import com.example.ae2lightoptimizer.Ae2LightOptimizer;
+
 /**
  * Validates the pixel size Minecraft derives for an item picture-in-picture texture.
  *
@@ -18,6 +20,12 @@ public final class OversizedItemViewport {
     private static org.slf4j.Logger reporter;
 
     private OversizedItemViewport() {}
+
+    private static final String LOOP_PACKAGE = Ae2LightOptimizer.class.getPackageName() + ".";
+
+    public static boolean ownsScreen(Object screen) {
+        return screen != null && screen.getClass().getPackageName().startsWith(LOOP_PACKAGE);
+    }
 
     /** Matches the arithmetic in {@code PictureInPictureRenderer.prepare}: both axes must be a positive pixel size. */
     public static boolean hasValidPixelSize(int x0, int y0, int x1, int y1, int guiScale) {

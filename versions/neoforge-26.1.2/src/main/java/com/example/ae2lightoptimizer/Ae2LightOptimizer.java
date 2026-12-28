@@ -89,6 +89,8 @@ public final class Ae2LightOptimizer {
     }
 
     public Ae2LightOptimizer(IEventBus modEventBus, ModContainer container) {
+        com.example.ae2lightoptimizer.config.LoopTechConfig.register(modEventBus, container);
+        com.example.ae2lightoptimizer.loot.ModLootModifiers.register(modEventBus);
         com.example.ae2lightoptimizer.entropy.EntropyContent.register(modEventBus);
         com.example.ae2lightoptimizer.entropy.EntropyGenerators.register(modEventBus);
         WorldSimulatorContent.register(modEventBus, container);

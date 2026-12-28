@@ -17,17 +17,33 @@ public final class FactoryNativeTransfers {
  private FactoryNativeTransfers() {}
     private static final Direction[] FACES=Direction.values();
  public record Resource(String type,String id,Object token) {
+  // Each exposed side takes fresh stack copies. Stack object identity would multiply
+  // one inventory by seven in OmniPort. Counts are carried by Stock, never by this key.
+  @Override public boolean equals(Object other) {
+   if(this==other)return true;
+   if(!(other instanceof Resource r)||!type.equals(r.type)||!id.equals(r.id))return false;
+   if(token instanceof ItemStack item)return r.token instanceof ItemStack peer&&ItemStack.isSameItemSameComponents(item,peer);
+   if(token instanceof FluidStack fluid)return r.token instanceof FluidStack peer&&FluidStack.isSameFluidSameComponents(fluid,peer);
+   return Objects.equals(token,r.token);
+  }
+  @Override public int hashCode() {
+   int components=token instanceof ItemStack item?ItemStack.hashItemAndComponents(item)
+           :token instanceof FluidStack fluid?FluidStack.hashFluidAndComponents(fluid):Objects.hashCode(token);
+   return 31*(31*type.hashCode()+id.hashCode())+components;
+  }
   public boolean matchesParameter(appeng.api.stacks.AEKey key) {
    if(token instanceof ItemStack item)return key.equals(appeng.api.stacks.AEItemKey.of(item));
    if(token instanceof FluidStack fluid)return key.equals(appeng.api.stacks.AEFluidKey.of(fluid));
    if(type.equals("neoforge::fe"))return com.example.ae2lightoptimizer.storage.PortableEnergyMath.isForgeEnergy(key.getType().getId().toString(),key.getId().toString());
-   return key.getId().toString().equals(id);
+   if(type.equals("mekanism::chemical"))return key.equals(FactoryNativeTransfers.key(this));
+   return FactoryResourceSelector.resourceType(key).equals(type)&&key.getId().toString().equals(id);
   }
   String encode(ServerLevel level,long amount,BlockPos origin,Direction side) {
    var json=new com.google.gson.JsonObject();json.addProperty("type",type);json.addProperty("id",id);json.addProperty("amount",amount);json.addProperty("origin",origin.asLong());json.addProperty("side",side==null?"":side.name());
-   var ops=level.registryAccess().createSerializationContext(com.mojang.serialization.JsonOps.INSTANCE);
-   if(token instanceof ItemStack item)json.add("stack",ItemStack.CODEC.encodeStart(ops,item.copyWithCount(1)).getOrThrow());
-   if(token instanceof FluidStack fluid)json.add("stack",FluidStack.CODEC.encodeStart(ops,fluid.copyWithAmount(1)).getOrThrow());
+   // Retain the string envelope for old saves, but keep stack components in typed SNBT.
+   var ops=level.registryAccess().createSerializationContext(net.minecraft.nbt.NbtOps.INSTANCE);
+   if(token instanceof ItemStack item)json.addProperty("stackSnbt",ItemStack.CODEC.encodeStart(ops,item.copyWithCount(1)).getOrThrow().toString());
+   if(token instanceof FluidStack fluid)json.addProperty("stackSnbt",FluidStack.CODEC.encodeStart(ops,fluid.copyWithAmount(1)).getOrThrow().toString());
    return json.toString();
   }
  }
@@ -98,7 +114,7 @@ public final class FactoryNativeTransfers {
    public long extract(appeng.api.stacks.AEKey key,long amount,appeng.api.config.Actionable mode,appeng.api.networking.security.IActionSource action){var r=resource(key);return r==null?0:e.port.extract(r,amount,mode==appeng.api.config.Actionable.SIMULATE);}
   }).toList();
  }
- /** Rebuilds a missing item, fluid or FE amount from a legacy native rollback record for ME recovery. */
+ /** Decode both legacy JSON stacks and typed rollback records. Unresolved records stay in recovery. */
  static appeng.api.stacks.GenericStack decodeRecovery(ServerLevel level,String encoded) {
   if(encoded==null||encoded.isBlank())return null;
   try {
@@ -106,24 +122,35 @@ public final class FactoryNativeTransfers {
    String type=json.get("type").getAsString();String id=json.get("id").getAsString();long amount=json.get("amount").getAsLong();
    if(amount<=0)return null;
    Object token=null;
-   if(json.has("stack")){
+   if(json.has("stackSnbt")){
+    var ops=level.registryAccess().createSerializationContext(net.minecraft.nbt.NbtOps.INSTANCE);
+    var saved=net.minecraft.nbt.TagParser.parseTag(json.get("stackSnbt").getAsString());
+    if(type.equals("minecraft::item"))token=ItemStack.CODEC.parse(ops,saved).getOrThrow();
+    else if(type.equals("minecraft::fluid"))token=FluidStack.CODEC.parse(ops,saved).getOrThrow();
+   }else if(json.has("stack")){
     var ops=level.registryAccess().createSerializationContext(com.mojang.serialization.JsonOps.INSTANCE);
     if(type.equals("minecraft::item"))token=ItemStack.CODEC.parse(ops,json.get("stack")).getOrThrow();
     else if(type.equals("minecraft::fluid"))token=FluidStack.CODEC.parse(ops,json.get("stack")).getOrThrow();
    }
+   if(type.equals("mekanism::chemical") && hasAppMek())token=AppMek.stackFromId(id);
    var key=key(new Resource(type,id,token));
    return key==null?null:new appeng.api.stacks.GenericStack(key,amount);
-  } catch(RuntimeException|LinkageError malformed) { return null; }
+  } catch(RuntimeException|LinkageError|com.mojang.brigadier.exceptions.CommandSyntaxException malformed) { return null; }
  }
  private static Resource resource(appeng.api.stacks.AEKey key) {
   if(key instanceof appeng.api.stacks.AEItemKey item)return new Resource("minecraft::item",key.getId().toString(),item.toStack());
   if(key instanceof appeng.api.stacks.AEFluidKey fluid)return new Resource("minecraft::fluid",key.getId().toString(),fluid.toStack(1));
+  if(isChemicalKey(key) && hasAppMek()) {
+   var stack=AppMek.stack(key);
+   return stack==null?null:new Resource("mekanism::chemical",Mek.id(stack),stack);
+  }
   if(com.example.ae2lightoptimizer.storage.PortableEnergyMath.isForgeEnergy(key.getType().getId().toString(),key.getId().toString()))return new Resource("neoforge::fe","neoforge:fe",null);
   return null;
  }
  private static appeng.api.stacks.AEKey key(Resource r) {
   if(r.token instanceof ItemStack item)return appeng.api.stacks.AEItemKey.of(item);
   if(r.token instanceof FluidStack fluid)return appeng.api.stacks.AEFluidKey.of(fluid);
+  if(r.type.equals("mekanism::chemical")&&r.token!=null&&hasAppMek())return AppMek.key(r.token);
   if(r.type.equals("neoforge::fe")&&net.neoforged.fml.ModList.get().isLoaded("appflux"))try{var type=Class.forName("com.glodblock.github.appflux.common.me.key.type.EnergyType");return (appeng.api.stacks.AEKey)Class.forName("com.glodblock.github.appflux.common.me.key.FluxKey").getMethod("of",type).invoke(null,type.getField("FE").get(null));}catch(ReflectiveOperationException e){throw new IllegalStateException("Unsupported optional FE storage bridge",e);}
   return null;
  }
@@ -144,6 +171,43 @@ public final class FactoryNativeTransfers {
   public long extract(Resource r,long n,boolean sim){return r.type.equals("neoforge::fe")?handler.extractEnergy(integer(n),sim):0;}
  }
  /** Resolve MEK's registered NeoForge capability lazily; MEK remains optional. */
+ private static final String APPMEK_KEY="me.ramidzkh.mekae2.ae2.MekanismKey";
+ static boolean isChemicalKey(appeng.api.stacks.AEKey key){return APPMEK_KEY.equals(key.getClass().getName());}
+ private static boolean hasAppMek(){
+  var mods=net.neoforged.fml.ModList.get();
+  return mods.isLoaded("mekanism")&&mods.isLoaded("appmek");
+ }
+ /** The native chemical port remains usable without Applied Mekanistics or any AE2 chemical class. */
+ private static final class AppMek {
+  static final java.lang.reflect.Method OF, STACK;
+  static final java.lang.reflect.Constructor<?> CREATE;
+  static {
+   java.lang.reflect.Method of=null,stack=null;
+   java.lang.reflect.Constructor<?> create=null;
+   try {
+    var key=Class.forName(APPMEK_KEY);
+    of=key.getMethod("of",Mek.STACK);
+    stack=key.getMethod("getStack");
+    create=Mek.STACK.getConstructor(Class.forName("mekanism.api.chemical.Chemical"),long.class);
+   }catch(ReflectiveOperationException|LinkageError unsupported){of=null;stack=null;create=null;}
+   OF=of;STACK=stack;CREATE=create;
+  }
+  static appeng.api.stacks.AEKey key(Object stack) {
+   return OF==null?null:(appeng.api.stacks.AEKey)Mek.call(null,OF,Mek.copy(stack,1));
+  }
+  static Object stack(appeng.api.stacks.AEKey key) {
+   return STACK==null?null:Mek.copy(Mek.call(key,STACK),1);
+  }
+  static Object stackFromId(String id) {
+   if(CREATE==null)return null;
+   var location=net.minecraft.resources.ResourceLocation.tryParse(id);
+   if(location==null)return null;
+   var chemical=Mek.REGISTRY.getOptional(location).orElse(null);
+   if(chemical==null)return null;
+   try {return CREATE.newInstance(chemical,1L);}
+   catch(ReflectiveOperationException failure){return null;}
+  }
+ }
  private static final class Mek {
   static final Class<?> STACK, HANDLER, ACTION;
   static final Object EXECUTE,SIMULATE;

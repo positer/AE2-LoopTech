@@ -18,14 +18,14 @@ abstract class HubTrinityMatcherMixin {
             + "Lnet/minecraft/core/Direction;";
     private static final String RESULT = "Ljava/lang/String;)Lcom/modularmc/mdl/api/multiblock/StructureMatchResult;";
 
-    @Inject(method = "match" + ARGUMENTS + RESULT, at = @At("HEAD"), cancellable = true)
+    @Inject(method = "match" + ARGUMENTS + RESULT, at = @At("HEAD"), cancellable = true, require = 0)
     private static void ae2lpt$hubMatch(@Coerce Object pattern, @Coerce Object view, BlockPos anchor,
             Direction facing, String structure, CallbackInfoReturnable<Object> callback) {
         var result = HubDataEnergistics.match(view, anchor, facing, structure);
         if (result != null) callback.setReturnValue(result);
     }
 
-    @Inject(method = "matchExact" + ARGUMENTS + "Z" + RESULT, at = @At("HEAD"), cancellable = true)
+    @Inject(method = "matchExact" + ARGUMENTS + "Z" + RESULT, at = @At("HEAD"), cancellable = true, require = 0)
     private static void ae2lpt$hubExactMatch(@Coerce Object pattern, @Coerce Object view, BlockPos anchor,
             Direction facing, boolean flipped, String structure, CallbackInfoReturnable<Object> callback) {
         var result = HubDataEnergistics.match(view, anchor, facing, structure);
